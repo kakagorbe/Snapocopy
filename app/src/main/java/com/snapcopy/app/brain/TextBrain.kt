@@ -39,7 +39,7 @@ object TextBrain {
     )
 
     fun analyze(rawText: String): Found? {
-        val normalized = normalizeDigits(rawText)
+        val normalized = fixOcrConfusions(normalizeDigits(rawText))
         val compact = normalized.replace(Regex("(?<=\\d)[\\s\\-](?=\\d)"), "")
 
         findCard(compact)?.let { return it }
@@ -105,6 +105,31 @@ object TextBrain {
             double = !double
         }
         return sum % 10 == 0
+    }
+
+    // حرف‌هایی که خواندن متن گاهی جای عدد می‌خواند، وقتی کنار عدد باشند اصلاح می‌شوند.
+    private fun fixOcrConfusions(text: String): String {
+        val builder = StringBuilder(text.length)
+        for (index in text.indices) {
+            val char = text[index]
+            val nearDigit = (index > 0 && text[index - 1].isDigit()) ||
+                (index < text.length - 1 && text[index + 1].isDigit())
+            builder.append(
+                if (nearDigit) {
+                    when (char) {
+                        'O', 'o', 'Q' -> '0'
+                        'l', 'I', '|' -> '1'
+                        'S' -> '5'
+                        'B' -> '8'
+                        'Z' -> '2'
+                        else -> char
+                    }
+                } else {
+                    char
+                }
+            )
+        }
+        return builder.toString()
     }
 
     private fun normalizeDigits(text: String): String {

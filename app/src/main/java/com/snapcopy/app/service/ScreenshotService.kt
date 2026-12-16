@@ -14,13 +14,11 @@ import android.content.pm.ServiceInfo
 import android.database.ContentObserver
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.util.Size
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.MediaStore
-import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -97,9 +95,8 @@ class ScreenshotService : Service() {
     }
 
     private fun onScreenshotCaught(image: LatestImage) {
-        mainHandler.post {
-            Toast.makeText(this, "اسکرین‌شات جدید شکار شد", Toast.LENGTH_SHORT).show()
-        }
+        // خبر شکار همان لحظه می‌رود؛ نتیجهٔ تشخیص بعد از خواندن متن به همان نوتیفیکیشن اضافه می‌شود.
+        notifyCaught(image, null)
         readScreenshotText(image)
     }
 
@@ -109,19 +106,8 @@ class ScreenshotService : Service() {
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             image.id
         )
-        val bitmap = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                contentResolver.loadThumbnail(uri, Size(1440, 2560), null)
-            } else {
-                contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)
-                }
-            }
-        } catch (e: Exception) {
-            null
-        }
+        val bitmap = loadBitmap(uri)
         if (bitmap == null) {
-            notifyCaught(image, null)
             return
         }
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -131,12 +117,29 @@ class ScreenshotService : Service() {
                 if (found != null) {
                     copyToClipboard(found)
                     saveLastResult(found)
+                    notifyCaught(image, found)
                 }
-                notifyCaught(image, found)
             }
-            .addOnFailureListener {
-                notifyCaught(image, null)
+    }
+
+    // عکس با کیفیت کافی خوانده می‌شود تا عددهای ریز هم دیده شوند، ولی آن‌قدر بزرگ نیست که کند شود.
+    private fun loadBitmap(uri: Uri): android.graphics.Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
             }
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 1440) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, options)
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun copyToClipboard(found: TextBrain.Found) {
