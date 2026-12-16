@@ -12,6 +12,13 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,6 +82,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -743,36 +752,53 @@ private fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val burgerProgress by animateFloatAsState(
+                targetValue = if (drawerOpen) 1f else 0f,
+                animationSpec = tween(300),
+                label = "burger"
+            )
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .background(
-                        MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(13.dp)
-                    )
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.18f),
-                        RoundedCornerShape(13.dp)
-                    )
-                    .clickable { drawerOpen = true },
+                    .size(38.dp)
+                    .background(Color(0xFF111C2E), RoundedCornerShape(99.dp))
+                    .border(1.5.dp, Color(0x8067E8F9), RoundedCornerShape(99.dp))
+                    .clickable { drawerOpen = !drawerOpen },
                 contentAlignment = Alignment.Center
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(4.5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    repeat(3) {
-                        Box(
-                            modifier = Modifier
-                                .width(18.dp)
-                                .height(2.4.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.onBackground,
-                                    RoundedCornerShape(99.dp)
-                                )
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .width(16.dp)
+                            .height(2.4.dp)
+                            .graphicsLayer {
+                                rotationZ = 45f * burgerProgress
+                                translationY = 6.4.dp.toPx() * burgerProgress
+                            }
+                            .background(Color(0xFF67E8F9), RoundedCornerShape(99.dp))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(16.dp)
+                            .height(2.4.dp)
+                            .graphicsLayer {
+                                alpha = 1f - burgerProgress
+                                scaleX = 1f - burgerProgress
+                            }
+                            .background(Color(0xFF67E8F9), RoundedCornerShape(99.dp))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(16.dp)
+                            .height(2.4.dp)
+                            .graphicsLayer {
+                                rotationZ = -45f * burgerProgress
+                                translationY = -6.4.dp.toPx() * burgerProgress
+                            }
+                            .background(Color(0xFF67E8F9), RoundedCornerShape(99.dp))
+                    )
                 }
             }
             Spacer(modifier = Modifier.width(11.dp))
@@ -1023,46 +1049,72 @@ private fun HomeScreen(
         }
     }
 
-    if (drawerOpen) {
+    AnimatedVisibility(
+        visible = drawerOpen,
+        enter = fadeIn(animationSpec = tween(300)),
+        exit = fadeOut(animationSpec = tween(250))
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0x9E020611))
+                .background(Color(0x8C020611))
                 .clickable { drawerOpen = false }
         )
+    }
+    AnimatedVisibility(
+        visible = drawerOpen,
+        enter = slideInHorizontally(
+            animationSpec = tween(340),
+            initialOffsetX = { fullWidth -> fullWidth }
+        ) + fadeIn(animationSpec = tween(300)),
+        exit = slideOutHorizontally(
+            animationSpec = tween(280),
+            targetOffsetX = { fullWidth -> fullWidth }
+        ) + fadeOut(animationSpec = tween(220)),
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = 72.dp, end = 12.dp)
+    ) {
         Column(
             modifier = Modifier
-                .fillMaxHeight()
-                .width(248.dp)
-                .background(Color(0xFF0D1728))
-                .statusBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 22.dp)
+                .width(224.dp)
+                .heightIn(max = 520.dp)
+                .background(Color(0xF50D1728), RoundedCornerShape(24.dp))
+                .border(1.dp, Color(0x4794A3B8), RoundedCornerShape(24.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .background(Color(0xFF0B1220), RoundedCornerShape(14.dp)),
+                        .size(42.dp)
+                        .background(Color(0xFF0B1220), RoundedCornerShape(13.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     LogoIcon()
                 }
-                Spacer(modifier = Modifier.width(11.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
                         text = "اسنپ‌کپی",
-                        fontSize = 18.sp,
+                        fontSize = 16.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                     Text(
                         text = "SnapCopy",
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         color = Color.White.copy(alpha = 0.6f)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color(0x2994A3B8))
+            )
             DrawerItem("⚙", "تنظیمات", "نگهبان، گزارش زنده و بیشتر", Color(0xFF164E63)) {
                 drawerOpen = false
                 settingsOpen = true
@@ -1075,25 +1127,25 @@ private fun HomeScreen(
                 drawerOpen = false
                 Toast.makeText(context, "اسنپ‌کپی، نسخه آزمایشی", Toast.LENGTH_SHORT).show()
             }
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF451A03), RoundedCornerShape(18.dp))
-                    .border(1.dp, Color(0x73FBBF24), RoundedCornerShape(18.dp))
-                    .padding(15.dp)
+                    .background(Color(0x1FFBBF24), RoundedCornerShape(16.dp))
+                    .border(1.dp, Color(0x66FBBF24), RoundedCornerShape(16.dp))
+                    .padding(13.dp)
             ) {
                 Text(
                     text = "اسنپ‌کپی پرو",
-                    fontSize = 14.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFBBF24)
                 )
                 Spacer(modifier = Modifier.height(5.dp))
                 Text(
                     text = "گاوصندوق، خروجی اکسل، محو هوشمند و آرشیو نامحدود",
-                    fontSize = 12.sp,
-                    lineHeight = 21.sp,
+                    fontSize = 11.5.sp,
+                    lineHeight = 20.sp,
                     color = Color.White.copy(alpha = 0.85f)
                 )
             }
@@ -1163,29 +1215,32 @@ private fun DrawerItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(top = 9.dp)
+            .background(Color(0x1494A3B8), RoundedCornerShape(15.dp))
+            .border(1.dp, Color(0x2494A3B8), RoundedCornerShape(15.dp))
             .clickable { onClick() }
-            .padding(vertical = 13.dp, horizontal = 4.dp),
+            .padding(vertical = 11.dp, horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .background(iconBackground, RoundedCornerShape(12.dp)),
+                .size(34.dp)
+                .background(iconBackground, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(text = icon, fontSize = 15.sp, color = Color.White)
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(11.dp))
         Column {
             Text(
                 text = title,
-                fontSize = 14.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )
             Text(
                 text = description,
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 color = Color.White.copy(alpha = 0.6f)
             )
         }
