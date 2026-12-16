@@ -1,3 +1,10 @@
+import java.io.File
+import java.net.URI
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -44,6 +51,56 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+// فونت فارسی وزیرمتن هنگام بیلد دانلود و داخل برنامه گذاشته می‌شود،
+// چون فایل فونت باینری است و در ریپو نگه داشته نمی‌شود.
+abstract class DownloadFontsTask : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun download() {
+        val fontDir = File(outputDir.get().asFile, "font")
+        fontDir.mkdirs()
+        val base = "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@master/fonts/ttf/"
+        val fonts = listOf(
+            "Vazirmatn-Regular.ttf" to "vazirmatn_regular.ttf",
+            "Vazirmatn-Medium.ttf" to "vazirmatn_medium.ttf",
+            "Vazirmatn-Bold.ttf" to "vazirmatn_bold.ttf"
+        )
+        fonts.forEach { (remote, local) ->
+            val target = File(fontDir, local)
+            if (!target.exists() || target.length() == 0L) {
+                URI(base + remote).toURL().openStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        }
+        File(fontDir, "vazirmatn.xml").writeText(
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <font-family xmlns:android="http://schemas.android.com/apk/res/android">
+                <font android:fontStyle="normal" android:fontWeight="400" android:font="@font/vazirmatn_regular" />
+                <font android:fontStyle="normal" android:fontWeight="500" android:font="@font/vazirmatn_medium" />
+                <font android:fontStyle="normal" android:fontWeight="700" android:font="@font/vazirmatn_bold" />
+            </font-family>
+            """.trimIndent()
+        )
+    }
+}
+
+val downloadFonts by tasks.registering(DownloadFontsTask::class) {
+    outputDir.set(layout.buildDirectory.dir("generated/res/fonts"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(
+            downloadFonts,
+            DownloadFontsTask::outputDir
+        )
     }
 }
 

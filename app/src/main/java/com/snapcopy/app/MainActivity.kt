@@ -9,11 +9,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,11 +26,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,7 +46,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -49,8 +64,8 @@ import com.snapcopy.app.ui.theme.SnapCopyTheme
 
 /**
  * فاز اول: اسکلت برنامه و مجوزها.
- * برنامه باز می‌شود و چهار دسترسی حیاتی را می‌گیرد:
- * خواندن گالری، نمایش روی سایر برنامه‌ها، اعلان‌ها و اجرای بدون محدودیت در پس‌زمینه.
+ * سه دسترسی اصلی لازم است؛ دسترسی باتری اختیاری است و جلوی ادامه را نمی‌گیرد.
+ * نام برنامه بیرون از برنامه SnapCopy است و داخل برنامه فارسی: اسنپ‌کپی.
  */
 class MainActivity : ComponentActivity() {
 
@@ -79,7 +94,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class PermissionKind { GALLERY, OVERLAY, NOTIFICATIONS, BATTERY }
+
 private data class PermissionItem(
+    val kind: PermissionKind,
     val title: String,
     val description: String,
     val granted: Boolean,
@@ -99,130 +117,352 @@ private fun SnapCopyApp(resumeTick: Int) {
         localTick++
     }
 
-    val items = remember(tick) {
+    val essentialItems = remember(tick) {
         listOf(
             PermissionItem(
-                title = "دسترسی به گالری",
-                description = "برای خواندن اسکرین‌شات‌ها و دسته‌بندی خودکار آن‌ها لازم است.",
+                kind = PermissionKind.GALLERY,
+                title = "گالری",
+                description = "خواندن اسکرین‌شات‌ها",
                 granted = hasGalleryPermission(context),
                 onRequest = { permissionLauncher.launch(galleryPermissionName()) }
             ),
             PermissionItem(
+                kind = PermissionKind.OVERLAY,
                 title = "نمایش روی سایر برنامه‌ها",
-                description = "برای منوی شناور لبهٔ صفحه و دستگیرهٔ همیشه آماده لازم است تا بدون باز کردن برنامه، شماره کارت‌ها را ببینید.",
+                description = "منوی شناور لبهٔ صفحه",
                 granted = Settings.canDrawOverlays(context),
                 onRequest = { openOverlaySettings(context) }
             ),
             PermissionItem(
+                kind = PermissionKind.NOTIFICATIONS,
                 title = "اعلان‌ها",
-                description = "برای نوتیفیکیشن سریع پین‌شده و یادآور هوشمند لازم است.",
+                description = "نوتیفیکیشن سریع و یادآور",
                 granted = hasNotificationPermission(context),
                 onRequest = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
-            ),
-            PermissionItem(
-                title = "اجرای بدون محدودیت در پس‌زمینه",
-                description = "تا سرویس شکار اسکرین‌شات توسط سیستم بسته نشود و همیشه آماده بماند.",
-                granted = isIgnoringBatteryOptimizations(context),
-                onRequest = { openBatterySettings(context) }
             )
         )
     }
 
-    val allGranted = items.all { it.granted }
+    val optionalItem = remember(tick) {
+        PermissionItem(
+            kind = PermissionKind.BATTERY,
+            title = "اجرای بدون محدودیت باتری",
+            description = "برای آماده ماندن همیشگی برنامه",
+            granted = isIgnoringBatteryOptimizations(context),
+            onRequest = { openBatterySettings(context) }
+        )
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "اسنپ‌کپی",
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = "مرتب‌ساز هوشمند اسکرین‌شات‌ها",
-            fontSize = 16.sp,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Text(
-            text = "فاز اول: اسکلت و مجوزها. این چهار دسترسی را فعال کنید تا برنامه آمادهٔ شکار اسکرین‌شات شود.",
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
+    val essentialGranted = essentialItems.all { it.granted }
 
-        items.forEach { item ->
-            PermissionCard(item)
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(13.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    LogoIcon()
+                }
+                Column {
+                    Text(
+                        text = "اسنپ‌کپی",
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "مرتب‌ساز هوشمند اسکرین‌شات‌ها",
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+                    )
+                }
+            }
+
+            SectionTitle("دسترسی‌های اصلی")
+            PermissionGroup(essentialItems)
+
+            SectionTitle("اختیاری")
+            PermissionGroup(listOf(optionalItem))
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "بدون دسترسی اختیاری هم برنامه کار می‌کند؛ فقط ممکن است سیستم گاهی آن را در پس‌زمینه ببندد.",
+                fontSize = 12.5.sp,
+                lineHeight = 20.sp,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+            )
+
+            if (essentialGranted) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                ) {
+                    Text(
+                        text = "دسترسی‌های اصلی آماده است؛ فاز اول کامل شد.",
+                        modifier = Modifier.padding(14.dp),
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
         }
 
-        if (allGranted) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+            Button(
+                onClick = {
+                    Toast.makeText(
+                        context,
+                        "دسترسی‌های اصلی آماده است",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                enabled = essentialGranted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    disabledContainerColor = Color(0xFFE2E8F0),
+                    disabledContentColor = Color(0xFF94A3B8)
                 )
             ) {
                 Text(
-                    text = "همهٔ مجوزها آماده است؛ فاز اول کامل شد. قدم بعدی سرویس تشخیص اسکرین‌شات است.",
-                    modifier = Modifier.padding(16.dp),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    text = "ادامه",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun PermissionCard(item: PermissionItem) {
+private fun SectionTitle(text: String) {
+    Spacer(modifier = Modifier.height(20.dp))
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 2.dp)
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+}
+
+@Composable
+private fun PermissionGroup(items: List<PermissionItem>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = item.title,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (item.granted) "فعال است" else "هنوز فعال نشده",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (item.granted) Color(0xFF15803D) else Color(0xFFB45309)
-                )
+        Column {
+            items.forEachIndexed { index, item ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+                    )
+                }
+                PermissionRow(item)
             }
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(item: PermissionItem) {
+    val isBattery = item.kind == PermissionKind.BATTERY
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .background(
+                    color = if (isBattery) Color(0xFFFFFBEB) else Color(0xFFECFEFF),
+                    shape = RoundedCornerShape(12.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            PermissionIcon(item.kind)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold
+            )
             Text(
                 text = item.description,
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
-            if (!item.granted) {
-                Button(onClick = item.onRequest) {
-                    Text(text = "فعال کردن")
+        }
+        if (item.granted) {
+            Box(
+                modifier = Modifier
+                    .background(Color(0xFFDCFCE7), RoundedCornerShape(50))
+                    .padding(horizontal = 11.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "فعال است",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF15803D)
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .background(
+                        MaterialTheme.colorScheme.primary,
+                        RoundedCornerShape(50)
+                    )
+                    .clickable { item.onRequest() }
+                    .padding(horizontal = 13.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "فعال کردن",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogoIcon() {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val s = size.width / 24f
+        drawRoundRect(
+            color = Color(0xFF67E8F9),
+            topLeft = Offset(9f * s, 3f * s),
+            size = Size(11f * s, 14f * s),
+            cornerRadius = CornerRadius(2f * s, 2f * s)
+        )
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset(4f * s, 7f * s),
+            size = Size(11f * s, 14f * s),
+            cornerRadius = CornerRadius(2f * s, 2f * s)
+        )
+        val teal = Color(0xFF0E7490)
+        drawLine(teal, Offset(7f * s, 12f * s), Offset(12f * s, 12f * s), 1.8f * s, StrokeCap.Round)
+        drawLine(teal, Offset(7f * s, 15.5f * s), Offset(12f * s, 15.5f * s), 1.8f * s, StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun PermissionIcon(kind: PermissionKind) {
+    val teal = Color(0xFF0E7490)
+    val amber = Color(0xFFB45309)
+    Canvas(modifier = Modifier.size(21.dp)) {
+        val s = size.width / 24f
+        val stroke = Stroke(width = 1.8f * s, cap = StrokeCap.Round)
+        when (kind) {
+            PermissionKind.GALLERY -> {
+                drawRoundRect(
+                    color = teal,
+                    topLeft = Offset(3f * s, 5f * s),
+                    size = Size(18f * s, 14f * s),
+                    cornerRadius = CornerRadius(2f * s, 2f * s),
+                    style = stroke
+                )
+                drawCircle(teal, 1.6f * s, Offset(8.5f * s, 10f * s))
+                val mountain = Path().apply {
+                    moveTo(5f * s, 17f * s)
+                    lineTo(10f * s, 12f * s)
+                    lineTo(13f * s, 15f * s)
+                    lineTo(16f * s, 12f * s)
+                    lineTo(19f * s, 17f * s)
                 }
+                drawPath(mountain, teal, style = stroke)
+            }
+            PermissionKind.OVERLAY -> {
+                drawRoundRect(
+                    color = teal,
+                    topLeft = Offset(3f * s, 4f * s),
+                    size = Size(13f * s, 13f * s),
+                    cornerRadius = CornerRadius(2f * s, 2f * s),
+                    style = stroke
+                )
+                drawRoundRect(
+                    color = Color(0xFFECFEFF),
+                    topLeft = Offset(8f * s, 9f * s),
+                    size = Size(13f * s, 11f * s),
+                    cornerRadius = CornerRadius(2f * s, 2f * s)
+                )
+                drawRoundRect(
+                    color = teal,
+                    topLeft = Offset(8f * s, 9f * s),
+                    size = Size(13f * s, 11f * s),
+                    cornerRadius = CornerRadius(2f * s, 2f * s),
+                    style = stroke
+                )
+            }
+            PermissionKind.NOTIFICATIONS -> {
+                drawArc(
+                    color = teal,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(6f * s, 4f * s),
+                    size = Size(12f * s, 12f * s),
+                    style = stroke
+                )
+                drawLine(teal, Offset(6f * s, 10f * s), Offset(6f * s, 16f * s), 1.8f * s, StrokeCap.Round)
+                drawLine(teal, Offset(18f * s, 10f * s), Offset(18f * s, 16f * s), 1.8f * s, StrokeCap.Round)
+                drawLine(teal, Offset(4f * s, 16f * s), Offset(20f * s, 16f * s), 1.8f * s, StrokeCap.Round)
+                drawCircle(teal, 1.7f * s, Offset(12f * s, 19.5f * s))
+            }
+            PermissionKind.BATTERY -> {
+                drawRoundRect(
+                    color = amber,
+                    topLeft = Offset(2f * s, 8f * s),
+                    size = Size(17f * s, 8f * s),
+                    cornerRadius = CornerRadius(2f * s, 2f * s),
+                    style = stroke
+                )
+                drawRect(
+                    color = amber,
+                    topLeft = Offset(20.5f * s, 11f * s),
+                    size = Size(2f * s, 2f * s)
+                )
+                drawLine(amber, Offset(6f * s, 11f * s), Offset(6f * s, 13f * s), 2.2f * s, StrokeCap.Round)
+                drawLine(amber, Offset(10f * s, 11f * s), Offset(10f * s, 13f * s), 2.2f * s, StrokeCap.Round)
             }
         }
     }
