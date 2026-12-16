@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,7 +40,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -720,6 +724,15 @@ private fun HomeScreen(
         records.filter { it.category == selectedCategory }
     }
     val context = LocalContext.current
+    val homePrefs = remember {
+        context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+    }
+    var drawerOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var debugVisible by remember {
+        mutableStateOf(homePrefs.getBoolean("debug_visible", true))
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -728,6 +741,39 @@ private fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(
+                        MaterialTheme.colorScheme.surface,
+                        RoundedCornerShape(13.dp)
+                    )
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.18f),
+                        RoundedCornerShape(13.dp)
+                    )
+                    .clickable { drawerOpen = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    repeat(3) {
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(2.4.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.onBackground,
+                                    RoundedCornerShape(99.dp)
+                                )
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(11.dp))
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -920,6 +966,7 @@ private fun HomeScreen(
             }
         }
 
+        if (debugVisible) {
         Spacer(modifier = Modifier.height(12.dp))
         var recording by remember { mutableStateOf(DebugLog.isRecording(context)) }
         Box(
@@ -969,6 +1016,175 @@ private fun HomeScreen(
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (recording) Color(0xFFFCA5A5) else Color(0xFFFBBF24)
+            )
+        }
+        }
+    }
+
+    if (drawerOpen) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x9E020611))
+                .clickable { drawerOpen = false }
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(248.dp)
+                .background(Color(0xFF0D1728))
+                .statusBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 22.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(Color(0xFF0B1220), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    LogoIcon()
+                }
+                Spacer(modifier = Modifier.width(11.dp))
+                Column {
+                    Text(
+                        text = "اسنپ‌کپی",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "SnapCopy",
+                        fontSize = 11.5.sp,
+                        color = Color.White.copy(alpha = 0.6f)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            DrawerItem("⚙", "تنظیمات", "نگهبان، گزارش زنده و بیشتر", Color(0xFF164E63)) {
+                drawerOpen = false
+                settingsOpen = true
+            }
+            DrawerItem("؟", "راهنما", "آموزش کار با برنامه", Color(0xFF052E16)) {
+                drawerOpen = false
+                Toast.makeText(context, "راهنما به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
+            }
+            DrawerItem("i", "درباره", "نسخه و اطلاعات برنامه", Color(0xFF2E1065)) {
+                drawerOpen = false
+                Toast.makeText(context, "اسنپ‌کپی، نسخه آزمایشی", Toast.LENGTH_SHORT).show()
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF451A03), RoundedCornerShape(18.dp))
+                    .border(1.dp, Color(0x73FBBF24), RoundedCornerShape(18.dp))
+                    .padding(15.dp)
+            ) {
+                Text(
+                    text = "اسنپ‌کپی پرو",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFBBF24)
+                )
+                Spacer(modifier = Modifier.height(5.dp))
+                Text(
+                    text = "گاوصندوق، خروجی اکسل، محو هوشمند و آرشیو نامحدود",
+                    fontSize = 12.sp,
+                    lineHeight = 21.sp,
+                    color = Color.White.copy(alpha = 0.85f)
+                )
+            }
+        }
+    }
+
+    if (settingsOpen) {
+        AlertDialog(
+            onDismissRequest = { settingsOpen = false },
+            title = { Text(text = "تنظیمات", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "گزارش زنده عیب‌یابی",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "دکمه گزارش زنده پایین صفحه اصلی نشان داده شود.",
+                                fontSize = 12.sp,
+                                lineHeight = 20.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides LayoutDirection.Ltr
+                        ) {
+                            Switch(
+                                checked = debugVisible,
+                                onCheckedChange = { enabled ->
+                                    debugVisible = enabled
+                                    homePrefs.edit()
+                                        .putBoolean("debug_visible", enabled)
+                                        .apply()
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = Color(0xFF0891B2),
+                                    checkedBorderColor = Color(0xFF0891B2)
+                                )
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { settingsOpen = false }) {
+                    Text(text = "بستن")
+                }
+            }
+        )
+    }
+    }
+}
+
+@Composable
+private fun DrawerItem(
+    icon: String,
+    title: String,
+    description: String,
+    iconBackground: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 13.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(iconBackground, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = icon, fontSize = 15.sp, color = Color.White)
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+            Text(
+                text = title,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            Text(
+                text = description,
+                fontSize = 11.5.sp,
+                color = Color.White.copy(alpha = 0.6f)
             )
         }
     }
