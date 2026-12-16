@@ -54,7 +54,7 @@ android {
     }
 }
 
-// فونت فارسی وزیرمتن هنگام بیلد دانلود و داخل برنامه گذاشته می‌شود،
+// فونت فارسی استعداد هنگام بیلد دانلود و داخل برنامه گذاشته می‌شود،
 // چون فایل فونت باینری است و در ریپو نگه داشته نمی‌شود.
 abstract class DownloadFontsTask : DefaultTask() {
     @get:OutputDirectory
@@ -64,27 +64,21 @@ abstract class DownloadFontsTask : DefaultTask() {
     fun download() {
         val fontDir = File(outputDir.get().asFile, "font")
         fontDir.mkdirs()
-        val base = "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@master/fonts/ttf/"
-        val fonts = listOf(
-            "Vazirmatn-Regular.ttf" to "vazirmatn_regular.ttf",
-            "Vazirmatn-Medium.ttf" to "vazirmatn_medium.ttf",
-            "Vazirmatn-Bold.ttf" to "vazirmatn_bold.ttf"
-        )
-        fonts.forEach { (remote, local) ->
-            val target = File(fontDir, local)
-            if (!target.exists() || target.length() == 0L) {
-                URI(base + remote).toURL().openStream().use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
+        val target = File(fontDir, "estedad_variable.ttf")
+        if (!target.exists() || target.length() == 0L) {
+            val url = "https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/" +
+                "fonts/variable/Estedad%5Bwght%5D.ttf"
+            URI(url).toURL().openStream().use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
             }
         }
-        File(fontDir, "vazirmatn.xml").writeText(
+        File(fontDir, "estedad.xml").writeText(
             """
             <?xml version="1.0" encoding="utf-8"?>
             <font-family xmlns:android="http://schemas.android.com/apk/res/android">
-                <font android:fontStyle="normal" android:fontWeight="400" android:font="@font/vazirmatn_regular" />
-                <font android:fontStyle="normal" android:fontWeight="500" android:font="@font/vazirmatn_medium" />
-                <font android:fontStyle="normal" android:fontWeight="700" android:font="@font/vazirmatn_bold" />
+                <font android:fontStyle="normal" android:fontWeight="400" android:font="@font/estedad_variable" android:fontVariationSettings="'wght' 400" />
+                <font android:fontStyle="normal" android:fontWeight="500" android:font="@font/estedad_variable" android:fontVariationSettings="'wght' 500" />
+                <font android:fontStyle="normal" android:fontWeight="700" android:font="@font/estedad_variable" android:fontVariationSettings="'wght' 700" />
             </font-family>
             """.trimIndent()
         )

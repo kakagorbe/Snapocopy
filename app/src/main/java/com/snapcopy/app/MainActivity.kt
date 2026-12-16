@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -33,8 +34,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -49,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -245,30 +245,50 @@ private fun SnapCopyApp(resumeTick: Int) {
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
-            Button(
-                onClick = {
-                    Toast.makeText(
-                        context,
-                        "دسترسی‌های اصلی آماده است",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                },
-                enabled = essentialGranted,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                    .height(52.dp)
+                    .then(
+                        if (essentialGranted) {
+                            Modifier
+                                .shadow(
+                                    elevation = 8.dp,
+                                    shape = RoundedCornerShape(16.dp),
+                                    spotColor = Color(0xFF0891B2)
+                                )
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(0xFF0E7490), Color(0xFF06B6D4))
+                                    ),
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .clickable {
+                                    Toast.makeText(
+                                        context,
+                                        "دسترسی‌های اصلی آماده است",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                        } else {
+                            Modifier.border(
+                                width = 1.5.dp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                        }
+                    ),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "ادامه",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = if (essentialGranted) {
+                        Color.White
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    }
                 )
             }
         }
@@ -463,18 +483,25 @@ private fun PermissionRow(item: PermissionItem) {
         } else {
             Box(
                 modifier = Modifier
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = RoundedCornerShape(50),
+                        spotColor = Color(0xFF0891B2)
+                    )
                     .background(
-                        MaterialTheme.colorScheme.primary,
+                        Brush.linearGradient(
+                            colors = listOf(Color(0xFF0E7490), Color(0xFF06B6D4))
+                        ),
                         RoundedCornerShape(50)
                     )
                     .clickable { item.onRequest() }
-                    .padding(horizontal = 13.dp, vertical = 6.dp)
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
                 Text(
                     text = "فعال کردن",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    color = Color.White
                 )
             }
         }
@@ -535,86 +562,124 @@ private fun LogoIcon() {
 @Composable
 private fun PermissionIcon(kind: PermissionKind) {
     val dark = isSystemInDarkTheme()
-    val teal = if (dark) Color(0xFF67E8F9) else Color(0xFF0E7490)
-    val amber = if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)
-    Canvas(modifier = Modifier.size(21.dp)) {
+    Canvas(modifier = Modifier.size(23.dp)) {
         val s = size.width / 24f
-        val stroke = Stroke(width = 1.8f * s, cap = StrokeCap.Round)
         when (kind) {
             PermissionKind.GALLERY -> {
                 drawRoundRect(
-                    color = teal,
-                    topLeft = Offset(3f * s, 5f * s),
-                    size = Size(18f * s, 14f * s),
-                    cornerRadius = CornerRadius(2f * s, 2f * s),
-                    style = stroke
+                    color = if (dark) Color(0xFF14532D) else Color(0xFFBBF7D0),
+                    topLeft = Offset(2.5f * s, 4.5f * s),
+                    size = Size(19f * s, 15f * s),
+                    cornerRadius = CornerRadius(3f * s, 3f * s)
                 )
-                drawCircle(teal, 1.6f * s, Offset(8.5f * s, 10f * s))
+                drawCircle(Color(0xFFFBBF24), 1.9f * s, Offset(8.2f * s, 9.2f * s))
                 val mountain = Path().apply {
-                    moveTo(5f * s, 17f * s)
-                    lineTo(10f * s, 12f * s)
-                    lineTo(13f * s, 15f * s)
-                    lineTo(16f * s, 12f * s)
-                    lineTo(19f * s, 17f * s)
+                    moveTo(4f * s, 17.5f * s)
+                    lineTo(8.8f * s, 12.7f * s)
+                    lineTo(12f * s, 15.9f * s)
+                    lineTo(15f * s, 12.9f * s)
+                    lineTo(20f * s, 17.5f * s)
+                    lineTo(20f * s, 18f * s)
+                    quadraticBezierTo(20f * s, 19.5f * s, 18.5f * s, 19.5f * s)
+                    lineTo(5.5f * s, 19.5f * s)
+                    quadraticBezierTo(4f * s, 19.5f * s, 4f * s, 18f * s)
+                    close()
                 }
-                drawPath(mountain, teal, style = stroke)
+                drawPath(
+                    mountain,
+                    if (dark) Color(0xFF4ADE80) else Color(0xFF16A34A)
+                )
             }
             PermissionKind.OVERLAY -> {
                 drawRoundRect(
-                    color = teal,
-                    topLeft = Offset(3f * s, 4f * s),
+                    color = Color(0xFF155E75),
+                    topLeft = Offset(3f * s, 3f * s),
                     size = Size(13f * s, 13f * s),
-                    cornerRadius = CornerRadius(2f * s, 2f * s),
-                    style = stroke
+                    cornerRadius = CornerRadius(3f * s, 3f * s)
                 )
                 drawRoundRect(
-                    color = if (dark) Color(0xFF164E63) else Color(0xFFECFEFF),
-                    topLeft = Offset(8f * s, 9f * s),
-                    size = Size(13f * s, 11f * s),
-                    cornerRadius = CornerRadius(2f * s, 2f * s)
+                    color = Color(0xFF22D3EE),
+                    topLeft = Offset(8f * s, 8f * s),
+                    size = Size(13f * s, 13f * s),
+                    cornerRadius = CornerRadius(3f * s, 3f * s)
                 )
                 drawRoundRect(
-                    color = teal,
-                    topLeft = Offset(8f * s, 9f * s),
-                    size = Size(13f * s, 11f * s),
-                    cornerRadius = CornerRadius(2f * s, 2f * s),
-                    style = stroke
+                    color = Color(0xFF083344),
+                    topLeft = Offset(11f * s, 11f * s),
+                    size = Size(7f * s, 2f * s),
+                    cornerRadius = CornerRadius(1f * s, 1f * s)
+                )
+                drawRoundRect(
+                    color = Color(0xFF083344).copy(alpha = 0.65f),
+                    topLeft = Offset(11f * s, 14.6f * s),
+                    size = Size(4.6f * s, 2f * s),
+                    cornerRadius = CornerRadius(1f * s, 1f * s)
                 )
             }
             PermissionKind.NOTIFICATIONS -> {
-                drawArc(
-                    color = teal,
-                    startAngle = 180f,
-                    sweepAngle = 180f,
-                    useCenter = false,
-                    topLeft = Offset(6f * s, 4f * s),
-                    size = Size(12f * s, 12f * s),
-                    style = stroke
+                val bell = Path().apply {
+                    moveTo(12f * s, 3f * s)
+                    cubicTo(
+                        8.7f * s, 3f * s, 6f * s, 5.7f * s, 6f * s, 9f * s
+                    )
+                    lineTo(6f * s, 13.2f * s)
+                    cubicTo(
+                        6f * s, 14.2f * s, 5.6f * s, 15.2f * s, 4.9f * s, 15.9f * s
+                    )
+                    lineTo(4f * s, 16.8f * s)
+                    lineTo(4f * s, 18f * s)
+                    lineTo(20f * s, 18f * s)
+                    lineTo(20f * s, 16.8f * s)
+                    lineTo(19.1f * s, 15.9f * s)
+                    cubicTo(
+                        18.4f * s, 15.2f * s, 18f * s, 14.2f * s, 18f * s, 13.2f * s
+                    )
+                    lineTo(18f * s, 9f * s)
+                    cubicTo(
+                        18f * s, 5.7f * s, 15.3f * s, 3f * s, 12f * s, 3f * s
+                    )
+                    close()
+                }
+                drawPath(
+                    bell,
+                    if (dark) Color(0xFF22D3EE) else Color(0xFF0891B2)
                 )
-                drawLine(teal, Offset(6f * s, 10f * s), Offset(6f * s, 16f * s), 1.8f * s, StrokeCap.Round)
-                drawLine(teal, Offset(18f * s, 10f * s), Offset(18f * s, 16f * s), 1.8f * s, StrokeCap.Round)
-                drawLine(teal, Offset(4f * s, 16f * s), Offset(20f * s, 16f * s), 1.8f * s, StrokeCap.Round)
-                drawCircle(teal, 1.7f * s, Offset(12f * s, 19.5f * s))
+                drawCircle(Color(0xFFFBBF24), 1.9f * s, Offset(12f * s, 20.4f * s))
             }
             PermissionKind.BATTERY -> {
                 drawRoundRect(
-                    color = amber,
-                    topLeft = Offset(2f * s, 8f * s),
-                    size = Size(17f * s, 8f * s),
-                    cornerRadius = CornerRadius(2f * s, 2f * s),
-                    style = stroke
+                    color = if (dark) Color(0xFF78350F) else Color(0xFFFDE68A),
+                    topLeft = Offset(2f * s, 7.5f * s),
+                    size = Size(17.5f * s, 9f * s),
+                    cornerRadius = CornerRadius(2.6f * s, 2.6f * s)
                 )
-                drawRect(
-                    color = amber,
-                    topLeft = Offset(20.5f * s, 11f * s),
-                    size = Size(2f * s, 2f * s)
+                drawRoundRect(
+                    color = Color(0xFFFBBF24),
+                    topLeft = Offset(4f * s, 9.5f * s),
+                    size = Size(9f * s, 5f * s),
+                    cornerRadius = CornerRadius(1.4f * s, 1.4f * s)
                 )
-                drawLine(amber, Offset(6f * s, 11f * s), Offset(6f * s, 13f * s), 2.2f * s, StrokeCap.Round)
-                drawLine(amber, Offset(10f * s, 11f * s), Offset(10f * s, 13f * s), 2.2f * s, StrokeCap.Round)
+                drawRoundRect(
+                    color = Color(0xFFF59E0B),
+                    topLeft = Offset(20.6f * s, 10.2f * s),
+                    size = Size(2.2f * s, 3.6f * s),
+                    cornerRadius = CornerRadius(1.1f * s, 1.1f * s)
+                )
+                val bolt = Path().apply {
+                    moveTo(13.6f * s, 9.2f * s)
+                    lineTo(11.1f * s, 12.6f * s)
+                    lineTo(13.1f * s, 12.6f * s)
+                    lineTo(11.9f * s, 15.2f * s)
+                    lineTo(15.3f * s, 11.4f * s)
+                    lineTo(13.2f * s, 11.4f * s)
+                    close()
+                }
+                drawPath(bolt, Color(0xFFFFF7ED))
             }
         }
     }
 }
+
 
 private fun galleryPermissionName(): String =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

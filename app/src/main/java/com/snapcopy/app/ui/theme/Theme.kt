@@ -7,8 +7,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.snapcopy.app.R
 
@@ -41,30 +43,43 @@ private val DarkColors = darkColorScheme(
     onSurface = Color(0xFFE2E8F0)
 )
 
-// فونت فارسی داخل برنامه؛ متن‌های فارسی همیشه تمیز و درست دیده می‌شوند.
-val Vazirmatn = FontFamily(
-    Font(R.font.vazirmatn_regular, FontWeight.Normal),
-    Font(R.font.vazirmatn_medium, FontWeight.Medium),
-    Font(R.font.vazirmatn_bold, FontWeight.Bold)
+// فونت فارسی استعداد داخل برنامه؛ متن‌های فارسی همیشه تمیز و درست دیده می‌شوند.
+@OptIn(ExperimentalTextApi::class)
+val Estedad = FontFamily(
+    Font(
+        R.font.estedad_variable,
+        FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400))
+    ),
+    Font(
+        R.font.estedad_variable,
+        FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500))
+    ),
+    Font(
+        R.font.estedad_variable,
+        FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700))
+    )
 )
 
 private val AppTypography = Typography().let { base ->
     Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = Vazirmatn),
-        displayMedium = base.displayMedium.copy(fontFamily = Vazirmatn),
-        displaySmall = base.displaySmall.copy(fontFamily = Vazirmatn),
-        headlineLarge = base.headlineLarge.copy(fontFamily = Vazirmatn),
-        headlineMedium = base.headlineMedium.copy(fontFamily = Vazirmatn),
-        headlineSmall = base.headlineSmall.copy(fontFamily = Vazirmatn),
-        titleLarge = base.titleLarge.copy(fontFamily = Vazirmatn),
-        titleMedium = base.titleMedium.copy(fontFamily = Vazirmatn),
-        titleSmall = base.titleSmall.copy(fontFamily = Vazirmatn),
-        bodyLarge = base.bodyLarge.copy(fontFamily = Vazirmatn),
-        bodyMedium = base.bodyMedium.copy(fontFamily = Vazirmatn),
-        bodySmall = base.bodySmall.copy(fontFamily = Vazirmatn),
-        labelLarge = base.labelLarge.copy(fontFamily = Vazirmatn),
-        labelMedium = base.labelMedium.copy(fontFamily = Vazirmatn),
-        labelSmall = base.labelSmall.copy(fontFamily = Vazirmatn)
+        displayLarge = base.displayLarge.copy(fontFamily = Estedad),
+        displayMedium = base.displayMedium.copy(fontFamily = Estedad),
+        displaySmall = base.displaySmall.copy(fontFamily = Estedad),
+        headlineLarge = base.headlineLarge.copy(fontFamily = Estedad),
+        headlineMedium = base.headlineMedium.copy(fontFamily = Estedad),
+        headlineSmall = base.headlineSmall.copy(fontFamily = Estedad),
+        titleLarge = base.titleLarge.copy(fontFamily = Estedad),
+        titleMedium = base.titleMedium.copy(fontFamily = Estedad),
+        titleSmall = base.titleSmall.copy(fontFamily = Estedad),
+        bodyLarge = base.bodyLarge.copy(fontFamily = Estedad),
+        bodyMedium = base.bodyMedium.copy(fontFamily = Estedad),
+        bodySmall = base.bodySmall.copy(fontFamily = Estedad),
+        labelLarge = base.labelLarge.copy(fontFamily = Estedad),
+        labelMedium = base.labelMedium.copy(fontFamily = Estedad),
+        labelSmall = base.labelSmall.copy(fontFamily = Estedad)
     )
 }
 
