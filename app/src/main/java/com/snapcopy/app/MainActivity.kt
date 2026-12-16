@@ -58,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -789,12 +790,12 @@ private fun HomeScreen(
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Row(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(8.dp)
                         .background(
                             if (watcherActive) Color(0xFF22C55E) else Color(0xFFF59E0B),
                             RoundedCornerShape(50)
@@ -804,7 +805,7 @@ private fun HomeScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "نگهبان اسکرین‌شات",
-                        fontSize = 14.5.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -817,14 +818,15 @@ private fun HomeScreen(
                             else ->
                                 "خاموش است؛ اسکرین‌شات جدید شکار نمی‌شود"
                         },
-                        fontSize = 12.5.sp,
-                        lineHeight = 20.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 17.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
                 }
                 Switch(
                     checked = watcherEnabled,
                     onCheckedChange = onToggleWatcher,
+                    modifier = Modifier.scale(0.85f),
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
                         checkedTrackColor = Color(0xFF0891B2),
