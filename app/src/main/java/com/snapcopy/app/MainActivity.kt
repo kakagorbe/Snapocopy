@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -161,7 +162,22 @@ private fun SnapCopyApp(resumeTick: Int) {
     }
 
     val essentialGranted = essentialItems.all { it.granted }
+    val grantedCount = essentialItems.count { it.granted }
+    val dark = isSystemInDarkTheme()
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = if (dark) {
+                        listOf(Color(0xFF0B1220), Color(0xFF0E1B2E))
+                    } else {
+                        listOf(Color(0xFFF0FDFA), Color(0xFFF8FAFC))
+                    }
+                )
+            )
+    ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -170,35 +186,7 @@ private fun SnapCopyApp(resumeTick: Int) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .background(
-                            color = Color(0xFF0E7490),
-                            shape = RoundedCornerShape(13.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LogoIcon()
-                }
-                Column {
-                    Text(
-                        text = "اسنپ‌کپی",
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "مرتب‌ساز هوشمند اسکرین‌شات‌ها",
-                        fontSize = 12.5.sp,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
-                    )
-                }
-            }
+            HeaderCard(grantedCount = grantedCount, totalCount = essentialItems.size)
 
             SectionTitle("دسترسی‌های اصلی")
             PermissionGroup(essentialItems)
@@ -228,6 +216,24 @@ private fun SnapCopyApp(resumeTick: Int) {
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.height(14.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Text(
+                        text = "با فعال کردن این سه دسترسی، اسنپ‌کپی آمادهٔ شکار و مرتب کردن اسکرین‌شات‌های شما می‌شود.",
+                        modifier = Modifier.padding(14.dp),
+                        fontSize = 13.sp,
+                        lineHeight = 22.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                     )
                 }
             }
@@ -266,6 +272,97 @@ private fun SnapCopyApp(resumeTick: Int) {
             }
         }
     }
+    }
+}
+
+@Composable
+private fun HeaderCard(grantedCount: Int, totalCount: Int) {
+    val progress = if (totalCount == 0) 0f else grantedCount.toFloat() / totalCount.toFloat()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF155E75), Color(0xFF0E7490), Color(0xFF0891B2))
+                ),
+                shape = RoundedCornerShape(24.dp)
+            )
+            .padding(18.dp)
+    ) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(
+                            color = Color.White.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(14.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    LogoIcon()
+                }
+                Column {
+                    Text(
+                        text = "اسنپ‌کپی",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "مرتب‌ساز هوشمند اسکرین‌شات‌ها",
+                        fontSize = 12.5.sp,
+                        color = Color.White.copy(alpha = 0.82f)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "دسترسی‌های اصلی",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.9f)
+                )
+                Text(
+                    text = "${grantedCount.toPersian()} از ${totalCount.toPersian()} فعال شده",
+                    fontSize = 12.5.sp,
+                    color = Color.White.copy(alpha = 0.82f)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .background(
+                        Color.White.copy(alpha = 0.25f),
+                        RoundedCornerShape(50)
+                    )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .height(8.dp)
+                        .background(Color(0xFFFBBF24), RoundedCornerShape(50))
+                )
+            }
+        }
+    }
+}
+
+private fun Int.toPersian(): String {
+    val digits = listOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
+    return toString().map { ch ->
+        if (ch.isDigit()) digits[ch.digitToInt()] else ch
+    }.joinToString("")
 }
 
 @Composable
@@ -321,6 +418,8 @@ private fun PermissionRow(item: PermissionItem) {
                 .size(40.dp)
                 .background(
                     color = when {
+                        item.granted && dark -> Color(0xFF052E16)
+                        item.granted -> Color(0xFFDCFCE7)
                         isBattery && dark -> Color(0xFF451A03)
                         isBattery -> Color(0xFFFFFBEB)
                         dark -> Color(0xFF164E63)
