@@ -142,13 +142,27 @@ class ScreenshotService : Service() {
                     .filter { it.length >= 9 }
                     .joinToString(" ، ")
                 DebugLog.log(this, "رشته‌های عددی: $digitRuns")
-                val found = TextBrain.analyze(result.text)
-                DebugLog.log(this, "نتیجه تشخیص: " + (found?.let { it.kind + " " + it.display } ?: "چیزی پیدا نشد"))
-                if (found != null) {
-                    copyToClipboard(found)
-                    val duplicate = saveLastResult(found)
-                    notifyCaught(image, found)
-                    CatchPopup.show(this, found, duplicate)
+                val foundList = TextBrain.analyzeAll(result.text)
+                DebugLog.log(
+                    this,
+                    "نتیجه تشخیص: " + if (foundList.isEmpty()) {
+                        "چیزی پیدا نشد"
+                    } else {
+                        foundList.joinToString(" ، ") { it.kind + " " + it.display }
+                    }
+                )
+                if (foundList.isNotEmpty()) {
+                    copyToClipboard(foundList.first())
+                    notifyCaught(image, foundList.first())
+                    // هر شماره جدا ثبت می‌شود و پوپ‌آپ‌ها پشت سر هم می‌آیند
+                    // تا دومی روی اولی نیفتد و تکراری بودن هر کدام جدا گفته شود.
+                    foundList.forEachIndexed { index, found ->
+                        val duplicate = saveLastResult(found)
+                        mainHandler.postDelayed(
+                            { CatchPopup.show(this, found, duplicate) },
+                            index * 6500L
+                        )
+                    }
                 }
             }
             .addOnFailureListener { error ->

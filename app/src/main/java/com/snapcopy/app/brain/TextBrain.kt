@@ -12,15 +12,20 @@ object TextBrain {
 
     // فهرست کامل پیش‌شمارهٔ کارت بانک‌ها و مؤسسه‌های ایرانی.
     private val bankNames = mapOf(
+        "207177" to "بانک توسعه صادرات",
         "502229" to "بانک پاسارگاد",
         "502806" to "بانک شهر",
         "502908" to "بانک توسعه تعاون",
+        "502910" to "بانک کارآفرین",
         "502938" to "بانک دی",
         "504172" to "بانک رسالت",
         "504599" to "بانک قوامین",
         "504706" to "بانک شهر",
+        "505416" to "بانک گردشگری",
+        "505426" to "بانک گردشگری",
         "505785" to "بانک ایران زمین",
         "505801" to "مؤسسه اعتباری کوثر",
+        "585947" to "بانک خاورمیانه",
         "585983" to "بانک تجارت",
         "589210" to "بانک سپه",
         "589463" to "بانک رفاه",
@@ -33,7 +38,7 @@ object TextBrain {
         "621986" to "بانک سامان",
         "622106" to "بانک پارسیان",
         "627353" to "بانک تجارت",
-        "627381" to "بانک سپه",
+        "627381" to "بانک انصار",
         "627412" to "بانک اقتصاد نوین",
         "627488" to "بانک کارآفرین",
         "627648" to "بانک توسعه صادرات",
@@ -45,51 +50,50 @@ object TextBrain {
         "636214" to "بانک آینده",
         "636949" to "بانک حکمت ایرانیان",
         "639194" to "بانک پارسیان",
+        "639217" to "بانک کشاورزی",
         "639346" to "بانک سینا",
         "639347" to "بانک پاسارگاد",
         "639370" to "بانک مهر اقتصاد",
-        "639599" to "بانک سپه",
+        "639599" to "بانک قوامین",
         "639607" to "بانک سرمایه",
         "991975" to "بانک ملت"
     )
 
-    fun analyze(rawText: String): Found? {
+    fun analyze(rawText: String): Found? = analyzeAll(rawText).firstOrNull()
+
+    // همهٔ شماره‌های یک اسکرین‌شات برگردانده می‌شوند، نه فقط اولی؛
+    // شمارهٔ تکراری در همان عکس فقط یک بار می‌آید.
+    fun analyzeAll(rawText: String): List<Found> {
         val normalized = fixOcrConfusions(normalizeDigits(rawText))
         val compact = normalized.replace(Regex("(?<=\\d)[\\s\\-](?=\\d)"), "")
-
-        findCard(normalized)?.let { return it }
-        findShaba(compact)?.let { return it }
-        findMobile(compact)?.let { return it }
-        return null
+        val results = linkedMapOf<String, Found>()
+        for (found in findCards(normalized)) results.putIfAbsent(found.value, found)
+        for (found in findShabas(compact)) results.putIfAbsent(found.value, found)
+        for (found in findMobiles(compact)) results.putIfAbsent(found.value, found)
+        return results.values.toList()
     }
 
-    private fun findCard(text: String): Found? {
+    private fun findCards(text: String): List<Found> {
         // عددها گاهی با فاصله، خط تیره یا نویسه‌های پنهان خوانده می‌شوند.
         // خط جدید جداکننده است تا دو شمارهٔ پشت سر هم به هم نچسبند.
         val regex = Regex("[0-9](?:[ \\-\\u200c\\u200e\\u200f\\ufeff]*[0-9]){12,}")
-        val sequences = regex.findAll(text).map { match ->
-            match.value.filter { it.isDigit() }
-        }.toList()
-
-        // اول رشته‌های دقیقاً شانزده‌رقمی بررسی می‌شوند.
-        for (number in sequences) {
-            if (number.length == 16 && isValidCard(number)) {
-                return cardFound(number)
-            }
-        }
-
-        // اگر مبلغ یا عدد دیگری در همان خط به کارت چسبیده باشد،
-        // پنجره‌های شانزده‌رقمی با پیش‌شمارهٔ شناخته‌شدهٔ بانک بررسی می‌شوند.
-        for (sequence in sequences) {
-            if (sequence.length <= 16) continue
-            for (start in 0..sequence.length - 16) {
-                val number = sequence.substring(start, start + 16)
-                if (bankNames.containsKey(number.substring(0, 6)) && isValidCard(number)) {
-                    return cardFound(number)
+        val found = linkedMapOf<String, Found>()
+        for (match in regex.findAll(text)) {
+            val sequence = match.value.filter { it.isDigit() }
+            if (sequence.length == 16 && isValidCard(sequence)) {
+                found.putIfAbsent(sequence, cardFound(sequence))
+            } else if (sequence.length > 16) {
+                // اگر مبلغ یا عدد دیگری در همان خط به کارت چسبیده باشد،
+                // پنجره‌های شانزده‌رقمی با پیش‌شمارهٔ شناخته‌شدهٔ بانک بررسی می‌شوند.
+                for (start in 0..sequence.length - 16) {
+                    val number = sequence.substring(start, start + 16)
+                    if (bankNames.containsKey(number.substring(0, 6)) && isValidCard(number)) {
+                        found.putIfAbsent(number, cardFound(number))
+                    }
                 }
             }
         }
-        return null
+        return found.values.toList()
     }
 
     private fun cardFound(number: String): Found {
@@ -102,31 +106,33 @@ object TextBrain {
         )
     }
 
-    private fun findShaba(text: String): Found? {
+    private fun findShabas(text: String): List<Found> {
         // شبا گاهی با فاصله نوشته می‌شود و خواندن متن گاهی IR را 1R می‌خواند.
         val cleaned = text.replace(Regex("(?i)(IR|1R)[\\s\\-]"), "IR")
         val regex = Regex("(?i)(?:IR|1R)\\d{24}")
-        val match = regex.find(cleaned) ?: return null
-        val value = "IR" + match.value.substring(2)
-        return Found(
-            kind = "شماره شبا",
-            value = value,
-            display = value.chunked(4).joinToString(" "),
-            detail = "حساب بانکی"
-        )
+        return regex.findAll(cleaned).map { match ->
+            val value = "IR" + match.value.substring(2)
+            Found(
+                kind = "شماره شبا",
+                value = value,
+                display = value.chunked(4).joinToString(" "),
+                detail = "حساب بانکی"
+            )
+        }.distinctBy { it.value }.toList()
     }
 
-    private fun findMobile(text: String): Found? {
+    private fun findMobiles(text: String): List<Found> {
         // موبایل با ۰۹، با +98 یا با 0098 نوشته می‌شود؛ همه به شکل 09 درمی‌آیند.
         val regex = Regex("(?<!\\d)(?:\\+98|0098|98|0)?(9\\d{9})(?!\\d)")
-        val match = regex.find(text) ?: return null
-        val value = "0" + match.groupValues[1]
-        return Found(
-            kind = "شماره موبایل",
-            value = value,
-            display = value,
-            detail = "تماس و پیام"
-        )
+        return regex.findAll(text).map { match ->
+            val value = "0" + match.groupValues[1]
+            Found(
+                kind = "شماره موبایل",
+                value = value,
+                display = value,
+                detail = "تماس و پیام"
+            )
+        }.distinctBy { it.value }.toList()
     }
 
     private fun groupCard(number: String): String =
