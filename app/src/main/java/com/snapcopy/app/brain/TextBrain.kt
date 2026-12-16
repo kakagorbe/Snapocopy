@@ -42,29 +42,49 @@ object TextBrain {
         val normalized = fixOcrConfusions(normalizeDigits(rawText))
         val compact = normalized.replace(Regex("(?<=\\d)[\\s\\-](?=\\d)"), "")
 
-        findCard(compact)?.let { return it }
+        findCard(normalized)?.let { return it }
         findShaba(compact)?.let { return it }
         findMobile(compact)?.let { return it }
         return null
     }
 
     private fun findCard(text: String): Found? {
-        // عددها گاهی با فاصله، خط تیره یا نویسه‌های پنهان خوانده می‌شوند؛
-        // هر رشتهٔ عددی جدا بررسی می‌شود تا شماره کارت از دست نرود.
-        val regex = Regex("[0-9][0-9\\s\\-\\u200c\\u200f]{12,}[0-9]")
-        for (match in regex.findAll(text)) {
-            val number = match.value.filter { it.isDigit() }
+        // عددها گاهی با فاصله، خط تیره یا نویسه‌های پنهان خوانده می‌شوند.
+        // خط جدید جداکننده است تا دو شمارهٔ پشت سر هم به هم نچسبند.
+        val regex = Regex("[0-9](?:[ \\-\\u200c\\u200e\\u200f\\ufeff]*[0-9]){12,}")
+        val sequences = regex.findAll(text).map { match ->
+            match.value.filter { it.isDigit() }
+        }.toList()
+
+        // اول رشته‌های دقیقاً شانزده‌رقمی بررسی می‌شوند.
+        for (number in sequences) {
             if (number.length == 16 && isValidCard(number)) {
-                val bank = bankNames[number.substring(0, 6)] ?: "کارت بانکی"
-                return Found(
-                    kind = "شماره کارت",
-                    value = number,
-                    display = groupCard(number),
-                    detail = bank
-                )
+                return cardFound(number)
+            }
+        }
+
+        // اگر مبلغ یا عدد دیگری در همان خط به کارت چسبیده باشد،
+        // پنجره‌های شانزده‌رقمی با پیش‌شمارهٔ شناخته‌شدهٔ بانک بررسی می‌شوند.
+        for (sequence in sequences) {
+            if (sequence.length <= 16) continue
+            for (start in 0..sequence.length - 16) {
+                val number = sequence.substring(start, start + 16)
+                if (bankNames.containsKey(number.substring(0, 6)) && isValidCard(number)) {
+                    return cardFound(number)
+                }
             }
         }
         return null
+    }
+
+    private fun cardFound(number: String): Found {
+        val bank = bankNames[number.substring(0, 6)] ?: "کارت بانکی"
+        return Found(
+            kind = "شماره کارت",
+            value = number,
+            display = groupCard(number),
+            detail = bank
+        )
     }
 
     private fun findShaba(text: String): Found? {
