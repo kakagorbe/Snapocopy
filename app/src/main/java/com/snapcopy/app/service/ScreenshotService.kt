@@ -118,6 +118,7 @@ class ScreenshotService : Service() {
                     copyToClipboard(found)
                     saveLastResult(found)
                     notifyCaught(image, found)
+                    CatchPopup.show(this, found)
                 }
             }
     }
