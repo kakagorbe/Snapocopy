@@ -146,9 +146,9 @@ class ScreenshotService : Service() {
                 DebugLog.log(this, "نتیجه تشخیص: " + (found?.let { it.kind + " " + it.display } ?: "چیزی پیدا نشد"))
                 if (found != null) {
                     copyToClipboard(found)
-                    saveLastResult(found)
+                    val duplicate = saveLastResult(found)
                     notifyCaught(image, found)
-                    CatchPopup.show(this, found)
+                    CatchPopup.show(this, found, duplicate)
                 }
             }
             .addOnFailureListener { error ->
@@ -185,15 +185,24 @@ class ScreenshotService : Service() {
         }
     }
 
-    private fun saveLastResult(found: TextBrain.Found) {
+    // اگر همین شماره قبلاً ثبت شده باشد، دوباره به لیست نمی‌رود و تکراری بودنش برگردانده می‌شود.
+    private fun saveLastResult(found: TextBrain.Found): Boolean {
         val prefs = getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
         val records = try {
             org.json.JSONArray(prefs.getString("records", "[]"))
         } catch (e: Exception) {
             org.json.JSONArray()
         }
+        for (index in 0 until records.length()) {
+            val existing = records.optJSONObject(index) ?: continue
+            if (existing.optString("value") == found.value) {
+                DebugLog.log(this, "تکراری بود، دوباره ثبت نشد: ${found.kind}")
+                return true
+            }
+        }
         val category = when (found.kind) {
             "شماره کارت", "شماره شبا" -> "شماره کارت"
+            "کد رهگیری" -> "کد رهگیری"
             else -> "متفرقه"
         }
         val record = org.json.JSONObject()
@@ -212,6 +221,7 @@ class ScreenshotService : Service() {
             .putString("records", updated.toString())
             .putString("last_result", "${found.kind} · ${found.detail}\n${found.display}")
             .apply()
+        return false
     }
 
     private fun notifyCaught(image: LatestImage, found: TextBrain.Found?) {

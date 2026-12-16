@@ -28,13 +28,13 @@ object CatchPopup {
     private val handler = Handler(Looper.getMainLooper())
     private var dismissRunnable: Runnable? = null
 
-    fun show(context: Context, found: TextBrain.Found) {
+    fun show(context: Context, found: TextBrain.Found, duplicate: Boolean = false) {
         if (!Settings.canDrawOverlays(context)) return
         handler.post {
             dismiss(context)
             val windowManager =
                 context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-            val view = buildView(context, found)
+            val view = buildView(context, found, duplicate)
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -79,7 +79,7 @@ object CatchPopup {
         }
     }
 
-    private fun buildView(context: Context, found: TextBrain.Found): View {
+    private fun buildView(context: Context, found: TextBrain.Found, duplicate: Boolean): View {
         val font = try {
             ResourcesCompat.getFont(context, R.font.estedad_variable)
         } catch (e: Exception) {
@@ -112,13 +112,17 @@ object CatchPopup {
             )
         }
         texts.addView(TextView(context).apply {
-            text = shortTitle(found)
+            text = if (duplicate) {
+                "تکراریه · " + shortTitle(found).removeSuffix(" پیدا شد")
+            } else {
+                shortTitle(found)
+            }
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             typeface = Typeface.create(font, Typeface.BOLD)
         })
         texts.addView(TextView(context).apply {
-            text = found.display
+            text = if (duplicate) "قبلاً توی لیست ثبت شده" else found.display
             setTextColor(Color.parseColor("#D9E2E8F0"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = font
