@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +26,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -163,6 +166,7 @@ private fun SnapCopyApp(resumeTick: Int) {
         Column(
             modifier = Modifier
                 .weight(1f)
+                .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
@@ -174,7 +178,7 @@ private fun SnapCopyApp(resumeTick: Int) {
                     modifier = Modifier
                         .size(46.dp)
                         .background(
-                            color = MaterialTheme.colorScheme.primary,
+                            color = Color(0xFF0E7490),
                             shape = RoundedCornerShape(13.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -229,7 +233,11 @@ private fun SnapCopyApp(resumeTick: Int) {
             }
         }
 
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+        Column(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 14.dp)
+        ) {
             Button(
                 onClick = {
                     Toast.makeText(
@@ -245,8 +253,9 @@ private fun SnapCopyApp(resumeTick: Int) {
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    disabledContainerColor = Color(0xFFE2E8F0),
-                    disabledContentColor = Color(0xFF94A3B8)
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             ) {
                 Text(
@@ -299,6 +308,7 @@ private fun PermissionGroup(items: List<PermissionItem>) {
 @Composable
 private fun PermissionRow(item: PermissionItem) {
     val isBattery = item.kind == PermissionKind.BATTERY
+    val dark = isSystemInDarkTheme()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -310,7 +320,12 @@ private fun PermissionRow(item: PermissionItem) {
             modifier = Modifier
                 .size(40.dp)
                 .background(
-                    color = if (isBattery) Color(0xFFFFFBEB) else Color(0xFFECFEFF),
+                    color = when {
+                        isBattery && dark -> Color(0xFF451A03)
+                        isBattery -> Color(0xFFFFFBEB)
+                        dark -> Color(0xFF164E63)
+                        else -> Color(0xFFECFEFF)
+                    },
                     shape = RoundedCornerShape(12.dp)
                 ),
             contentAlignment = Alignment.Center
@@ -332,14 +347,17 @@ private fun PermissionRow(item: PermissionItem) {
         if (item.granted) {
             Box(
                 modifier = Modifier
-                    .background(Color(0xFFDCFCE7), RoundedCornerShape(50))
+                    .background(
+                        if (dark) Color(0xFF052E16) else Color(0xFFDCFCE7),
+                        RoundedCornerShape(50)
+                    )
                     .padding(horizontal = 11.dp, vertical = 5.dp)
             ) {
                 Text(
                     text = "فعال است",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF15803D)
+                    color = if (dark) Color(0xFF4ADE80) else Color(0xFF15803D)
                 )
             }
         } else {
@@ -356,7 +374,7 @@ private fun PermissionRow(item: PermissionItem) {
                     text = "فعال کردن",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
         }
@@ -387,8 +405,9 @@ private fun LogoIcon() {
 
 @Composable
 private fun PermissionIcon(kind: PermissionKind) {
-    val teal = Color(0xFF0E7490)
-    val amber = Color(0xFFB45309)
+    val dark = isSystemInDarkTheme()
+    val teal = if (dark) Color(0xFF67E8F9) else Color(0xFF0E7490)
+    val amber = if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)
     Canvas(modifier = Modifier.size(21.dp)) {
         val s = size.width / 24f
         val stroke = Stroke(width = 1.8f * s, cap = StrokeCap.Round)
@@ -420,7 +439,7 @@ private fun PermissionIcon(kind: PermissionKind) {
                     style = stroke
                 )
                 drawRoundRect(
-                    color = Color(0xFFECFEFF),
+                    color = if (dark) Color(0xFF164E63) else Color(0xFFECFEFF),
                     topLeft = Offset(8f * s, 9f * s),
                     size = Size(13f * s, 11f * s),
                     cornerRadius = CornerRadius(2f * s, 2f * s)
