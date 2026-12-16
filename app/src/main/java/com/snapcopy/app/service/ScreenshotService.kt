@@ -5,10 +5,16 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.database.ContentObserver
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Size
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -16,7 +22,12 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.snapcopy.app.CopyActivity
 import com.snapcopy.app.MainActivity
+import com.snapcopy.app.brain.TextBrain
 import com.snapcopy.app.R
 
 // نگهبان اسکرین‌شات: در پس‌زمینه می‌ماند و هر اسکرین‌شات جدیدی را همان لحظه شکار می‌کند.
@@ -89,16 +100,97 @@ class ScreenshotService : Service() {
         mainHandler.post {
             Toast.makeText(this, "اسکرین‌شات جدید شکار شد", Toast.LENGTH_SHORT).show()
         }
-        val notification = NotificationCompat.Builder(this, CHANNEL_CAUGHT)
+        readScreenshotText(image)
+    }
+
+    // متن اسکرین‌شات روی خود گوشی خوانده می‌شود و مغز تشخیص دنبال کارت، شبا و موبایل می‌گردد.
+    private fun readScreenshotText(image: LatestImage) {
+        val uri = ContentUris.withAppendedId(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            image.id
+        )
+        val bitmap = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                contentResolver.loadThumbnail(uri, Size(1440, 2560), null)
+            } else {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+            }
+        } catch (e: Exception) {
+            null
+        }
+        if (bitmap == null) {
+            notifyCaught(image, null)
+            return
+        }
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        recognizer.process(InputImage.fromBitmap(bitmap, 0))
+            .addOnSuccessListener { result ->
+                val found = TextBrain.analyze(result.text)
+                if (found != null) {
+                    copyToClipboard(found)
+                    saveLastResult(found)
+                }
+                notifyCaught(image, found)
+            }
+            .addOnFailureListener {
+                notifyCaught(image, null)
+            }
+    }
+
+    private fun copyToClipboard(found: TextBrain.Found) {
+        try {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText(found.kind, found.value))
+        } catch (e: Exception) {
+            // اگر سیستم کپی در پس‌زمینه را نپذیرفت، دکمهٔ کپی نوتیفیکیشن کار را انجام می‌دهد.
+        }
+    }
+
+    private fun saveLastResult(found: TextBrain.Found) {
+        getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+            .edit()
+            .putString("last_result", "${found.kind} · ${found.detail}\n${found.display}")
+            .apply()
+    }
+
+    private fun notifyCaught(image: LatestImage, found: TextBrain.Found?) {
+        val builder = NotificationCompat.Builder(this, CHANNEL_CAUGHT)
             .setSmallIcon(R.drawable.ic_stat_snapcopy)
-            .setContentTitle("اسکرین‌شات جدید شکار شد")
-            .setContentText(image.name)
             .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openAppIntent())
-            .build()
+        if (found != null) {
+            builder
+                .setContentTitle("${found.kind} پیدا شد")
+                .setContentText("${found.display} · ${found.detail}")
+                .addAction(
+                    R.drawable.ic_stat_snapcopy,
+                    "کپی کن",
+                    copyIntent(found)
+                )
+        } else {
+            builder
+                .setContentTitle("اسکرین‌شات جدید شکار شد")
+                .setContentText(image.name)
+        }
         val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIFICATION_CAUGHT, notification)
+        manager.notify(NOTIFICATION_CAUGHT, builder.build())
+    }
+
+    private fun copyIntent(found: TextBrain.Found): PendingIntent {
+        val intent = Intent(this, CopyActivity::class.java).apply {
+            putExtra(CopyActivity.EXTRA_TEXT, found.value)
+            putExtra(CopyActivity.EXTRA_LABEL, found.kind)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        return PendingIntent.getActivity(
+            this,
+            1,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     private fun openAppIntent(): PendingIntent {

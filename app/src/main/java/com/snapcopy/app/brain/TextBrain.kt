@@ -1,0 +1,123 @@
+package com.snapcopy.app.brain
+
+// مغز تشخیص اسنپ‌کپی: از متن خوانده‌شدهٔ اسکرین‌شات، شماره کارت، شبا و موبایل را پیدا می‌کند.
+object TextBrain {
+
+    data class Found(
+        val kind: String,
+        val value: String,
+        val display: String,
+        val detail: String
+    )
+
+    private val bankNames = mapOf(
+        "603799" to "بانک ملی",
+        "603769" to "بانک صادرات",
+        "603770" to "بانک کشاورزی",
+        "610433" to "بانک ملت",
+        "627353" to "بانک تجارت",
+        "589210" to "بانک سپه",
+        "621986" to "بانک سامان",
+        "622106" to "بانک پارسیان",
+        "627412" to "بانک اقتصاد نوین",
+        "627488" to "بانک کارآفرین",
+        "627760" to "پست بانک",
+        "502229" to "بانک پاسارگاد",
+        "502908" to "بانک توسعه تعاون",
+        "504172" to "بانک رسالت",
+        "505785" to "بانک ایران زمین",
+        "627648" to "بانک توسعه صادرات",
+        "627961" to "بانک صنعت و معدن",
+        "628023" to "بانک مسکن",
+        "636214" to "بانک آینده",
+        "639346" to "بانک سینا",
+        "639599" to "بانک سپه",
+        "606373" to "قرض‌الحسنه مهر ایران",
+        "627381" to "بانک سپه",
+        "639370" to "بانک مهر اقتصاد",
+        "603769" to "بانک صادرات"
+    )
+
+    fun analyze(rawText: String): Found? {
+        val normalized = normalizeDigits(rawText)
+        val compact = normalized.replace(Regex("(?<=\\d)[\\s\\-](?=\\d)"), "")
+
+        findCard(compact)?.let { return it }
+        findShaba(compact)?.let { return it }
+        findMobile(compact)?.let { return it }
+        return null
+    }
+
+    private fun findCard(text: String): Found? {
+        val regex = Regex("(?<!\\d)\\d{16}(?!\\d)")
+        for (match in regex.findAll(text)) {
+            val number = match.value
+            if (isValidCard(number)) {
+                val bank = bankNames[number.substring(0, 6)] ?: "کارت بانکی"
+                return Found(
+                    kind = "شماره کارت",
+                    value = number,
+                    display = groupCard(number),
+                    detail = bank
+                )
+            }
+        }
+        return null
+    }
+
+    private fun findShaba(text: String): Found? {
+        val regex = Regex("(?i)IR\\d{24}")
+        val match = regex.find(text) ?: return null
+        val value = match.value.uppercase()
+        return Found(
+            kind = "شماره شبا",
+            value = value,
+            display = value.chunked(4).joinToString(" "),
+            detail = "حساب بانکی"
+        )
+    }
+
+    private fun findMobile(text: String): Found? {
+        val regex = Regex("(?<!\\d)09\\d{9}(?!\\d)")
+        val match = regex.find(text) ?: return null
+        return Found(
+            kind = "شماره موبایل",
+            value = match.value,
+            display = match.value,
+            detail = "تماس و پیام"
+        )
+    }
+
+    private fun groupCard(number: String): String =
+        number.chunked(4).joinToString(" ")
+
+    // بررسی درستی شماره کارت با الگوریتم لان؛ جلوی تشخیص اشتباه عددهای شانزده‌رقمی را می‌گیرد.
+    private fun isValidCard(number: String): Boolean {
+        var sum = 0
+        var double = false
+        for (i in number.length - 1 downTo 0) {
+            var digit = number[i] - '0'
+            if (double) {
+                digit *= 2
+                if (digit > 9) digit -= 9
+            }
+            sum += digit
+            double = !double
+        }
+        return sum % 10 == 0
+    }
+
+    private fun normalizeDigits(text: String): String {
+        val builder = StringBuilder(text.length)
+        for (char in text) {
+            builder.append(
+                when (char) {
+                    in '۰'..'۹' -> '0' + (char - '۰')
+                    in '٠'..'٩' -> '0' + (char - '٠')
+                    else -> char
+                }
+            )
+        }
+        return builder.toString()
+    }
+}

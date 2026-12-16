@@ -134,6 +134,9 @@ private fun SnapCopyApp(resumeTick: Int) {
         mutableStateOf(prefs.getBoolean("onboarding_done", false))
     }
     var watchdogDismissed by remember { mutableStateOf(false) }
+    LaunchedEffect(resumeTick) {
+        if (resumeTick > 0) watchdogDismissed = false
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -218,7 +221,10 @@ private fun SnapCopyApp(resumeTick: Int) {
                 }
             )
         } else {
-            HomeScreen(watcherActive = essentialGranted)
+            val lastResult = remember(tick) {
+                prefs.getString("last_result", null)
+            }
+            HomeScreen(watcherActive = essentialGranted, lastResult = lastResult)
             if (missingItems.isNotEmpty() && !watchdogDismissed) {
                 WatchdogDialog(
                     missingItems = missingItems,
@@ -645,7 +651,7 @@ private fun OnboardingArt(page: Int) {
 }
 
 @Composable
-private fun HomeScreen(watcherActive: Boolean) {
+private fun HomeScreen(watcherActive: Boolean, lastResult: String?) {
     val categories = listOf("همه", "رسید بانکی", "شماره کارت", "کد رهگیری", "چت‌ها", "متفرقه")
     Column(
         modifier = Modifier
@@ -776,6 +782,34 @@ private fun HomeScreen(watcherActive: Boolean) {
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+            }
+        }
+
+        if (lastResult != null) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "آخرین شکار",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = lastResult,
+                        fontSize = 15.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
         }
 
