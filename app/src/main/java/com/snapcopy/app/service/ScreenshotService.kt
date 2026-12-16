@@ -103,7 +103,7 @@ class ScreenshotService : Service() {
         lastSeenId = latest.id
         val nowSeconds = System.currentTimeMillis() / 1000
         val ageSeconds = nowSeconds - latest.dateAdded
-        val isRecent = ageSeconds <= 20
+        val isRecent = ageSeconds <= 300
         DebugLog.log(this, "سن عکس: $ageSeconds ثانیه، تازه است=$isRecent")
         if (isRecent && latest.isScreenshot) {
             onScreenshotCaught(latest)
