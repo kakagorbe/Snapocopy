@@ -70,6 +70,7 @@ object TextBrain {
         for (found in findCards(normalized)) results.putIfAbsent(found.value, found)
         for (found in findShabas(compact)) results.putIfAbsent(found.value, found)
         for (found in findMobiles(compact)) results.putIfAbsent(found.value, found)
+        findTracking(compact)?.let { results.putIfAbsent(it.value, it) }
         return results.values.toList()
     }
 
@@ -119,6 +120,20 @@ object TextBrain {
                 detail = "حساب بانکی"
             )
         }.distinctBy { it.value }.toList()
+    }
+
+
+    // کد رهگیری پستی و مرسوله: رشتهٔ بلند عددی که کارت و موبایل نیست.
+    private fun findTracking(text: String): Found? {
+        val regex = Regex("(?<!\\d)\\d{20,24}(?!\\d)")
+        val match = regex.find(text) ?: return null
+        val number = match.value
+        return Found(
+            kind = "کد رهگیری",
+            value = number,
+            display = number.chunked(4).joinToString(" "),
+            detail = "کد رهگیری پستی"
+        )
     }
 
     private fun findMobiles(text: String): List<Found> {

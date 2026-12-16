@@ -1,0 +1,74 @@
+package com.snapcopy.app.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+// دیتابیس واقعی اسنپ‌کپی روی خود گوشی؛ هیچ داده‌ای جایی ارسال نمی‌شود.
+class RecordsDb(context: Context) :
+    SQLiteOpenHelper(context, "snapcopy.db", null, 1) {
+
+    data class Record(
+        val kind: String,
+        val value: String,
+        val display: String,
+        val detail: String,
+        val category: String,
+        val time: Long,
+        val imageUri: String,
+        val sourceApp: String
+    )
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE records (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                "kind TEXT, value TEXT UNIQUE, display TEXT, detail TEXT," +
+                "category TEXT, time INTEGER, image_uri TEXT, source_app TEXT)"
+        )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    // اگر همین شماره قبلاً ثبت شده باشد false برمی‌گردد تا تکراری گفته شود.
+    fun insert(record: Record): Boolean {
+        val values = ContentValues().apply {
+            put("kind", record.kind)
+            put("value", record.value)
+            put("display", record.display)
+            put("detail", record.detail)
+            put("category", record.category)
+            put("time", record.time)
+            put("image_uri", record.imageUri)
+            put("source_app", record.sourceApp)
+        }
+        val id = writableDatabase.insertWithOnConflict(
+            "records", null, values, SQLiteDatabase.CONFLICT_IGNORE
+        )
+        return id != -1L
+    }
+
+    fun all(): List<Record> {
+        val result = mutableListOf<Record>()
+        readableDatabase.query(
+            "records", null, null, null, null, null, "time DESC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result.add(
+                    Record(
+                        kind = cursor.getString(1) ?: "",
+                        value = cursor.getString(2) ?: "",
+                        display = cursor.getString(3) ?: "",
+                        detail = cursor.getString(4) ?: "",
+                        category = cursor.getString(5) ?: "",
+                        time = cursor.getLong(6),
+                        imageUri = cursor.getString(7) ?: "",
+                        sourceApp = cursor.getString(8) ?: ""
+                    )
+                )
+            }
+        }
+        return result
+    }
+}

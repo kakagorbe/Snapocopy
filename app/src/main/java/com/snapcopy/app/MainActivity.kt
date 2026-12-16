@@ -23,6 +23,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -252,7 +258,24 @@ private fun SnapCopyApp(resumeTick: Int) {
             )
         } else {
             val records = remember(tick) {
-                parseRecords(prefs.getString("records", "[]"))
+                val db = com.snapcopy.app.data.RecordsDb(this@MainActivity)
+                if (!prefs.getBoolean("db_migrated", false)) {
+                    parseRecords(prefs.getString("records", "[]")).forEach { old ->
+                        db.insert(
+                            com.snapcopy.app.data.RecordsDb.Record(
+                                old.kind, old.value, old.display, old.detail,
+                                old.category, old.time, "", ""
+                            )
+                        )
+                    }
+                    prefs.edit().putBoolean("db_migrated", true).apply()
+                }
+                db.all().map { record ->
+                    CatchRecord(
+                        record.kind, record.value, record.display, record.detail,
+                        record.category, record.time, record.imageUri, record.sourceApp
+                    )
+                }
             }
             HomeScreen(
                 watcherActive = essentialGranted && watcherEnabled,
@@ -696,7 +719,9 @@ private data class CatchRecord(
     val display: String,
     val detail: String,
     val category: String,
-    val time: Long
+    val time: Long,
+    val imageUri: String = "",
+    val sourceApp: String = ""
 )
 
 private fun parseRecords(json: String?): List<CatchRecord> {
@@ -728,10 +753,14 @@ private fun HomeScreen(
 ) {
     val categories = listOf("همه", "رسید بانکی", "شماره کارت", "کد رهگیری", "چت‌ها", "متفرقه")
     var selectedCategory by remember { mutableStateOf("همه") }
-    val visibleRecords = if (selectedCategory == "همه") {
-        records
-    } else {
-        records.filter { it.category == selectedCategory }
+    var searchQuery by remember { mutableStateOf("") }
+    val visibleRecords = records.filter { record ->
+        (selectedCategory == "همه" || record.category == selectedCategory) &&
+            (searchQuery.isBlank() ||
+                record.kind.contains(searchQuery) ||
+                record.detail.contains(searchQuery) ||
+                record.display.replace(" ", "").contains(searchQuery.replace(" ", "")) ||
+                record.sourceApp.contains(searchQuery))
     }
     val context = LocalContext.current
     val homePrefs = remember {
@@ -880,10 +909,25 @@ private fun HomeScreen(
                 )
                 .padding(horizontal = 16.dp, vertical = 13.dp)
         ) {
-            Text(
-                text = "جستجو: نام، مبلغ، شماره کارت…",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+            BasicTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                decorationBox = { inner ->
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = "جستجو: نام، مبلغ، شماره کارت…",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
+                    inner()
+                }
             )
         }
 
@@ -1262,26 +1306,54 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        when (record.kind) {
-                            "شماره موبایل" -> Color(0xFF052E16)
-                            "شماره شبا" -> Color(0xFF451A03)
-                            else -> Color(0xFF164E63)
-                        },
-                        RoundedCornerShape(13.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                PermissionIcon(
-                    when (record.kind) {
-                        "شماره موبایل" -> PermissionKind.NOTIFICATIONS
-                        "شماره شبا" -> PermissionKind.BATTERY
-                        else -> PermissionKind.OVERLAY
+            val rowContext = androidx.compose.ui.platform.LocalContext.current
+            val thumbnail = remember(record.imageUri) {
+                if (record.imageUri.isEmpty()) {
+                    null
+                } else {
+                    try {
+                        rowContext.contentResolver.loadThumbnail(
+                            Uri.parse(record.imageUri),
+                            android.util.Size(120, 160),
+                            null
+                        )
+                    } catch (e: Exception) {
+                        null
                     }
+                }
+            }
+            if (thumbnail != null) {
+                Image(
+                    bitmap = thumbnail.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .width(44.dp)
+                        .aspectRatio(0.72f)
+                        .background(Color(0xFF164E63), RoundedCornerShape(11.dp))
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(
+                            when (record.kind) {
+                                "شماره موبایل" -> Color(0xFF052E16)
+                                "شماره شبا" -> Color(0xFF451A03)
+                                else -> Color(0xFF164E63)
+                            },
+                            RoundedCornerShape(13.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    PermissionIcon(
+                        when (record.kind) {
+                            "شماره موبایل" -> PermissionKind.NOTIFICATIONS
+                            "شماره شبا" -> PermissionKind.BATTERY
+                            else -> PermissionKind.OVERLAY
+                        }
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(11.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -1293,19 +1365,24 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
                     },
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = record.display,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Start,
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(),
                     style = androidx.compose.ui.text.TextStyle(
                         textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
                     ),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                 )
                 Text(
-                    text = formatRecordTime(record.time),
+                    text = formatRecordTime(record.time) +
+                        if (record.sourceApp.isNotEmpty()) " · " + record.sourceApp else "",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )

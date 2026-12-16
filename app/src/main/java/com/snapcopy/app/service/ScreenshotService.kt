@@ -172,7 +172,7 @@ class ScreenshotService : Service() {
                     // هر شماره جدا ثبت می‌شود و پوپ‌آپ‌ها پشت سر هم می‌آیند
                     // تا دومی روی اولی نیفتد و تکراری بودن هر کدام جدا گفته شود.
                     foundList.forEachIndexed { index, found ->
-                        val duplicate = saveLastResult(found)
+                        val duplicate = saveLastResult(found, image)
                         mainHandler.postDelayed(
                             { CatchPopup.show(this, found, duplicate) },
                             index * 6500L
@@ -214,43 +214,50 @@ class ScreenshotService : Service() {
         }
     }
 
-    // اگر همین شماره قبلاً ثبت شده باشد، دوباره به لیست نمی‌رود و تکراری بودنش برگردانده می‌شود.
-    private fun saveLastResult(found: TextBrain.Found): Boolean {
-        val prefs = getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
-        val records = try {
-            org.json.JSONArray(prefs.getString("records", "[]"))
-        } catch (e: Exception) {
-            org.json.JSONArray()
-        }
-        for (index in 0 until records.length()) {
-            val existing = records.optJSONObject(index) ?: continue
-            if (existing.optString("value") == found.value) {
-                DebugLog.log(this, "تکراری بود، دوباره ثبت نشد: ${found.kind}")
-                return true
-            }
-        }
+    // رکورد در دیتابیس ثبت می‌شود؛ اگر تکراری باشد دوباره نمی‌رود و تکراری بودنش گفته می‌شود.
+    private fun saveLastResult(found: TextBrain.Found, image: LatestImage): Boolean {
         val category = when (found.kind) {
             "شماره کارت", "شماره شبا" -> "شماره کارت"
             "کد رهگیری" -> "کد رهگیری"
             else -> "متفرقه"
         }
-        val record = org.json.JSONObject()
-            .put("kind", found.kind)
-            .put("value", found.value)
-            .put("display", found.display)
-            .put("detail", found.detail)
-            .put("category", category)
-            .put("time", System.currentTimeMillis())
-        val updated = org.json.JSONArray()
-        updated.put(record)
-        for (index in 0 until minOf(records.length(), 199)) {
-            updated.put(records.getJSONObject(index))
+        val uri = ContentUris.withAppendedId(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            image.id
+        )
+        val inserted = com.snapcopy.app.data.RecordsDb(this).insert(
+            com.snapcopy.app.data.RecordsDb.Record(
+                kind = found.kind,
+                value = found.value,
+                display = found.display,
+                detail = found.detail,
+                category = category,
+                time = System.currentTimeMillis(),
+                imageUri = uri.toString(),
+                sourceApp = sourceAppName(image.name)
+            )
+        )
+        if (!inserted) {
+            DebugLog.log(this, "تکراری بود، دوباره ثبت نشد: ${found.kind}")
         }
-        prefs.edit()
-            .putString("records", updated.toString())
+        getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putString("last_result", "${found.kind} · ${found.detail}\n${found.display}")
             .apply()
-        return false
+        return !inserted
+    }
+
+    // اسم برنامهٔ مبدأ از روی اسم فایل اسکرین‌شات فهمیده می‌شود.
+    private fun sourceAppName(fileName: String): String {
+        return when {
+            fileName.contains("org.telegram") -> "تلگرام"
+            fileName.contains("com.whatsapp") -> "واتساپ"
+            fileName.contains("com.instagram") -> "اینستاگرام"
+            fileName.contains("com.google.android.contacts") -> "مخاطب‌ها"
+            fileName.contains("com.android.mms") ||
+                fileName.contains("messaging") -> "پیامک"
+            fileName.contains("bank") -> "همراه‌بانک"
+            else -> ""
+        }
     }
 
     private fun notifyCaught(image: LatestImage, found: TextBrain.Found?) {
