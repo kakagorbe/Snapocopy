@@ -35,6 +35,14 @@ class ScreenshotService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastSeenId: Long = -1L
 
+    // بعضی گوشی‌ها خبر تغییر گالری را دیر می‌دهند؛ هر دو ثانیه هم خودمان سرک می‌کشیم.
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            checkLatestImage()
+            mainHandler.postDelayed(this, 2000L)
+        }
+    }
+
     private val observer = object : ContentObserver(mainHandler) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             DebugLog.log(this@ScreenshotService, "تغییر در گالری دیده شد")
@@ -53,6 +61,7 @@ class ScreenshotService : Service() {
             true,
             observer
         )
+        mainHandler.postDelayed(pollRunnable, 2000L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -60,6 +69,7 @@ class ScreenshotService : Service() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(pollRunnable)
         contentResolver.unregisterContentObserver(observer)
         super.onDestroy()
     }
