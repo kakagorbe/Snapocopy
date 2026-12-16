@@ -18,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +31,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,9 +45,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,11 +68,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.snapcopy.app.service.ScreenshotService
 import com.snapcopy.app.ui.theme.SnapCopyTheme
+import kotlinx.coroutines.launch
 
 /**
  * فاز اول: اسکلت برنامه و مجوزها.
@@ -116,6 +127,14 @@ private fun SnapCopyApp(resumeTick: Int) {
     // خواندن این مقدار باعث می‌شود وضعیت مجوزها بعد از هر درخواست یا برگشت به برنامه تازه شود.
     val tick = resumeTick + localTick
 
+    val prefs = remember {
+        context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+    }
+    var onboardingDone by remember {
+        mutableStateOf(prefs.getBoolean("onboarding_done", false))
+    }
+    var watchdogDismissed by remember { mutableStateOf(false) }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) {
@@ -163,8 +182,18 @@ private fun SnapCopyApp(resumeTick: Int) {
     }
 
     val essentialGranted = essentialItems.all { it.granted }
-    val grantedCount = essentialItems.count { it.granted }
+    val missingItems = essentialItems.filter { !it.granted }
     val dark = isSystemInDarkTheme()
+
+    // نگهبان اسکرین‌شات وقتی دسترسی‌های اصلی آماده‌اند روشن می‌شود.
+    LaunchedEffect(essentialGranted) {
+        if (essentialGranted) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, ScreenshotService::class.java)
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -179,120 +208,673 @@ private fun SnapCopyApp(resumeTick: Int) {
                 )
             )
     ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-        ) {
-            HeaderCard(grantedCount = grantedCount, totalCount = essentialItems.size)
-
-            SectionTitle("دسترسی‌های اصلی")
-            PermissionGroup(essentialItems)
-
-            SectionTitle("اختیاری")
-            PermissionGroup(listOf(optionalItem))
-
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "بدون دسترسی اختیاری هم برنامه کار می‌کند؛ فقط ممکن است سیستم گاهی آن را در پس‌زمینه ببندد.",
-                fontSize = 12.5.sp,
-                lineHeight = 20.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+        if (!onboardingDone) {
+            OnboardingScreen(
+                essentialItems = essentialItems,
+                optionalItem = optionalItem,
+                onFinish = {
+                    prefs.edit().putBoolean("onboarding_done", true).apply()
+                    onboardingDone = true
+                }
             )
-
-            if (essentialGranted) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
-                    Text(
-                        text = "دسترسی‌های اصلی آماده است؛ فاز اول کامل شد.",
-                        modifier = Modifier.padding(14.dp),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            } else {
-                Spacer(modifier = Modifier.height(14.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Text(
-                        text = "با فعال کردن این سه دسترسی، اسنپ‌کپی آمادهٔ شکار و مرتب کردن اسکرین‌شات‌های شما می‌شود.",
-                        modifier = Modifier.padding(14.dp),
-                        fontSize = 13.sp,
-                        lineHeight = 22.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                    )
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .then(
-                        if (essentialGranted) {
-                            Modifier
-                                .shadow(
-                                    elevation = 8.dp,
-                                    shape = RoundedCornerShape(16.dp),
-                                    spotColor = Color(0xFF0891B2)
-                                )
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(Color(0xFF0E7490), Color(0xFF06B6D4))
-                                    ),
-                                    RoundedCornerShape(16.dp)
-                                )
-                                .clickable {
-                                    Toast.makeText(
-                                        context,
-                                        "دسترسی‌های اصلی آماده است",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                        } else {
-                            Modifier.border(
-                                width = 1.5.dp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "ادامه",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (essentialGranted) {
-                        Color.White
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                    }
+        } else {
+            HomeScreen(watcherActive = essentialGranted)
+            if (missingItems.isNotEmpty() && !watchdogDismissed) {
+                WatchdogDialog(
+                    missingItems = missingItems,
+                    onDismiss = { watchdogDismissed = true }
                 )
             }
         }
     }
+}
+
+private data class OnboardingPageData(
+    val title: String,
+    val description: String,
+    val points: List<String>
+)
+
+private val onboardingPages = listOf(
+    OnboardingPageData(
+        title = "اسکرین‌شات بگیر،\nبقیه‌اش با اسنپ‌کپی",
+        description = "دیگر لازم نیست میان هزاران عکس گالری دنبال رسید و شماره کارت بگردی. " +
+            "هر اسکرین‌شاتی که می‌گیری، همان لحظه خوانده، فهمیده و در دستهٔ خودش مرتب می‌شود.",
+        points = listOf(
+            "رسید بانکی با مبلغ، بانک و تاریخ",
+            "شماره کارت و شبا آمادهٔ کپی",
+            "کد رهگیری خرید و مرسولهٔ پستی",
+            "چت‌ها به تفکیک شخص و گروه"
+        )
+    ),
+    OnboardingPageData(
+        title = "کپی هوشمند\nبا یک لمس",
+        description = "شماره کارت، شبا، موبایل، لینک و کد رهگیری از روی عکس خوانده می‌شود " +
+            "و در منوی لبهٔ صفحه آماده است؛ حتی وسط برنامهٔ بانک، بدون تایپ کردن و بدون اشتباه کپی‌اش کن.",
+        points = listOf(
+            "منوی شناور همیشه در دسترس، بدون باز کردن برنامه",
+            "کپی مرتب: شماره + نام بانک + صاحب حساب",
+            "تماس و پیام مستقیم از روی اسکرین‌شات پروفایل",
+            "حذف خودکار اسکرین‌شات موقت بعد از یک ساعت"
+        )
+    ),
+    OnboardingPageData(
+        title = "هر وقت خواستی\nپیداش کن",
+        description = "با اسم شخص، مبلغ، نام بانک یا تکه‌ای از شماره جستجو کن و اسکرین‌شاتت را " +
+            "در چند ثانیه پیدا کن. همه‌چیز روی گوشی خودت پردازش می‌شود؛ بدون اینترنت و بدون سرور.",
+        points = listOf(
+            "کاملاً آفلاین؛ هیچ عکسی جایی ارسال نمی‌شود",
+            "جستجوی هم‌زمان در همهٔ دسته‌ها",
+            "مرتب‌سازی خودکار بر اساس برنامهٔ مبدأ",
+            "گالری هوشمند و خط زمانی اسکرین‌شات‌ها"
+        )
+    )
+)
+
+@Composable
+private fun OnboardingScreen(
+    essentialItems: List<PermissionItem>,
+    optionalItem: PermissionItem,
+    onFinish: () -> Unit
+) {
+    val pagerState = rememberPagerState(pageCount = { 4 })
+    val scope = rememberCoroutineScope()
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .weight(1f)
+                .statusBarsPadding()
+        ) { page ->
+            if (page < 3) {
+                OnboardingIntroPage(data = onboardingPages[page], page = page)
+            } else {
+                OnboardingPermissionsPage(
+                    essentialItems = essentialItems,
+                    optionalItem = optionalItem
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (pagerState.currentPage < 3) {
+                Text(
+                    text = "رد کردن",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .clickable { scope.launch { pagerState.animateScrollToPage(3) } }
+                        .padding(8.dp)
+                )
+                GradientButton(text = "بعدی") {
+                    scope.launch {
+                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.width(8.dp))
+                GradientButton(text = "شروع استفاده") { onFinish() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingIntroPage(data: OnboardingPageData, page: Int) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.height(28.dp))
+        Box(
+            modifier = Modifier
+                .size(104.dp)
+                .shadow(
+                    elevation = 14.dp,
+                    shape = RoundedCornerShape(28.dp),
+                    spotColor = Color(0xFF0891B2)
+                )
+                .background(Color(0xFF0B1220), RoundedCornerShape(28.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            OnboardingArt(page)
+        }
+        Spacer(modifier = Modifier.height(28.dp))
+        Text(
+            text = data.title,
+            fontSize = 23.sp,
+            lineHeight = 36.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = data.description,
+            fontSize = 14.sp,
+            lineHeight = 26.sp,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        data.points.forEach { point ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .background(
+                        MaterialTheme.colorScheme.surface,
+                        RoundedCornerShape(14.dp)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(Color(0xFFFBBF24), RoundedCornerShape(50))
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = point,
+                    fontSize = 13.sp,
+                    lineHeight = 21.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(22.dp))
+        PageDots(current = page)
+    }
+}
+
+@Composable
+private fun OnboardingPermissionsPage(
+    essentialItems: List<PermissionItem>,
+    optionalItem: PermissionItem
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "فقط یک قدم مانده",
+            fontSize = 23.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "این سه دسترسی را فعال کن تا اسنپ‌کپی اسکرین‌شات‌ها را خودکار شکار و مرتب کند. " +
+                "دسترسی باتری اختیاری است و بعداً هم می‌توانی فعالش کنی.",
+            fontSize = 14.sp,
+            lineHeight = 26.sp,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        SectionTitle("دسترسی‌های اصلی")
+        PermissionGroup(essentialItems)
+
+        SectionTitle("اختیاری")
+        PermissionGroup(listOf(optionalItem))
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "همه‌چیز روی گوشی خودت می‌ماند؛ اسنپ‌کپی هیچ عکسی را جایی ارسال نمی‌کند.",
+            fontSize = 12.5.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(22.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            PageDots(current = 3)
+        }
+    }
+}
+
+@Composable
+private fun PageDots(current: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(4) { index ->
+            Box(
+                modifier = Modifier
+                    .height(7.dp)
+                    .width(if (index == current) 22.dp else 7.dp)
+                    .background(
+                        if (index == current) {
+                            Color(0xFF22D3EE)
+                        } else {
+                            MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                        },
+                        RoundedCornerShape(50)
+                    )
+            )
+        }
+    }
+}
+
+@Composable
+private fun GradientButton(text: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(15.dp),
+                spotColor = Color(0xFF0891B2)
+            )
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF0E7490), Color(0xFF06B6D4))
+                ),
+                RoundedCornerShape(15.dp)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 32.dp, vertical = 13.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+    }
+}
+
+@Composable
+private fun OnboardingArt(page: Int) {
+    Canvas(modifier = Modifier.size(72.dp)) {
+        val s = size.width / 108f
+        when (page) {
+            0 -> {
+                val bracket = Stroke(width = 6f * s, cap = StrokeCap.Round)
+                drawPath(
+                    Path().apply {
+                        moveTo(22f * s, 38f * s)
+                        lineTo(22f * s, 28f * s)
+                        quadraticBezierTo(22f * s, 22f * s, 28f * s, 22f * s)
+                        lineTo(38f * s, 22f * s)
+                    },
+                    Color(0xFF67E8F9), style = bracket
+                )
+                drawPath(
+                    Path().apply {
+                        moveTo(70f * s, 22f * s)
+                        lineTo(80f * s, 22f * s)
+                        quadraticBezierTo(86f * s, 22f * s, 86f * s, 28f * s)
+                        lineTo(86f * s, 38f * s)
+                    },
+                    Color(0xFF67E8F9), style = bracket
+                )
+                drawPath(
+                    Path().apply {
+                        moveTo(86f * s, 70f * s)
+                        lineTo(86f * s, 80f * s)
+                        quadraticBezierTo(86f * s, 86f * s, 80f * s, 86f * s)
+                        lineTo(70f * s, 86f * s)
+                    },
+                    Color(0xFF67E8F9), style = bracket
+                )
+                drawPath(
+                    Path().apply {
+                        moveTo(38f * s, 86f * s)
+                        lineTo(28f * s, 86f * s)
+                        quadraticBezierTo(22f * s, 86f * s, 22f * s, 80f * s)
+                        lineTo(22f * s, 70f * s)
+                    },
+                    Color(0xFF67E8F9), style = bracket
+                )
+                drawRoundRect(
+                    color = Color.White,
+                    topLeft = Offset(36f * s, 38f * s),
+                    size = Size(36f * s, 32f * s),
+                    cornerRadius = CornerRadius(6f * s, 6f * s)
+                )
+                drawLine(
+                    Color(0xFF0E7490),
+                    Offset(43f * s, 49f * s), Offset(65f * s, 49f * s),
+                    strokeWidth = 5f * s, cap = StrokeCap.Round
+                )
+                drawLine(
+                    Color(0xFF0E7490),
+                    Offset(43f * s, 58f * s), Offset(57f * s, 58f * s),
+                    strokeWidth = 5f * s, cap = StrokeCap.Round
+                )
+                drawCircle(Color(0xFFD9A441), 11f * s, Offset(74f * s, 74f * s))
+                drawPath(
+                    Path().apply {
+                        moveTo(69f * s, 74.5f * s)
+                        lineTo(72.4f * s, 77.9f * s)
+                        lineTo(78.6f * s, 71.5f * s)
+                    },
+                    Color(0xFF0B1220),
+                    style = Stroke(
+                        width = 3.4f * s,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            }
+            1 -> {
+                val u = size.width / 24f
+                drawRoundRect(
+                    color = Color(0xFF22D3EE),
+                    topLeft = Offset(3f * u, 5f * u),
+                    size = Size(18f * u, 14f * u),
+                    cornerRadius = CornerRadius(3f * u, 3f * u)
+                )
+                drawRoundRect(
+                    color = Color(0xFF083344),
+                    topLeft = Offset(6f * u, 8.6f * u),
+                    size = Size(7f * u, 2f * u),
+                    cornerRadius = CornerRadius(1f * u, 1f * u)
+                )
+                drawLine(
+                    Color(0xFF083344),
+                    Offset(6f * u, 14.5f * u), Offset(10.5f * u, 14.5f * u),
+                    strokeWidth = 1.7f * u, cap = StrokeCap.Round
+                )
+                drawLine(
+                    Color(0xFF083344),
+                    Offset(13f * u, 14.5f * u), Offset(18f * u, 14.5f * u),
+                    strokeWidth = 1.7f * u, cap = StrokeCap.Round
+                )
+                drawCircle(Color(0xFFD9A441), 3.4f * u, Offset(18.6f * u, 17.6f * u))
+                drawPath(
+                    Path().apply {
+                        moveTo(17.2f * u, 17.7f * u)
+                        lineTo(18.2f * u, 18.7f * u)
+                        lineTo(20.1f * u, 16.7f * u)
+                    },
+                    Color(0xFF0B1220),
+                    style = Stroke(
+                        width = 1.3f * u,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            }
+            else -> {
+                val u = size.width / 24f
+                drawCircle(
+                    color = Color(0xFF22D3EE),
+                    radius = 6.5f * u,
+                    center = Offset(10.5f * u, 10.5f * u),
+                    style = Stroke(width = 2.4f * u)
+                )
+                drawLine(
+                    Color(0xFFD9A441),
+                    Offset(15.4f * u, 15.4f * u), Offset(21f * u, 21f * u),
+                    strokeWidth = 2.8f * u, cap = StrokeCap.Round
+                )
+                drawLine(
+                    Color(0xFF67E8F9),
+                    Offset(7.6f * u, 10.5f * u), Offset(13.4f * u, 10.5f * u),
+                    strokeWidth = 1.8f * u, cap = StrokeCap.Round
+                )
+                drawLine(
+                    Color(0xFF67E8F9),
+                    Offset(10.5f * u, 7.6f * u), Offset(10.5f * u, 13.4f * u),
+                    strokeWidth = 1.8f * u, cap = StrokeCap.Round
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(watcherActive: Boolean) {
+    val categories = listOf("همه", "رسید بانکی", "شماره کارت", "کد رهگیری", "چت‌ها", "متفرقه")
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(Color(0xFF0B1220), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                LogoIcon()
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = "اسنپ‌کپی",
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "حافظهٔ بصری هوشمند شما",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    MaterialTheme.colorScheme.surface,
+                    RoundedCornerShape(15.dp)
+                )
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(15.dp)
+                )
+                .padding(horizontal = 16.dp, vertical = 13.dp)
+        ) {
+            Text(
+                text = "جستجو: نام، مبلغ، شماره کارت…",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            categories.forEachIndexed { index, category ->
+                Box(
+                    modifier = Modifier
+                        .then(
+                            if (index == 0) {
+                                Modifier.background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            Color(0xFF0E7490),
+                                            Color(0xFF06B6D4)
+                                        )
+                                    ),
+                                    RoundedCornerShape(50)
+                                )
+                            } else {
+                                Modifier.background(
+                                    MaterialTheme.colorScheme.surface,
+                                    RoundedCornerShape(50)
+                                )
+                            }
+                        )
+                        .padding(horizontal = 13.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = category,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (index == 0) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                        }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(
+                            if (watcherActive) Color(0xFF22C55E) else Color(0xFFF59E0B),
+                            RoundedCornerShape(50)
+                        )
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = if (watcherActive) {
+                        "نگهبان فعال است؛ یک اسکرین‌شات بگیر و شکارش را ببین"
+                    } else {
+                        "نگهبان خاموش است؛ دسترسی‌های اصلی کامل نیست"
+                    },
+                    fontSize = 13.5.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "هنوز اسکرین‌شاتی شکار نشده",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "اولین اسکرین‌شات را بگیرید تا اینجا مرتب و دسته‌بندی شود.",
+                    fontSize = 13.sp,
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WatchdogDialog(
+    missingItems: List<PermissionItem>,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Canvas(modifier = Modifier.size(46.dp)) {
+                    val u = size.width / 24f
+                    drawPath(
+                        Path().apply {
+                            moveTo(12f * u, 3f * u)
+                            lineTo(1.8f * u, 20.5f * u)
+                            lineTo(22.2f * u, 20.5f * u)
+                            close()
+                        },
+                        Color(0xFFFBBF24)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF451A03),
+                        topLeft = Offset(11f * u, 9.5f * u),
+                        size = Size(2f * u, 6f * u),
+                        cornerRadius = CornerRadius(1f * u, 1f * u)
+                    )
+                    drawCircle(Color(0xFF451A03), 1.3f * u, Offset(12f * u, 18f * u))
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = if (missingItems.size == 1) {
+                        "یک دسترسی خاموش شده"
+                    } else {
+                        "چند دسترسی خاموش شده"
+                    },
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "برای اینکه اسنپ‌کپی اسکرین‌شات‌های جدید را شکار و مرتب کند، " +
+                        "دسترسی‌های زیر را دوباره فعال کن:",
+                    fontSize = 13.sp,
+                    lineHeight = 23.sp,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                PermissionGroup(missingItems)
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "بعداً",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .clickable { onDismiss() }
+                        .padding(8.dp)
+                )
+            }
+        }
     }
 }
 
