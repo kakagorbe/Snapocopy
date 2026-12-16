@@ -4,16 +4,32 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- برگه پشتی (کپی) -->
+    <!-- قاب اسکرین‌شات -->
     <path
-        android:fillColor="#67E8F9"
-        android:pathData="M50,32h22a5,5 0,0 1,5 5v30a5,5 0,0 1,-5 5h-22a5,5 0,0 1,-5 -5v-30a5,5 0,0 1,5 -5z" />
-    <!-- برگه جلویی -->
+        android:pathData="M27.8,40.9 V32.7 a4.9,4.9 0,0 1,4.9 -4.9 h8.2 M67.1,27.8 h8.2 a4.9,4.9 0,0 1,4.9 4.9 v8.2 M80.2,67.1 v8.2 a4.9,4.9 0,0 1,-4.9 4.9 h-8.2 M40.9,80.2 h-8.2 a4.9,4.9 0,0 1,-4.9 -4.9 v-8.2"
+        android:strokeWidth="4.1"
+        android:strokeColor="#67E8F9"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- کارت وسط قاب -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M36,40h22a5,5 0,0 1,5 5v30a5,5 0,0 1,-5 5h-22a5,5 0,0 1,-5 -5v-30a5,5 0,0 1,5 -5z" />
-    <!-- خط‌های متن روی برگه -->
+        android:pathData="M44.1,40.9 h19.7 a4.9,4.9 0,0 1,4.9 4.9 v16.4 a4.9,4.9 0,0 1,-4.9 4.9 h-19.7 a4.9,4.9 0,0 1,-4.9 -4.9 v-16.4 a4.9,4.9 0,0 1,4.9 -4.9 z"
+        android:fillColor="#FFFFFF" />
     <path
-        android:fillColor="#0E7490"
-        android:pathData="M38,51h18v4h-18zM38,59h18v4h-18zM38,67h11v4h-11z" />
+        android:pathData="M45,49.9 h18 M45,57.3 h11.5"
+        android:strokeWidth="3.3"
+        android:strokeColor="#0E7490"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- نشان تیک طلایی -->
+    <path
+        android:pathData="M62.2,70.4 a8.2,8.2 0,1 0,16.4 0 a8.2,8.2 0,1 0,-16.4 0"
+        android:fillColor="#D9A441" />
+    <path
+        android:pathData="M66.7,70.4 l2.6,2.6 l4.8,-4.9"
+        android:strokeWidth="2.5"
+        android:strokeColor="#0B1220"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
 </vector>

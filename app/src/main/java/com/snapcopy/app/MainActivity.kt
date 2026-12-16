@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -298,7 +299,7 @@ private fun HeaderCard(grantedCount: Int, totalCount: Int) {
                     modifier = Modifier
                         .size(48.dp)
                         .background(
-                            color = Color.White.copy(alpha = 0.16f),
+                            color = Color(0xFF0B1220),
                             shape = RoundedCornerShape(14.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -482,23 +483,52 @@ private fun PermissionRow(item: PermissionItem) {
 
 @Composable
 private fun LogoIcon() {
-    Canvas(modifier = Modifier.size(24.dp)) {
+    Canvas(modifier = Modifier.size(30.dp)) {
         val s = size.width / 24f
-        drawRoundRect(
-            color = Color(0xFF67E8F9),
-            topLeft = Offset(9f * s, 3f * s),
-            size = Size(11f * s, 14f * s),
-            cornerRadius = CornerRadius(2f * s, 2f * s)
-        )
+        val cyan = Color(0xFF67E8F9)
+        val teal = Color(0xFF0E7490)
+        val bracketStroke = Stroke(width = 1.7f * s, cap = StrokeCap.Round)
+        // قاب اسکرین‌شات
+        val brackets = Path().apply {
+            moveTo(4f * s, 8.5f * s)
+            lineTo(4f * s, 5.5f * s)
+            quadraticBezierTo(4f * s, 4f * s, 5.5f * s, 4f * s)
+            lineTo(8.5f * s, 4f * s)
+            moveTo(15.5f * s, 4f * s)
+            lineTo(18.5f * s, 4f * s)
+            quadraticBezierTo(20f * s, 4f * s, 20f * s, 5.5f * s)
+            lineTo(20f * s, 8.5f * s)
+            moveTo(20f * s, 15.5f * s)
+            lineTo(20f * s, 18.5f * s)
+            quadraticBezierTo(20f * s, 20f * s, 18.5f * s, 20f * s)
+            lineTo(15.5f * s, 20f * s)
+            moveTo(8.5f * s, 20f * s)
+            lineTo(5.5f * s, 20f * s)
+            quadraticBezierTo(4f * s, 20f * s, 4f * s, 18.5f * s)
+            lineTo(4f * s, 15.5f * s)
+        }
+        drawPath(brackets, cyan, style = bracketStroke)
+        // کارت وسط قاب
         drawRoundRect(
             color = Color.White,
-            topLeft = Offset(4f * s, 7f * s),
-            size = Size(11f * s, 14f * s),
-            cornerRadius = CornerRadius(2f * s, 2f * s)
+            topLeft = Offset(8f * s, 8.5f * s),
+            size = Size(8f * s, 7.5f * s),
+            cornerRadius = CornerRadius(1.3f * s, 1.3f * s)
         )
-        val teal = Color(0xFF0E7490)
-        drawLine(teal, Offset(7f * s, 12f * s), Offset(12f * s, 12f * s), 1.8f * s, StrokeCap.Round)
-        drawLine(teal, Offset(7f * s, 15.5f * s), Offset(12f * s, 15.5f * s), 1.8f * s, StrokeCap.Round)
+        drawLine(teal, Offset(9.5f * s, 11f * s), Offset(14.5f * s, 11f * s), 1.1f * s, StrokeCap.Round)
+        drawLine(teal, Offset(9.5f * s, 13.5f * s), Offset(13f * s, 13.5f * s), 1.1f * s, StrokeCap.Round)
+        // نشان تیک طلایی
+        drawCircle(Color(0xFFD9A441), 2.4f * s, Offset(16.5f * s, 16.5f * s))
+        val check = Path().apply {
+            moveTo(15.4f * s, 16.6f * s)
+            lineTo(16.2f * s, 17.4f * s)
+            lineTo(17.8f * s, 15.7f * s)
+        }
+        drawPath(
+            check,
+            Color(0xFF0B1220),
+            style = Stroke(width = 0.9f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
     }
 }
 
