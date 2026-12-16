@@ -236,14 +236,14 @@ private fun SnapCopyApp(resumeTick: Int) {
                 }
             )
         } else {
-            val lastResult = remember(tick) {
-                prefs.getString("last_result", null)
+            val records = remember(tick) {
+                parseRecords(prefs.getString("records", "[]"))
             }
             HomeScreen(
                 watcherActive = essentialGranted && watcherEnabled,
                 watcherEnabled = watcherEnabled,
                 essentialGranted = essentialGranted,
-                lastResult = lastResult,
+                records = records,
                 onToggleWatcher = { enabled ->
                     watcherEnabled = enabled
                     prefs.edit().putBoolean("watcher_enabled", enabled).apply()
@@ -676,14 +676,50 @@ private fun OnboardingArt(page: Int) {
 }
 
 @Composable
+private data class CatchRecord(
+    val kind: String,
+    val value: String,
+    val display: String,
+    val detail: String,
+    val category: String,
+    val time: Long
+)
+
+private fun parseRecords(json: String?): List<CatchRecord> {
+    return try {
+        val array = org.json.JSONArray(json ?: "[]")
+        List(array.length()) { index ->
+            val item = array.getJSONObject(index)
+            CatchRecord(
+                kind = item.optString("kind"),
+                value = item.optString("value"),
+                display = item.optString("display"),
+                detail = item.optString("detail"),
+                category = item.optString("category"),
+                time = item.optLong("time")
+            )
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+@Composable
 private fun HomeScreen(
     watcherActive: Boolean,
     watcherEnabled: Boolean,
     essentialGranted: Boolean,
-    lastResult: String?,
+    records: List<CatchRecord>,
     onToggleWatcher: (Boolean) -> Unit
 ) {
     val categories = listOf("همه", "رسید بانکی", "شماره کارت", "کد رهگیری", "چت‌ها", "متفرقه")
+    var selectedCategory by remember { mutableStateOf("همه") }
+    val visibleRecords = if (selectedCategory == "همه") {
+        records
+    } else {
+        records.filter { it.category == selectedCategory }
+    }
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -782,11 +818,11 @@ private fun HomeScreen(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            categories.forEachIndexed { index, category ->
+            categories.forEach { category ->
                 Box(
                     modifier = Modifier
                         .then(
-                            if (index == 0) {
+                            if (category == selectedCategory) {
                                 Modifier.background(
                                     Brush.linearGradient(
                                         colors = listOf(
@@ -803,13 +839,14 @@ private fun HomeScreen(
                                 )
                             }
                         )
+                        .clickable { selectedCategory = category }
                         .padding(horizontal = 13.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = category,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (index == 0) {
+                        color = if (category == selectedCategory) {
                             Color.White
                         } else {
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
@@ -819,57 +856,169 @@ private fun HomeScreen(
             }
         }
 
-        if (lastResult != null) {
-            Spacer(modifier = Modifier.height(14.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "شکارهای ثبت‌شده",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        if (visibleRecords.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "آخرین شکار",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = lastResult,
+                        text = if (records.isEmpty()) {
+                            "هنوز اسکرین‌شاتی شکار نشده"
+                        } else {
+                            "هنوز چیزی اینجا نیست"
+                        },
                         fontSize = 15.sp,
-                        lineHeight = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "اولین اسکرین‌شات را بگیرید تا اینجا مرتب و دسته‌بندی شود.",
+                        fontSize = 13.sp,
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                     )
                 }
             }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "هنوز اسکرین‌شاتی شکار نشده",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
-                )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                visibleRecords.forEach { record ->
+                    RecordRow(record) {
+                        val clipboard = context.getSystemService(
+                            Context.CLIPBOARD_SERVICE
+                        ) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(
+                            android.content.ClipData.newPlainText(record.kind, record.value)
+                        )
+                        Toast.makeText(
+                            context,
+                            "${record.kind} کپی شد",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(
+                        when (record.kind) {
+                            "شماره موبایل" -> Color(0xFF052E16)
+                            "شماره شبا" -> Color(0xFF451A03)
+                            else -> Color(0xFF164E63)
+                        },
+                        RoundedCornerShape(13.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                PermissionIcon(
+                    when (record.kind) {
+                        "شماره موبایل" -> PermissionKind.NOTIFICATIONS
+                        "شماره شبا" -> PermissionKind.BATTERY
+                        else -> PermissionKind.OVERLAY
+                    }
+                )
+            }
+            Spacer(modifier = Modifier.width(11.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "اولین اسکرین‌شات را بگیرید تا اینجا مرتب و دسته‌بندی شود.",
+                    text = if (record.detail.isNotEmpty() && record.kind == "شماره کارت") {
+                        "${record.kind} · ${record.detail}"
+                    } else {
+                        record.kind
+                    },
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = record.display,
                     fontSize = 13.sp,
-                    lineHeight = 22.sp,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                )
+                Text(
+                    text = formatRecordTime(record.time),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(Color(0xFF0E7490), Color(0xFF06B6D4))
+                        ),
+                        RoundedCornerShape(50)
+                    )
+                    .clickable { onCopy() }
+                    .padding(horizontal = 13.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = "کپی",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
         }
+    }
+}
+
+private fun formatRecordTime(time: Long): String {
+    val now = java.util.Calendar.getInstance()
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = time }
+    val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(time)
+        .map { char -> if (char.isDigit()) '۰' + (char - '0') else char }
+        .joinToString("")
+    val sameDay = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+        now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+    val yesterday = java.util.Calendar.getInstance().apply {
+        add(java.util.Calendar.DAY_OF_YEAR, -1)
+    }
+    val isYesterday = yesterday.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+        yesterday.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+    return when {
+        sameDay -> "امروز $clock"
+        isYesterday -> "دیروز $clock"
+        else -> clock
     }
 }
 

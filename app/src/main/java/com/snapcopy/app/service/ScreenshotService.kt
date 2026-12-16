@@ -152,8 +152,30 @@ class ScreenshotService : Service() {
     }
 
     private fun saveLastResult(found: TextBrain.Found) {
-        getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
-            .edit()
+        val prefs = getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+        val records = try {
+            org.json.JSONArray(prefs.getString("records", "[]"))
+        } catch (e: Exception) {
+            org.json.JSONArray()
+        }
+        val category = when (found.kind) {
+            "شماره کارت", "شماره شبا" -> "شماره کارت"
+            else -> "متفرقه"
+        }
+        val record = org.json.JSONObject()
+            .put("kind", found.kind)
+            .put("value", found.value)
+            .put("display", found.display)
+            .put("detail", found.detail)
+            .put("category", category)
+            .put("time", System.currentTimeMillis())
+        val updated = org.json.JSONArray()
+        updated.put(record)
+        for (index in 0 until minOf(records.length(), 199)) {
+            updated.put(records.getJSONObject(index))
+        }
+        prefs.edit()
+            .putString("records", updated.toString())
             .putString("last_result", "${found.kind} · ${found.detail}\n${found.display}")
             .apply()
     }
