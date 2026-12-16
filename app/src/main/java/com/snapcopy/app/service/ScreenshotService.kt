@@ -96,6 +96,11 @@ class ScreenshotService : Service() {
             this,
             "آخرین عکس: id=${latest.id} نام=${latest.name} اسکرین‌شات=${latest.isScreenshot}"
         )
+        if (latest.name.contains("com.snapcopy.app")) {
+            lastSeenId = latest.id
+            DebugLog.log(this, "اسکرین‌شات از خود اسنپ‌کپی بود، شکار نشد")
+            return
+        }
         if (latest.id == lastSeenId) {
             DebugLog.log(this, "این عکس قبلاً دیده شده، رد شد")
             return

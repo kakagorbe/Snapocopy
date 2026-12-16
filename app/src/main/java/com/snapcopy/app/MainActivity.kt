@@ -1298,6 +1298,10 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
                 Text(
                     text = record.display,
                     fontSize = 13.sp,
+                    textAlign = TextAlign.Start,
+                    style = androidx.compose.ui.text.TextStyle(
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                    ),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                 )
                 Text(
