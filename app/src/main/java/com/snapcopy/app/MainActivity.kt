@@ -675,7 +675,6 @@ private fun OnboardingArt(page: Int) {
     }
 }
 
-@Composable
 private data class CatchRecord(
     val kind: String,
     val value: String,
