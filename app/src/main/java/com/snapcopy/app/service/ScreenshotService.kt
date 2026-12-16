@@ -26,6 +26,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.snapcopy.app.CopyActivity
 import com.snapcopy.app.MainActivity
 import com.snapcopy.app.brain.TextBrain
+import com.snapcopy.app.debug.DebugLog
 import com.snapcopy.app.R
 
 // نگهبان اسکرین‌شات: در پس‌زمینه می‌ماند و هر اسکرین‌شات جدیدی را همان لحظه شکار می‌کند.
@@ -36,12 +37,14 @@ class ScreenshotService : Service() {
 
     private val observer = object : ContentObserver(mainHandler) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
+            DebugLog.log(this@ScreenshotService, "تغییر در گالری دیده شد")
             checkLatestImage()
         }
     }
 
     override fun onCreate() {
         super.onCreate()
+        DebugLog.log(this, "نگهبان روشن شد")
         createChannels()
         startAsForeground()
         lastSeenId = queryLatestImage()?.id ?: -1L
@@ -84,17 +87,33 @@ class ScreenshotService : Service() {
     }
 
     private fun checkLatestImage() {
-        val latest = queryLatestImage() ?: return
-        if (latest.id == lastSeenId) return
+        val latest = queryLatestImage()
+        if (latest == null) {
+            DebugLog.log(this, "آخرین عکس پیدا نشد")
+            return
+        }
+        DebugLog.log(
+            this,
+            "آخرین عکس: id=${latest.id} نام=${latest.name} اسکرین‌شات=${latest.isScreenshot}"
+        )
+        if (latest.id == lastSeenId) {
+            DebugLog.log(this, "این عکس قبلاً دیده شده، رد شد")
+            return
+        }
         lastSeenId = latest.id
         val nowSeconds = System.currentTimeMillis() / 1000
-        val isRecent = nowSeconds - latest.dateAdded <= 20
+        val ageSeconds = nowSeconds - latest.dateAdded
+        val isRecent = ageSeconds <= 20
+        DebugLog.log(this, "سن عکس: $ageSeconds ثانیه، تازه است=$isRecent")
         if (isRecent && latest.isScreenshot) {
             onScreenshotCaught(latest)
+        } else {
+            DebugLog.log(this, "شکار نشد: تازه=$isRecent اسکرین‌شات=${latest.isScreenshot}")
         }
     }
 
     private fun onScreenshotCaught(image: LatestImage) {
+        DebugLog.log(this, "اسکرین‌شات شکار شد، خواندن متن شروع شد")
         // خبر شکار همان لحظه می‌رود؛ نتیجهٔ تشخیص بعد از خواندن متن به همان نوتیفیکیشن اضافه می‌شود.
         notifyCaught(image, null)
         readScreenshotText(image)
@@ -108,18 +127,26 @@ class ScreenshotService : Service() {
         )
         val bitmap = loadBitmap(uri)
         if (bitmap == null) {
+            DebugLog.log(this, "عکس خوانده نشد")
             return
         }
+        DebugLog.log(this, "عکس خوانده شد: ${bitmap.width}x${bitmap.height}")
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { result ->
+                DebugLog.log(this, "متن خوانده شد: ${result.text.length} حرف")
+                DebugLog.log(this, "نمونه متن: " + result.text.take(200).replace("\n", " | "))
                 val found = TextBrain.analyze(result.text)
+                DebugLog.log(this, "نتیجه تشخیص: " + (found?.let { it.kind + " " + it.display } ?: "چیزی پیدا نشد"))
                 if (found != null) {
                     copyToClipboard(found)
                     saveLastResult(found)
                     notifyCaught(image, found)
                     CatchPopup.show(this, found)
                 }
+            }
+            .addOnFailureListener { error ->
+                DebugLog.log(this, "خواندن متن خطا داد: ${error.message}")
             }
     }
 

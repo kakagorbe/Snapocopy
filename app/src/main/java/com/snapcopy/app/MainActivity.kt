@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.snapcopy.app.debug.DebugLog
 import com.snapcopy.app.service.ScreenshotService
 import com.snapcopy.app.ui.theme.SnapCopyTheme
 import kotlinx.coroutines.launch
@@ -917,6 +918,58 @@ private fun HomeScreen(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        var recording by remember { mutableStateOf(DebugLog.isRecording(context)) }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    if (recording) Color(0x29F87171) else Color(0x24FBBF24),
+                    RoundedCornerShape(14.dp)
+                )
+                .border(
+                    1.dp,
+                    if (recording) Color(0x8CF87171) else Color(0x73FBBF24),
+                    RoundedCornerShape(14.dp)
+                )
+                .clickable {
+                    if (recording) {
+                        val saved = DebugLog.stopAndSave(context)
+                        recording = false
+                        Toast.makeText(
+                            context,
+                            if (saved != null) {
+                                "گزارش ذخیره شد: $saved"
+                            } else {
+                                "ذخیره گزارش نشد"
+                            },
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        DebugLog.start(context)
+                        recording = true
+                        Toast.makeText(
+                            context,
+                            "ثبت گزارش شروع شد؛ اسکرین‌شات بگیر و دوباره بزن تا ذخیره شود",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+                .padding(vertical = 13.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (recording) {
+                    "● در حال ثبت… ذخیره کن"
+                } else {
+                    "شروع گزارش زنده"
+                },
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (recording) Color(0xFFFCA5A5) else Color(0xFFFBBF24)
+            )
         }
     }
 }
