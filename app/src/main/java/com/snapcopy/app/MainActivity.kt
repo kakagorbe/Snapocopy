@@ -1072,12 +1072,13 @@ private fun HomeScreen(
             targetOffsetX = { fullWidth -> fullWidth }
         ) + fadeOut(animationSpec = tween(220)),
         modifier = Modifier
-            .align(Alignment.TopEnd)
-            .padding(top = 72.dp, end = 12.dp)
+            .align(Alignment.TopStart)
+            .padding(top = 72.dp, start = 12.dp)
     ) {
         Column(
             modifier = Modifier
-                .width(224.dp)
+                .fillMaxWidth(0.68f)
+                .widthIn(max = 260.dp)
                 .heightIn(max = 520.dp)
                 .background(Color(0xF50D1728), RoundedCornerShape(24.dp))
                 .border(1.dp, Color(0x4794A3B8), RoundedCornerShape(24.dp))
