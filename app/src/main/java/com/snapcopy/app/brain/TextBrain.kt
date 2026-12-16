@@ -66,9 +66,11 @@ object TextBrain {
     }
 
     private fun findShaba(text: String): Found? {
-        val regex = Regex("(?i)IR\\d{24}")
-        val match = regex.find(text) ?: return null
-        val value = match.value.uppercase()
+        // شبا گاهی با فاصله نوشته می‌شود و خواندن متن گاهی IR را 1R می‌خواند.
+        val cleaned = text.replace(Regex("(?i)(IR|1R)[\\s\\-]"), "IR")
+        val regex = Regex("(?i)(?:IR|1R)\\d{24}")
+        val match = regex.find(cleaned) ?: return null
+        val value = "IR" + match.value.substring(2)
         return Found(
             kind = "شماره شبا",
             value = value,
@@ -78,12 +80,14 @@ object TextBrain {
     }
 
     private fun findMobile(text: String): Found? {
-        val regex = Regex("(?<!\\d)09\\d{9}(?!\\d)")
+        // موبایل با ۰۹، با +98 یا با 0098 نوشته می‌شود؛ همه به شکل 09 درمی‌آیند.
+        val regex = Regex("(?<!\\d)(?:\\+98|0098|98|0)?(9\\d{9})(?!\\d)")
         val match = regex.find(text) ?: return null
+        val value = "0" + match.groupValues[1]
         return Found(
             kind = "شماره موبایل",
-            value = match.value,
-            display = match.value,
+            value = value,
+            display = value,
             detail = "تماس و پیام"
         )
     }
