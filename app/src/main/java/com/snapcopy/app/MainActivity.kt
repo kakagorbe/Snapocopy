@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -209,8 +210,14 @@ private fun SnapCopyApp(resumeTick: Int) {
                         listOf(Color(0xFFF0FDFA), Color(0xFFF8FAFC))
                     }
                 )
-            )
+            ),
+        contentAlignment = Alignment.TopCenter
     ) {
+      Box(
+        modifier = Modifier
+            .widthIn(max = 560.dp)
+            .fillMaxSize()
+      ) {
         if (!onboardingDone) {
             OnboardingScreen(
                 essentialItems = essentialItems,
@@ -232,6 +239,7 @@ private fun SnapCopyApp(resumeTick: Int) {
                 )
             }
         }
+      }
     }
 }
 

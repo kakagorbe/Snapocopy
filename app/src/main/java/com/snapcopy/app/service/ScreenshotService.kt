@@ -165,6 +165,10 @@ class ScreenshotService : Service() {
             builder
                 .setContentTitle("${found.kind} پیدا شد")
                 .setContentText("${found.display} · ${found.detail}")
+                .setStyle(
+                    NotificationCompat.BigTextStyle()
+                        .bigText("${found.display}\n${found.detail}")
+                )
                 .addAction(
                     R.drawable.ic_stat_snapcopy,
                     "کپی کن",
