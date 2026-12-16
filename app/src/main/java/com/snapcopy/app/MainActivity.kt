@@ -823,16 +823,19 @@ private fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
                 }
-                Switch(
-                    checked = watcherEnabled,
-                    onCheckedChange = onToggleWatcher,
-                    modifier = Modifier.scale(0.85f),
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = Color(0xFF0891B2),
-                        checkedBorderColor = Color(0xFF0891B2)
+                // سویچ همیشه چپ‌به‌راست می‌ماند تا روشن بودنش واضح باشد.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Switch(
+                        checked = watcherEnabled,
+                        onCheckedChange = onToggleWatcher,
+                        modifier = Modifier.scale(0.85f),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF0891B2),
+                            checkedBorderColor = Color(0xFF0891B2)
+                        )
                     )
-                )
+                }
             }
         }
 
