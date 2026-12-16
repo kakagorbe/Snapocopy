@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- برگه پشتی (کپی) -->
+    <path
+        android:fillColor="#67E8F9"
+        android:pathData="M50,32h22a5,5 0,0 1,5 5v30a5,5 0,0 1,-5 5h-22a5,5 0,0 1,-5 -5v-30a5,5 0,0 1,5 -5z" />
+    <!-- برگه جلویی -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,40h22a5,5 0,0 1,5 5v30a5,5 0,0 1,-5 5h-22a5,5 0,0 1,-5 -5v-30a5,5 0,0 1,5 -5z" />
+    <!-- خط‌های متن روی برگه -->
+    <path
+        android:fillColor="#0E7490"
+        android:pathData="M38,51h18v4h-18zM38,59h18v4h-18zM38,67h11v4h-11z" />
+</vector>
