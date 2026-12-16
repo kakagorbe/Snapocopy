@@ -1,0 +1,42 @@
+# Gradle and build output
+.gradle/
+build/
+app/build/
+*/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local configuration
+local.properties
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Generated files
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Snapshot sync metadata
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
