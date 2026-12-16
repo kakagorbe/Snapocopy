@@ -714,6 +714,45 @@ private fun HomeScreen(
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
                 )
             }
+            Spacer(modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "نگهبان",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = when {
+                            !essentialGranted -> "دسترسی ناقصه"
+                            watcherEnabled -> "روشنه"
+                            else -> "خاموشه"
+                        },
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (watcherActive) {
+                            Color(0xFF22C55E)
+                        } else {
+                            Color(0xFFF59E0B)
+                        }
+                    )
+                }
+                Spacer(modifier = Modifier.width(9.dp))
+                // سویچ همیشه چپ‌به‌راست می‌ماند تا روشن بودنش واضح باشد.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Switch(
+                        checked = watcherEnabled,
+                        onCheckedChange = onToggleWatcher,
+                        modifier = Modifier.scale(0.9f),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF0891B2),
+                            checkedBorderColor = Color(0xFF0891B2)
+                        )
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(18.dp))
@@ -775,65 +814,6 @@ private fun HomeScreen(
                         } else {
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                         }
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(
-                            if (watcherActive) Color(0xFF22C55E) else Color(0xFFF59E0B),
-                            RoundedCornerShape(50)
-                        )
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "نگهبان اسکرین‌شات",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = when {
-                            !essentialGranted ->
-                                "دسترسی‌های اصلی کامل نیست"
-                            watcherEnabled ->
-                                "فعال است؛ یک اسکرین‌شات بگیر و شکارش را ببین"
-                            else ->
-                                "خاموش است؛ اسکرین‌شات جدید شکار نمی‌شود"
-                        },
-                        fontSize = 11.5.sp,
-                        lineHeight = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                    )
-                }
-                // سویچ همیشه چپ‌به‌راست می‌ماند تا روشن بودنش واضح باشد.
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Switch(
-                        checked = watcherEnabled,
-                        onCheckedChange = onToggleWatcher,
-                        modifier = Modifier.scale(0.85f),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = Color(0xFF0891B2),
-                            checkedBorderColor = Color(0xFF0891B2)
-                        )
                     )
                 }
             }
