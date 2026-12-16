@@ -49,10 +49,12 @@ object TextBrain {
     }
 
     private fun findCard(text: String): Found? {
-        val regex = Regex("(?<!\\d)\\d{16}(?!\\d)")
+        // عددها گاهی با فاصله، خط تیره یا نویسه‌های پنهان خوانده می‌شوند؛
+        // هر رشتهٔ عددی جدا بررسی می‌شود تا شماره کارت از دست نرود.
+        val regex = Regex("[0-9][0-9\\s\\-\\u200c\\u200f]{12,}[0-9]")
         for (match in regex.findAll(text)) {
-            val number = match.value
-            if (isValidCard(number)) {
+            val number = match.value.filter { it.isDigit() }
+            if (number.length == 16 && isValidCard(number)) {
                 val bank = bankNames[number.substring(0, 6)] ?: "کارت بانکی"
                 return Found(
                     kind = "شماره کارت",

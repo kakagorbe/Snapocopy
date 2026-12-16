@@ -135,7 +135,13 @@ class ScreenshotService : Service() {
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { result ->
                 DebugLog.log(this, "متن خوانده شد: ${result.text.length} حرف")
-                DebugLog.log(this, "نمونه متن: " + result.text.take(200).replace("\n", " | "))
+                DebugLog.log(this, "نمونه متن: " + result.text.take(400).replace("\n", " | "))
+                val digitRuns = Regex("[0-9][0-9\\s\\-]{5,}[0-9]")
+                    .findAll(result.text)
+                    .map { it.value.filter { ch -> ch.isDigit() } }
+                    .filter { it.length >= 9 }
+                    .joinToString(" ، ")
+                DebugLog.log(this, "رشته‌های عددی: $digitRuns")
                 val found = TextBrain.analyze(result.text)
                 DebugLog.log(this, "نتیجه تشخیص: " + (found?.let { it.kind + " " + it.display } ?: "چیزی پیدا نشد"))
                 if (found != null) {
