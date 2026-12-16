@@ -24,6 +24,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.text.BasicTextField
@@ -754,12 +755,20 @@ private fun HomeScreen(
     val categories = listOf("همه", "رسید بانکی", "شماره کارت", "کد رهگیری", "چت‌ها", "متفرقه")
     var selectedCategory by remember { mutableStateOf("همه") }
     var searchQuery by remember { mutableStateOf("") }
+    val digitQuery = searchQuery.map { char ->
+        when (char) {
+            in '۰'..'۹' -> '0' + (char - '۰')
+            in '٠'..'٩' -> '0' + (char - '٠')
+            else -> char
+        }
+    }.joinToString("").replace(" ", "")
     val visibleRecords = records.filter { record ->
         (selectedCategory == "همه" || record.category == selectedCategory) &&
             (searchQuery.isBlank() ||
                 record.kind.contains(searchQuery) ||
                 record.detail.contains(searchQuery) ||
-                record.display.replace(" ", "").contains(searchQuery.replace(" ", "")) ||
+                record.display.replace(" ", "").contains(digitQuery) ||
+                record.value.contains(digitQuery) ||
                 record.sourceApp.contains(searchQuery))
     }
     val context = LocalContext.current
@@ -1292,6 +1301,7 @@ private fun DrawerItem(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
     Card(
@@ -1312,7 +1322,9 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
                     null
                 } else {
                     try {
-                        rowContext.contentResolver.loadThumbnail(
+                        if (android.os.Build.VERSION.SDK_INT < 29) {
+                            null
+                        } else rowContext.contentResolver.loadThumbnail(
                             Uri.parse(record.imageUri),
                             android.util.Size(120, 160),
                             null
@@ -1366,7 +1378,7 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    modifier = Modifier.basicMarquee(),
+                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
@@ -1374,7 +1386,7 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
                     fontSize = 13.sp,
                     textAlign = TextAlign.Start,
                     maxLines = 1,
-                    modifier = Modifier.basicMarquee(),
+                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     style = androidx.compose.ui.text.TextStyle(
                         textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
                     ),

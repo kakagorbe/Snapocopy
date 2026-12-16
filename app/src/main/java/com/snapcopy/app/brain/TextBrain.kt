@@ -68,9 +68,14 @@ object TextBrain {
         val compact = normalized.replace(Regex("(?<=\\d)[\\s\\-](?=\\d)"), "")
         val results = linkedMapOf<String, Found>()
         for (found in findCards(normalized)) results.putIfAbsent(found.value, found)
-        for (found in findShabas(compact)) results.putIfAbsent(found.value, found)
+        val shabas = findShabas(compact)
+        for (found in shabas) results.putIfAbsent(found.value, found)
         for (found in findMobiles(compact)) results.putIfAbsent(found.value, found)
-        findTracking(compact)?.let { results.putIfAbsent(it.value, it) }
+        // رقم‌های خود شبا نباید دوباره به اسم کد رهگیری ثبت شوند.
+        val shabaDigits = shabas.map { it.value.removePrefix("IR") }.toSet()
+        for (found in findTracking(compact)) {
+            if (found.value !in shabaDigits) results.putIfAbsent(found.value, found)
+        }
         return results.values.toList()
     }
 
@@ -124,16 +129,17 @@ object TextBrain {
 
 
     // کد رهگیری پستی و مرسوله: رشتهٔ بلند عددی که کارت و موبایل نیست.
-    private fun findTracking(text: String): Found? {
+    private fun findTracking(text: String): List<Found> {
         val regex = Regex("(?<!\\d)\\d{20,24}(?!\\d)")
-        val match = regex.find(text) ?: return null
-        val number = match.value
-        return Found(
-            kind = "کد رهگیری",
-            value = number,
-            display = number.chunked(4).joinToString(" "),
-            detail = "کد رهگیری پستی"
-        )
+        return regex.findAll(text).map { match ->
+            val number = match.value
+            Found(
+                kind = "کد رهگیری",
+                value = number,
+                display = number.chunked(4).joinToString(" "),
+                detail = "کد رهگیری پستی"
+            )
+        }.distinctBy { it.value }.toList()
     }
 
     private fun findMobiles(text: String): List<Found> {
