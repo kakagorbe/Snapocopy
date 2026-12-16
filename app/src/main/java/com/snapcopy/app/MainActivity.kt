@@ -44,6 +44,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -135,6 +137,9 @@ private fun SnapCopyApp(resumeTick: Int) {
         mutableStateOf(prefs.getBoolean("onboarding_done", false))
     }
     var watchdogDismissed by remember { mutableStateOf(false) }
+    var watcherEnabled by remember {
+        mutableStateOf(prefs.getBoolean("watcher_enabled", true))
+    }
     LaunchedEffect(resumeTick) {
         if (resumeTick > 0) watchdogDismissed = false
     }
@@ -189,13 +194,15 @@ private fun SnapCopyApp(resumeTick: Int) {
     val missingItems = essentialItems.filter { !it.granted }
     val dark = isSystemInDarkTheme()
 
-    // نگهبان اسکرین‌شات وقتی دسترسی‌های اصلی آماده‌اند روشن می‌شود.
-    LaunchedEffect(essentialGranted) {
-        if (essentialGranted) {
+    // نگهبان اسکرین‌شات وقتی دسترسی‌های اصلی آماده و سویچش روشن است کار می‌کند.
+    LaunchedEffect(essentialGranted, watcherEnabled) {
+        if (essentialGranted && watcherEnabled) {
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, ScreenshotService::class.java)
             )
+        } else {
+            context.stopService(Intent(context, ScreenshotService::class.java))
         }
     }
 
@@ -231,7 +238,16 @@ private fun SnapCopyApp(resumeTick: Int) {
             val lastResult = remember(tick) {
                 prefs.getString("last_result", null)
             }
-            HomeScreen(watcherActive = essentialGranted, lastResult = lastResult)
+            HomeScreen(
+                watcherActive = essentialGranted && watcherEnabled,
+                watcherEnabled = watcherEnabled,
+                essentialGranted = essentialGranted,
+                lastResult = lastResult,
+                onToggleWatcher = { enabled ->
+                    watcherEnabled = enabled
+                    prefs.edit().putBoolean("watcher_enabled", enabled).apply()
+                }
+            )
             if (missingItems.isNotEmpty() && !watchdogDismissed) {
                 WatchdogDialog(
                     missingItems = missingItems,
@@ -659,7 +675,13 @@ private fun OnboardingArt(page: Int) {
 }
 
 @Composable
-private fun HomeScreen(watcherActive: Boolean, lastResult: String?) {
+private fun HomeScreen(
+    watcherActive: Boolean,
+    watcherEnabled: Boolean,
+    essentialGranted: Boolean,
+    lastResult: String?,
+    onToggleWatcher: (Boolean) -> Unit
+) {
     val categories = listOf("همه", "رسید بانکی", "شماره کارت", "کد رهگیری", "چت‌ها", "متفرقه")
     Column(
         modifier = Modifier
@@ -779,16 +801,35 @@ private fun HomeScreen(watcherActive: Boolean, lastResult: String?) {
                         )
                 )
                 Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = if (watcherActive) {
-                        "نگهبان فعال است؛ یک اسکرین‌شات بگیر و شکارش را ببین"
-                    } else {
-                        "نگهبان خاموش است؛ دسترسی‌های اصلی کامل نیست"
-                    },
-                    fontSize = 13.5.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "نگهبان اسکرین‌شات",
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = when {
+                            !essentialGranted ->
+                                "دسترسی‌های اصلی کامل نیست"
+                            watcherEnabled ->
+                                "فعال است؛ یک اسکرین‌شات بگیر و شکارش را ببین"
+                            else ->
+                                "خاموش است؛ اسکرین‌شات جدید شکار نمی‌شود"
+                        },
+                        fontSize = 12.5.sp,
+                        lineHeight = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    )
+                }
+                Switch(
+                    checked = watcherEnabled,
+                    onCheckedChange = onToggleWatcher,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = Color(0xFF0891B2),
+                        checkedBorderColor = Color(0xFF0891B2)
+                    )
                 )
             }
         }
