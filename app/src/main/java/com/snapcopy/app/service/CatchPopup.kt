@@ -89,10 +89,12 @@ object CatchPopup {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = GradientDrawable().apply {
-                cornerRadius = dp(context, 16).toFloat()
-                setColor(Color.parseColor("#F50B1220"))
-                setStroke(dp(context, 1), Color.parseColor("#5967E8F9"))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#EB12263F"), Color.parseColor("#E00B1220"))
+            ).apply {
+                cornerRadius = dp(context, 22).toFloat()
+                setStroke(dp(context, 1), Color.parseColor("#7367E8F9"))
             }
             setPadding(dp(context, 10), dp(context, 8), dp(context, 10), dp(context, 8))
             elevation = dp(context, 10).toFloat()
@@ -151,7 +153,7 @@ object CatchPopup {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(Color.parseColor("#0E7490"), Color.parseColor("#06B6D4"))
-            ).apply { cornerRadius = dp(context, 10).toFloat() }
+            ).apply { cornerRadius = dp(context, 99).toFloat() }
             setPadding(dp(context, 14), dp(context, 7), dp(context, 14), dp(context, 7))
             setOnClickListener {
                 val intent = Intent(context, CopyActivity::class.java).apply {
