@@ -168,7 +168,7 @@ object TextBrain {
         // شبا گاهی با فاصله نوشته می‌شود و خواندن متن گاهی IR را 1R می‌خواند.
         val cleaned = text.replace(Regex("(?i)(IR|1R)[\\s\\-]"), "IR")
         val regex = Regex("(?i)(?:IR|1R)\\d{24}")
-        return regex.findAll(cleaned).map { match ->
+        val withIr = regex.findAll(cleaned).map { match ->
             val value = "IR" + match.value.substring(2)
             Found(
                 kind = "شماره شبا",
@@ -176,7 +176,19 @@ object TextBrain {
                 display = value.chunked(4).joinToString(" "),
                 detail = shabaBankNames[value.substring(4, 7)] ?: "حساب بانکی"
             )
-        }.distinctBy { it.value }.toList()
+        }.toList()
+        val withoutIr = Regex("(?<!\\d)\\d{24}(?!\\d)").findAll(cleaned)
+            .filter { shabaBankNames.containsKey(it.value.substring(2, 5)) }
+            .map { match ->
+                val value = "IR" + match.value
+                Found(
+                    kind = "شماره شبا",
+                    value = value,
+                    display = value.chunked(4).joinToString(" "),
+                    detail = shabaBankNames[value.substring(4, 7)] ?: "حساب بانکی"
+                )
+            }.toList()
+        return (withIr + withoutIr).distinctBy { it.value }
     }
 
 
@@ -306,14 +318,21 @@ object TextBrain {
                             whole.contains(it.removePrefix("بانک "))
                     }
                 ?: ""
+            val unit = if (whole.contains("ریال") && !whole.contains("تومان")) "ریال" else "تومان"
+            val receiptId = lines
+                .filter { it.contains("پیگیری") || it.contains("مرجع") }
+                .flatMap { line ->
+                    Regex("[0-9۰-۹]{5,}").findAll(line).map { it.value }
+                }
+                .firstOrNull() ?: ""
             val display = listOfNotNull(
-                amount?.let { "$it تومان" },
+                amount?.let { "$it $unit" },
                 bank.takeIf { it.isNotEmpty() }
             ).joinToString(" · ").ifEmpty { "رسید بانکی" }
             results.add(
                 Found(
                     kind = "رسید بانکی",
-                    value = "receipt:" + display.filter { it.isDigit() || it in '۰'..'۹' } + bank,
+                    value = "receipt:" + receiptId + display.filter { it.isDigit() || it in '۰'..'۹' } + bank,
                     display = display,
                     detail = bank
                 )
