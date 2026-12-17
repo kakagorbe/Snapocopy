@@ -750,7 +750,8 @@ private fun parseRecords(json: String?): List<CatchRecord> {
 private fun WatcherSwitch(
     enabled: Boolean,
     essentialGranted: Boolean,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
+    onPercent: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     var percent by remember { mutableIntStateOf(if (enabled) 100 else 0) }
@@ -774,6 +775,7 @@ private fun WatcherSwitch(
             }
         }
     }
+    LaunchedEffect(percent) { onPercent(percent) }
     val ready = enabled && percent >= 100
     Box(
         modifier = Modifier
@@ -810,17 +812,12 @@ private fun WatcherSwitch(
         }
         Box(
             modifier = Modifier
-                .align(if (enabled) Alignment.CenterEnd else Alignment.CenterStart)
+                .align(
+                    if (enabled) Alignment.CenterStart else Alignment.CenterEnd
+                )
                 .padding(horizontal = 3.dp)
                 .size(20.dp)
                 .background(Color.White, RoundedCornerShape(99.dp))
-        )
-        Text(
-            text = toFaDigits(percent.toString()) + "٪",
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier.align(Alignment.Center)
         )
     }
 }
@@ -952,12 +949,28 @@ private fun HomeScreen(
             }
             Spacer(modifier = Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                var watcherPercent by remember { mutableIntStateOf(0) }
                 Column(horizontalAlignment = Alignment.End) {
+                    val fill = watcherPercent / 100f
+                    val fillColor = if (watcherPercent >= 100) {
+                        Color(0xFF22C55E)
+                    } else {
+                        Color(0xFFF59E0B)
+                    }
                     Text(
                         text = "نگهبان",
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        style = androidx.compose.ui.text.TextStyle(
+                            brush = Brush.horizontalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color(0xFF64748B),
+                                    (1f - fill).coerceIn(0f, 1f) to Color(0xFF64748B),
+                                    (1f - fill).coerceIn(0f, 1f) to fillColor,
+                                    1f to fillColor
+                                )
+                            )
+                        )
                     )
                     Text(
                         text = when {
@@ -978,7 +991,8 @@ private fun HomeScreen(
                 WatcherSwitch(
                     enabled = watcherEnabled,
                     essentialGranted = essentialGranted,
-                    onToggle = onToggleWatcher
+                    onToggle = onToggleWatcher,
+                    onPercent = { watcherPercent = it }
                 )
             }
         }
