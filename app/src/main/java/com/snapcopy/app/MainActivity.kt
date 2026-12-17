@@ -1510,6 +1510,8 @@ private fun HomeScreen(
     }
 }
 
+}
+
 @Composable
 private fun DrawerItem(
     icon: String,
