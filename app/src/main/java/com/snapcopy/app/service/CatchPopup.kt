@@ -51,7 +51,7 @@ object CatchPopup {
                 gravity = Gravity.BOTTOM
                 x = dp(context, 16)
                 y = dp(context, 76)
-                width = context.resources.displayMetrics.widthPixels - dp(context, 32)
+                width = context.resources.displayMetrics.widthPixels - dp(context, 56)
             }
             try {
                 windowManager.addView(view, params)
@@ -120,6 +120,12 @@ object CatchPopup {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             typeface = Typeface.create(font, Typeface.BOLD)
+            // متن بلند عقب‌جلو می‌رود تا کلش دیده شود.
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+            marqueeRepeatLimit = -1
+            isSelected = true
+            setHorizontallyScrolling(true)
         })
         texts.addView(TextView(context).apply {
             text = if (duplicate) "قبلاً توی لیست ثبت شده" else found.display
@@ -128,6 +134,12 @@ object CatchPopup {
             typeface = font
             textDirection = View.TEXT_DIRECTION_LTR
             gravity = Gravity.RIGHT
+            // متن بلند عقب‌جلو می‌رود تا کلش دیده شود.
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+            marqueeRepeatLimit = -1
+            isSelected = true
+            setHorizontallyScrolling(true)
         })
 
         val copyButton = TextView(context).apply {
