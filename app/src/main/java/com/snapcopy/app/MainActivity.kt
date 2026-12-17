@@ -781,7 +781,7 @@ private fun WatcherSwitch(
     val ready = enabled && percent >= 100
     Box(
         modifier = Modifier
-            .requiredWidth(52.dp)
+            .width(52.dp)
             .height(28.dp)
             .background(Color(0xFF1E293B), RoundedCornerShape(99.dp))
             .border(
