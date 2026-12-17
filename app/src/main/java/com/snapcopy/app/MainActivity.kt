@@ -845,6 +845,7 @@ private fun HomeScreen(
     }
     var localRecords by remember(records) { mutableStateOf(records) }
     var editing by remember { mutableStateOf<CatchRecord?>(null) }
+    var deleting by remember { mutableStateOf<CatchRecord?>(null) }
     val digitQuery = debouncedQuery.map { char ->
         when (char) {
             in '۰'..'۹' -> '0' + (char - '۰')
@@ -873,6 +874,32 @@ private fun HomeScreen(
         mutableStateOf(homePrefs.getBoolean("debug_visible", true))
     }
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
+    deleting?.let { record ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(text = "پاک کردن شکار", fontFamily = Estedad, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "این شکار پاک بشه؟",
+                    fontFamily = Estedad
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    RecordsDb(context).delete(record.value)
+                    localRecords = localRecords.filter { it.value != record.value }
+                    deleting = null
+                }) {
+                    Text(text = "پاکش کن", fontFamily = Estedad, color = Color(0xFFFB7185))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) {
+                    Text(text = "انصراف", fontFamily = Estedad)
+                }
+            }
+        )
+    }
     editing?.let { record ->
         var nameText by remember(record.value) { mutableStateOf(record.name) }
         var noteText by remember(record.value) { mutableStateOf(record.note) }
@@ -1220,12 +1247,9 @@ private fun HomeScreen(
                     val dismissState = androidx.compose.material3.rememberSwipeToDismissBoxState(
                         confirmValueChange = { value ->
                             if (value != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
-                                RecordsDb(context).delete(record.value)
-                                localRecords = localRecords.filter { it.value != record.value }
-                                true
-                            } else {
-                                false
+                                deleting = record
                             }
+                            false
                         }
                     )
                     androidx.compose.material3.SwipeToDismissBox(
