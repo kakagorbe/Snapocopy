@@ -892,6 +892,7 @@ private fun HomeScreen(
                         value = nameText,
                         onValueChange = { nameText = it },
                         singleLine = true,
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
                         textStyle = androidx.compose.ui.text.TextStyle(
                             fontSize = 13.sp, fontFamily = Estedad, fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -908,6 +909,7 @@ private fun HomeScreen(
                         value = noteText,
                         onValueChange = { noteText = it },
                         singleLine = true,
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
                         textStyle = androidx.compose.ui.text.TextStyle(
                             fontSize = 13.sp, fontFamily = Estedad, fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -1097,7 +1099,7 @@ private fun HomeScreen(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF67E8F9)),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
                     if (searchQuery.isEmpty()) {
@@ -1622,7 +1624,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                         RoundedCornerShape(50)
                     )
                     .clickable { onCopy() }
-                    .padding(horizontal = 11.dp, vertical = 6.dp)
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
             ) {
                 Text(
                     text = "کپی",
