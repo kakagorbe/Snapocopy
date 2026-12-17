@@ -259,7 +259,7 @@ private fun SnapCopyApp(resumeTick: Int) {
             )
         } else {
             val records = remember(tick) {
-                val db = com.snapcopy.app.data.RecordsDb(this@MainActivity)
+                val db = com.snapcopy.app.data.RecordsDb(context)
                 if (!prefs.getBoolean("db_migrated", false)) {
                     parseRecords(prefs.getString("records", "[]")).forEach { old ->
                         db.insert(
