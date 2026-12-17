@@ -761,17 +761,12 @@ private fun WatcherSwitch(
             return@LaunchedEffect
         }
         val prefs = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("watcher_ready", false)) {
-            percent = 100
-            return@LaunchedEffect
-        }
         percent = 0
         while (percent < 100) {
-            kotlinx.coroutines.delay(300L)
-            if (prefs.getBoolean("watcher_ready", false)) {
-                percent = 100
-            } else if (percent < 90) {
-                percent += 3
+            kotlinx.coroutines.delay(45L)
+            val readyNow = prefs.getBoolean("watcher_ready", false)
+            if (readyNow || percent < 90) {
+                percent = (percent + 3).coerceAtMost(100)
             }
         }
     }
