@@ -177,7 +177,8 @@ class ScreenshotService : Service() {
                         ""
                     }
                     DebugLog.log(this, "متن بالای صفحه: " + headerText.take(200).replace("\n", " | "))
-                    val foundList = latinFound +
+                    val foundList = (latinFound + TextBrain.analyzeAll(persianText))
+                        .distinctBy { it.value } +
                         TextBrain.analyzePersian(
                             result.text + "\n" + headerText + "\n" + persianText,
                             sourceAppName(image.name)
