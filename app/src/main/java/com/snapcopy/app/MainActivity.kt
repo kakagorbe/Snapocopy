@@ -1047,7 +1047,7 @@ private fun HomeScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "حافظهٔ بصری هوشمند شما",
+                    text = "حافظهٔ بصری شما",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
                 )
