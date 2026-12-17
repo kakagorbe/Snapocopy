@@ -360,7 +360,7 @@ private fun OnboardingScreen(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
-                .weight(1f)
+                .height(220.dp)
                 .statusBarsPadding()
         ) { page ->
             if (page < 3) {
