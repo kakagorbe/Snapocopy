@@ -50,7 +50,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -778,7 +780,7 @@ private fun WatcherSwitch(
     val ready = enabled && percent >= 100
     Box(
         modifier = Modifier
-            .width(52.dp)
+            .requiredWidth(52.dp)
             .height(28.dp)
             .background(Color(0xFF1E293B), RoundedCornerShape(99.dp))
             .border(
