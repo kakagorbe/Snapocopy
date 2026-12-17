@@ -156,7 +156,7 @@ class ScreenshotService : Service() {
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { result ->
                 DebugLog.log(this, "متن خوانده شد: ${result.text.length} حرف")
-                DebugLog.log(this, "نمونه متن: " + result.text.take(400).replace("\n", " | "))
+                DebugLog.log(this, "نمونه متن: " + result.text.take(2000).replace("\n", " | "))
                 val digitRuns = Regex("[0-9][0-9\\s\\-]{5,}[0-9]")
                     .findAll(result.text)
                     .map { it.value.filter { ch -> ch.isDigit() } }
@@ -170,13 +170,13 @@ class ScreenshotService : Service() {
                     } catch (e: Exception) {
                         ""
                     }
-                    DebugLog.log(this, "متن فارسی: " + persianText.take(300).replace("\n", " | "))
+                    DebugLog.log(this, "متن فارسی: " + persianText.take(2000).replace("\n", " | "))
                     val headerText = try {
                         com.snapcopy.app.brain.PersianOcr.readHeader(this, bitmap)
                     } catch (e: Exception) {
                         ""
                     }
-                    DebugLog.log(this, "متن بالای صفحه: " + headerText.take(200).replace("\n", " | "))
+                    DebugLog.log(this, "متن بالای صفحه: " + headerText.take(500).replace("\n", " | "))
                     val foundList = (latinFound + TextBrain.analyzeAll(persianText))
                         .distinctBy { it.value } +
                         TextBrain.analyzePersian(
