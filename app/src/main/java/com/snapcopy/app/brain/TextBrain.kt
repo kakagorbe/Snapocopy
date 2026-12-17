@@ -313,7 +313,7 @@ object TextBrain {
             results.add(
                 Found(
                     kind = "رسید بانکی",
-                    value = "receipt:" + display,
+                    value = "receipt:" + display.filter { it.isDigit() || it in '۰'..'۹' } + bank,
                     display = display,
                     detail = bank
                 )
@@ -326,23 +326,26 @@ object TextBrain {
                 line.any { it in '\u0600'..'\u06FF' || it.isLetter() } &&
                     line.length in 2..40 &&
                     !line.contains("پیام") &&
-                    !line.contains("online", ignoreCase = true) &&
+
                     !line.contains("Pinned", ignoreCase = true) &&
                     !line.contains("http", ignoreCase = true) &&
                     line.count { it.isDigit() } < 4
             }
-            if (nameLine != null) {
+            val cleanName = nameLine?.replace(
+                Regex("(?i)\\bonline\\b"), ""
+            )?.trim()
+            if (cleanName != null && cleanName.length >= 2) {
                 val lastMessage = lines.lastOrNull { it != nameLine && it.length >= 3 } ?: ""
                 results.add(
                     Found(
                         kind = "چت",
-                        value = "chat:" + nameLine,
+                        value = "chat:" + cleanName.lowercase().filter { it.isLetterOrDigit() },
                         display = if (lastMessage.isNotEmpty()) {
                             "آخرین پیام: " + lastMessage.take(60)
                         } else {
-                            nameLine
+                            cleanName
                         },
-                        detail = nameLine
+                        detail = cleanName
                     )
                 )
             }
