@@ -38,6 +38,10 @@ class RecordsDb(context: Context) :
         }
     }
 
+    fun delete(value: String) {
+        writableDatabase.delete("records", "value = ?", arrayOf(value))
+    }
+
     fun updateNameNote(value: String, name: String, note: String) {
         val values = ContentValues().apply {
             put("name", name)

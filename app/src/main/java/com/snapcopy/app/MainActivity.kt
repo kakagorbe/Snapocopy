@@ -1217,6 +1217,35 @@ private fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 visibleRecords.forEach { record ->
+                    val dismissState = androidx.compose.material3.rememberSwipeToDismissBoxState(
+                        confirmValueChange = { value ->
+                            if (value != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+                                RecordsDb(context).delete(record.value)
+                                localRecords = localRecords.filter { it.value != record.value }
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    )
+                    androidx.compose.material3.SwipeToDismissBox(
+                        state = dismissState,
+                        backgroundContent = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Color(0xFF9F1239)),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    text = "🗑",
+                                    fontSize = 18.sp,
+                                    modifier = Modifier.padding(start = 18.dp)
+                                )
+                            }
+                        }
+                    ) {
                     RecordRow(record, onEdit = { editing = record }) {
                         val clipboard = context.getSystemService(
                             Context.CLIPBOARD_SERVICE
