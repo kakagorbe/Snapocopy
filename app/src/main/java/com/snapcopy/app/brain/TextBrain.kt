@@ -353,6 +353,13 @@ object TextBrain {
                     !line.contains("http", ignoreCase = true) &&
                     !line.contains("Forwarded", ignoreCase = true) &&
                     !line.contains("December", ignoreCase = true) &&
+                    !line.contains("October", ignoreCase = true) &&
+                    !line.contains("November", ignoreCase = true) &&
+                    !line.contains("January", ignoreCase = true) &&
+                    !line.contains("February", ignoreCase = true) &&
+                    !line.contains("t.me", ignoreCase = true) &&
+                    !line.contains("CLAIM", ignoreCase = true) &&
+                    !line.contains("Updating", ignoreCase = true) &&
                     !line.contains("Message", ignoreCase = true) &&
                     !Regex("^\\d{1,2}:\\d{2}").containsMatchIn(line) &&
                     line.count { it.isDigit() } < 4
