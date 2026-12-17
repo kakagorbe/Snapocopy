@@ -1352,6 +1352,7 @@ private fun HomeScreen(
                 color = if (recording) Color(0xFFFCA5A5) else Color(0xFFFBBF24)
             )
         }
+        }
     }
 
     AnimatedVisibility(
