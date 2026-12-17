@@ -1352,9 +1352,9 @@ private fun HomeScreen(
                 color = if (recording) Color(0xFFFCA5A5) else Color(0xFFFBBF24)
             )
         }
-        }
     }
 
+    AnimatedVisibility(
         visible = drawerOpen,
         enter = fadeIn(animationSpec = tween(300)),
         exit = fadeOut(animationSpec = tween(250))
