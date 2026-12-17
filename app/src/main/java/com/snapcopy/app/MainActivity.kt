@@ -1510,6 +1510,8 @@ private fun HomeScreen(
     }
 }
 
+}
+
 @Composable
 private fun DrawerItem(
     icon: String,
@@ -2167,7 +2169,6 @@ private fun PermissionIcon(kind: PermissionKind) {
     }
 }
 
-}
 
 private fun galleryPermissionName(): String =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
