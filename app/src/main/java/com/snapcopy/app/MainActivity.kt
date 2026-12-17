@@ -1377,10 +1377,13 @@ private fun HomeScreen(
             animationSpec = tween(280),
             targetOffsetX = { fullWidth -> fullWidth }
         ) + fadeOut(animationSpec = tween(220)),
-        modifier = Modifier
-            .padding(top = 72.dp, start = 12.dp)
+        modifier = Modifier.fillMaxSize()
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 72.dp, start = 12.dp)
             modifier = Modifier
                 .fillMaxWidth(0.68f)
                 .widthIn(max = 260.dp)
@@ -1455,6 +1458,7 @@ private fun HomeScreen(
                     color = Color.White.copy(alpha = 0.85f)
                 )
             }
+        }
         }
     }
 
