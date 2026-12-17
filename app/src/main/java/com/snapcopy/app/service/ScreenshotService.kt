@@ -163,39 +163,45 @@ class ScreenshotService : Service() {
                     .filter { it.length >= 9 }
                     .joinToString(" ، ")
                 DebugLog.log(this, "رشته‌های عددی: $digitRuns")
-                val persianText = try {
-                    com.snapcopy.app.brain.PersianOcr.read(this, bitmap)
-                } catch (e: Exception) {
-                    ""
-                }
-                DebugLog.log(this, "متن فارسی: " + persianText.take(300).replace("\n", " | "))
-                val foundList = TextBrain.analyzeAll(result.text) +
-                    TextBrain.analyzePersian(persianText, sourceAppName(image.name))
-                DebugLog.log(
-                    this,
-                    "نتیجه تشخیص: " + if (foundList.isEmpty()) {
-                        "چیزی پیدا نشد"
-                    } else {
-                        foundList.joinToString(" ، ") { it.kind + " " + it.display }
+                val latinFound = TextBrain.analyzeAll(result.text)
+                Thread {
+                    val persianText = try {
+                        com.snapcopy.app.brain.PersianOcr.read(this, bitmap)
+                    } catch (e: Exception) {
+                        ""
                     }
-                )
-                if (foundList.isNotEmpty()) {
-                    copyToClipboard(foundList.first())
-                    notifyCaught(image, foundList.first())
-                    // هر شماره جدا ثبت می‌شود و پوپ‌آپ‌ها پشت سر هم می‌آیند
-                    // تا دومی روی اولی نیفتد و تکراری بودن هر کدام جدا گفته شود.
-                    foundList.forEachIndexed { index, found ->
-                        val duplicate = saveLastResult(found, image)
-                        mainHandler.postDelayed(
-                            { CatchPopup.show(this, found, duplicate) },
-                            index * 6500L
-                        )
-                    }
-                }
+                    DebugLog.log(this, "متن فارسی: " + persianText.take(300).replace("\n", " | "))
+                    val foundList = latinFound +
+                        TextBrain.analyzePersian(persianText, sourceAppName(image.name))
+                    mainHandler.post { handleFound(image, foundList) }
+                }.start()
             }
             .addOnFailureListener { error ->
                 DebugLog.log(this, "خواندن متن خطا داد: ${error.message}")
             }
+    }
+
+
+    private fun handleFound(image: LatestImage, foundList: List<TextBrain.Found>) {
+        DebugLog.log(
+            this,
+            "نتیجه تشخیص: " + if (foundList.isEmpty()) {
+                "چیزی پیدا نشد"
+            } else {
+                foundList.joinToString(" ، ") { it.kind + " " + it.display }
+            }
+        )
+        if (foundList.isNotEmpty()) {
+            copyToClipboard(foundList.first())
+            notifyCaught(image, foundList.first())
+            foundList.forEachIndexed { index, found ->
+                val duplicate = saveLastResult(found, image)
+                mainHandler.postDelayed(
+                    { CatchPopup.show(this, found, duplicate) },
+                    index * 6500L
+                )
+            }
+        }
     }
 
     // عکس با کیفیت کافی خوانده می‌شود تا عددهای ریز هم دیده شوند، ولی آن‌قدر بزرگ نیست که کند شود.
