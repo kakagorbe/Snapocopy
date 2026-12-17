@@ -335,7 +335,12 @@ object TextBrain {
                 Regex("(?i)\\bonline\\b"), ""
             )?.trim()
             if (cleanName != null && cleanName.length >= 2) {
-                val lastMessage = lines.lastOrNull { it != nameLine && it.length >= 3 } ?: ""
+                val lastMessage = lines.lastOrNull { line ->
+                    line != nameLine && line.length >= 3 &&
+                        !line.contains("Message", ignoreCase = true) &&
+                        !line.contains("online", ignoreCase = true) &&
+                        !line.contains("Pinned", ignoreCase = true)
+                } ?: ""
                 results.add(
                     Found(
                         kind = "چت",
