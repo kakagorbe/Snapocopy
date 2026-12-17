@@ -1093,7 +1093,13 @@ private fun HomeScreen(
                 WatcherSwitch(
                     enabled = watcherEnabled,
                     essentialGranted = essentialGranted,
-                    onToggle = onToggleWatcher,
+                    onToggle = { want ->
+                        if (want && !essentialGranted) {
+                            Toast.makeText(context, "اول دسترسی‌های اصلی رو بده", Toast.LENGTH_LONG).show()
+                        } else {
+                            onToggleWatcher(want)
+                        }
+                    },
                     onPercent = { watcherPercent = it }
                 )
             }
@@ -1355,110 +1361,32 @@ private fun HomeScreen(
         }
     }
 
-    AnimatedVisibility(
-        visible = drawerOpen,
-        enter = fadeIn(animationSpec = tween(300)),
-        exit = fadeOut(animationSpec = tween(250))
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x8C020611))
-                .clickable { drawerOpen = false }
-        )
-    }
-    AnimatedVisibility(
-        visible = drawerOpen,
-        enter = slideInHorizontally(
-            animationSpec = tween(340),
-            initialOffsetX = { fullWidth -> fullWidth }
-        ) + fadeIn(animationSpec = tween(300)),
-        exit = slideOutHorizontally(
-            animationSpec = tween(280),
-            targetOffsetX = { fullWidth -> fullWidth }
-        ) + fadeOut(animationSpec = tween(220)),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 72.dp, start = 12.dp)
-                .fillMaxWidth(0.68f)
-                .widthIn(max = 260.dp)
-                .heightIn(max = 520.dp)
-                .background(Color(0xF50D1728), RoundedCornerShape(24.dp))
-                .border(1.dp, Color(0x4794A3B8), RoundedCornerShape(24.dp))
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 18.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .background(Color(0xFF0B1220), RoundedCornerShape(13.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LogoIcon()
-                }
-                Spacer(modifier = Modifier.width(10.dp))
+    if (drawerOpen) {
+        AlertDialog(
+            onDismissRequest = { drawerOpen = false },
+            title = { Text(text = "منوی اسنپ‌کپی", fontFamily = Estedad, fontWeight = FontWeight.Bold) },
+            text = {
                 Column {
-                    Text(
-                        text = "اسنپ‌کپی",
-                        fontSize = 16.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "SnapCopy",
-                        fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.6f)
-                    )
+                    DrawerItem("⚙", "تنظیمات", "نگهبان، گزارش زنده و بیشتر", Color(0xFF164E63)) {
+                        drawerOpen = false
+                        settingsOpen = true
+                    }
+                    DrawerItem("؟", "راهنما", "آموزش کار با برنامه", Color(0xFF052E16)) {
+                        drawerOpen = false
+                        Toast.makeText(context, "راهنما به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
+                    }
+                    DrawerItem("i", "درباره", "نسخه و اطلاعات برنامه", Color(0xFF2E1065)) {
+                        drawerOpen = false
+                        Toast.makeText(context, "اسنپ‌کپی، نسخه آزمایشی", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { drawerOpen = false }) {
+                    Text(text = "بستن", fontFamily = Estedad)
                 }
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Color(0x2994A3B8))
-            )
-            DrawerItem("⚙", "تنظیمات", "نگهبان، گزارش زنده و بیشتر", Color(0xFF164E63)) {
-                drawerOpen = false
-                settingsOpen = true
-            }
-            DrawerItem("؟", "راهنما", "آموزش کار با برنامه", Color(0xFF052E16)) {
-                drawerOpen = false
-                Toast.makeText(context, "راهنما به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
-            }
-            DrawerItem("i", "درباره", "نسخه و اطلاعات برنامه", Color(0xFF2E1065)) {
-                drawerOpen = false
-                Toast.makeText(context, "اسنپ‌کپی، نسخه آزمایشی", Toast.LENGTH_SHORT).show()
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0x1FFBBF24), RoundedCornerShape(16.dp))
-                    .border(1.dp, Color(0x66FBBF24), RoundedCornerShape(16.dp))
-                    .padding(13.dp)
-            ) {
-                Text(
-                    text = "اسنپ‌کپی پرو",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFBBF24)
-                )
-                Spacer(modifier = Modifier.height(5.dp))
-                Text(
-                    text = "گاوصندوق، خروجی اکسل، محو هوشمند و آرشیو نامحدود",
-                    fontSize = 11.5.sp,
-                    lineHeight = 20.sp,
-                    color = Color.White.copy(alpha = 0.85f)
-                )
-            }
-        }
-        }
+        )
     }
 
     if (settingsOpen) {
