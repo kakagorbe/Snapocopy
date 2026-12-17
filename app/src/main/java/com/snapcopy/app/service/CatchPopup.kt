@@ -134,7 +134,11 @@ object CatchPopup {
             setTextColor(Color.parseColor("#D9E2E8F0"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = font
-            textDirection = View.TEXT_DIRECTION_LTR
+            textDirection = if (found.kind == "چت" || found.kind == "رسید بانکی") {
+                View.TEXT_DIRECTION_RTL
+            } else {
+                View.TEXT_DIRECTION_LTR
+            }
             gravity = Gravity.RIGHT
             // متن بلند عقب‌جلو می‌رود تا کلش دیده شود.
             isSingleLine = true

@@ -1537,7 +1537,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .width(34.dp)
+                        .width(42.dp)
                         .aspectRatio(0.72f)
                         .background(Color(0xFF164E63), RoundedCornerShape(11.dp))
                 )
@@ -1604,13 +1604,13 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
             }
             Box(
                 modifier = Modifier
-                    .size(27.dp)
+                    .size(32.dp)
                     .background(Color(0x1F67E8F9), RoundedCornerShape(50))
                     .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(50))
                     .clickable { onEdit() },
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = "✎", fontSize = 12.sp, color = Color(0xFF67E8F9))
+                Text(text = "✎", fontSize = 15.sp, color = Color(0xFF67E8F9))
             }
             Spacer(modifier = Modifier.width(7.dp))
             Box(
@@ -1622,7 +1622,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                         RoundedCornerShape(50)
                     )
                     .clickable { onCopy() }
-                    .padding(horizontal = 13.dp, vertical = 7.dp)
+                    .padding(horizontal = 11.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = "کپی",

@@ -313,7 +313,7 @@ object TextBrain {
                 results.add(
                     Found(
                         kind = "چت",
-                        value = "chat:" + nameLine + ":" + lastMessage.take(40),
+                        value = "chat:" + nameLine,
                         display = if (lastMessage.isNotEmpty()) {
                             "آخرین پیام: " + lastMessage.take(60)
                         } else {
