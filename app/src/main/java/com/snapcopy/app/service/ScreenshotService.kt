@@ -65,6 +65,7 @@ class ScreenshotService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        checkLatestImage()
         return START_STICKY
     }
 

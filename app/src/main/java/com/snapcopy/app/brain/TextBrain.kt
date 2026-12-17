@@ -71,10 +71,14 @@ object TextBrain {
         val shabas = findShabas(compact)
         for (found in shabas) results.putIfAbsent(found.value, found)
         for (found in findMobiles(compact)) results.putIfAbsent(found.value, found)
-        // رقم‌های خود شبا نباید دوباره به اسم کد رهگیری ثبت شوند.
-        val shabaDigits = shabas.map { it.value.removePrefix("IR") }.toSet()
+        // رشته‌ای که کارت یا شبا داخلش چسبیده، کد رهگیری نیست؛
+        // مثل ساعت پیام چسبیده به شماره کارت.
+        val knownDigits = results.values.map { it.value.removePrefix("IR") }
         for (found in findTracking(compact)) {
-            if (found.value !in shabaDigits) results.putIfAbsent(found.value, found)
+            val glued = knownDigits.any { digits ->
+                digits.length >= 11 && found.value.contains(digits)
+            }
+            if (!glued) results.putIfAbsent(found.value, found)
         }
         return results.values.toList()
     }
