@@ -1378,6 +1378,10 @@ private fun HomeScreen(
                         drawerOpen = false
                         Toast.makeText(context, "راهنما به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
                     }
+                    DrawerItem("★", "اسنپ‌کپی پرو", "گاوصندوق، خروجی اکسل و بیشتر", Color(0xFF92400E)) {
+                        drawerOpen = false
+                        Toast.makeText(context, "اسنپ‌کپی پرو به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
+                    }
                     DrawerItem("i", "درباره", "نسخه و اطلاعات برنامه", Color(0xFF2E1065)) {
                         drawerOpen = false
                         Toast.makeText(context, "اسنپ‌کپی، نسخه آزمایشی", Toast.LENGTH_SHORT).show()
