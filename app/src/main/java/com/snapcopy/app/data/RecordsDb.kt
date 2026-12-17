@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 // دیتابیس واقعی اسنپ‌کپی روی خود گوشی؛ هیچ داده‌ای جایی ارسال نمی‌شود.
 class RecordsDb(context: Context) :
-    SQLiteOpenHelper(context, "snapcopy.db", null, 1) {
+    SQLiteOpenHelper(context, "snapcopy.db", null, 2) {
 
     data class Record(
         val kind: String,
@@ -17,7 +17,9 @@ class RecordsDb(context: Context) :
         val category: String,
         val time: Long,
         val imageUri: String,
-        val sourceApp: String
+        val sourceApp: String,
+        val name: String = "",
+        val note: String = ""
     )
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -25,11 +27,24 @@ class RecordsDb(context: Context) :
             "CREATE TABLE records (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                 "kind TEXT, value TEXT UNIQUE, display TEXT, detail TEXT," +
-                "category TEXT, time INTEGER, image_uri TEXT, source_app TEXT)"
+                "category TEXT, time INTEGER, image_uri TEXT, source_app TEXT, name TEXT, note TEXT)"
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE records ADD COLUMN name TEXT")
+            db.execSQL("ALTER TABLE records ADD COLUMN note TEXT")
+        }
+    }
+
+    fun updateNameNote(value: String, name: String, note: String) {
+        val values = ContentValues().apply {
+            put("name", name)
+            put("note", note)
+        }
+        writableDatabase.update("records", values, "value = ?", arrayOf(value))
+    }
 
     // اگر همین شماره قبلاً ثبت شده باشد false برمی‌گردد تا تکراری گفته شود.
     fun insert(record: Record): Boolean {
@@ -64,7 +79,9 @@ class RecordsDb(context: Context) :
                         category = cursor.getString(5) ?: "",
                         time = cursor.getLong(6),
                         imageUri = cursor.getString(7) ?: "",
-                        sourceApp = cursor.getString(8) ?: ""
+                        sourceApp = cursor.getString(8) ?: "",
+                        name = if (cursor.columnCount > 9) cursor.getString(9) ?: "" else "",
+                        note = if (cursor.columnCount > 10) cursor.getString(10) ?: "" else ""
                     )
                 )
             }

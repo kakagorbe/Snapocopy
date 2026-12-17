@@ -275,7 +275,8 @@ private fun SnapCopyApp(resumeTick: Int) {
                 db.all().map { record ->
                     CatchRecord(
                         record.kind, record.value, record.display, record.detail,
-                        record.category, record.time, record.imageUri, record.sourceApp
+                        record.category, record.time, record.imageUri, record.sourceApp,
+                        record.name, record.note
                     )
                 }
             }
@@ -723,7 +724,9 @@ private data class CatchRecord(
     val category: String,
     val time: Long,
     val imageUri: String = "",
-    val sourceApp: String = ""
+    val sourceApp: String = "",
+    val name: String = "",
+    val note: String = ""
 )
 
 private fun parseRecords(json: String?): List<CatchRecord> {
@@ -835,6 +838,8 @@ private fun HomeScreen(
     val categories = listOf("همه", "رسید بانکی", "شماره کارت", "کد رهگیری", "چت‌ها", "متفرقه")
     var selectedCategory by remember { mutableStateOf("همه") }
     var searchQuery by remember { mutableStateOf("") }
+    var localRecords by remember(records) { mutableStateOf(records) }
+    var editing by remember { mutableStateOf<CatchRecord?>(null) }
     val digitQuery = searchQuery.map { char ->
         when (char) {
             in '۰'..'۹' -> '0' + (char - '۰')
@@ -842,14 +847,16 @@ private fun HomeScreen(
             else -> char
         }
     }.joinToString("").replace(" ", "")
-    val visibleRecords = records.filter { record ->
+    val visibleRecords = localRecords.filter { record ->
         (selectedCategory == "همه" || record.category == selectedCategory) &&
             (searchQuery.isBlank() ||
                 record.kind.contains(searchQuery) ||
                 record.detail.contains(searchQuery) ||
                 record.display.replace(" ", "").contains(digitQuery) ||
                 record.value.contains(digitQuery) ||
-                record.sourceApp.contains(searchQuery))
+                record.sourceApp.contains(searchQuery) ||
+                record.name.contains(searchQuery) ||
+                record.note.contains(searchQuery))
     }
     val context = LocalContext.current
     val homePrefs = remember {
@@ -861,6 +868,71 @@ private fun HomeScreen(
         mutableStateOf(homePrefs.getBoolean("debug_visible", true))
     }
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
+    editing?.let { record ->
+        var nameText by remember(record.value) { mutableStateOf(record.name) }
+        var noteText by remember(record.value) { mutableStateOf(record.note) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text("ویرایش شکار", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        text = record.kind + " · " + record.display,
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("اسم شخص یا عنوان", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9))
+                    BasicTextField(
+                        value = nameText,
+                        onValueChange = { nameText = it },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 13.sp, fontFamily = Estedad, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(top = 6.dp)
+                            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp))
+                            .border(1.5.dp, Color(0x7367E8F9), RoundedCornerShape(13.dp))
+                            .padding(horizontal = 13.dp, vertical = 11.dp)
+                    )
+                    Spacer(modifier = Modifier.height(11.dp))
+                    Text("یادداشت", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9))
+                    BasicTextField(
+                        value = noteText,
+                        onValueChange = { noteText = it },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 13.sp, fontFamily = Estedad, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(top = 6.dp)
+                            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp))
+                            .border(1.5.dp, Color(0x7367E8F9), RoundedCornerShape(13.dp))
+                            .padding(horizontal = 13.dp, vertical = 11.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    com.snapcopy.app.data.RecordsDb(context)
+                        .updateNameNote(record.value, nameText.trim(), noteText.trim())
+                    localRecords = localRecords.map {
+                        if (it.value == record.value) {
+                            it.copy(name = nameText.trim(), note = noteText.trim())
+                        } else it
+                    }
+                    editing = null
+                }) { Text("ذخیره", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editing = null }) { Text("انصراف") }
+            }
+        )
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
@@ -1138,7 +1210,7 @@ private fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 visibleRecords.forEach { record ->
-                    RecordRow(record) {
+                    RecordRow(record, onEdit = { editing = record }) {
                         val clipboard = context.getSystemService(
                             Context.CLIPBOARD_SERVICE
                         ) as android.content.ClipboardManager
@@ -1412,7 +1484,7 @@ private fun DrawerItem(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
+private fun RecordRow(record: CatchRecord, onCopy: () -> Unit, onEdit: () -> Unit = {}) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -1422,7 +1494,7 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val rowContext = androidx.compose.ui.platform.LocalContext.current
@@ -1449,7 +1521,7 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .width(44.dp)
+                        .width(34.dp)
                         .aspectRatio(0.72f)
                         .background(Color(0xFF164E63), RoundedCornerShape(11.dp))
                 )
@@ -1479,10 +1551,15 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
             Spacer(modifier = Modifier.width(11.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (record.detail.isNotEmpty() && (record.kind == "شماره کارت" || record.kind == "شماره شبا")) {
-                        "${record.kind} · ${record.detail}"
-                    } else {
-                        record.kind
+                    text = buildString {
+                        append(
+                            if (record.detail.isNotEmpty() && (record.kind == "شماره کارت" || record.kind == "شماره شبا")) {
+                                "${record.kind} · ${record.detail}"
+                            } else {
+                                record.kind
+                            }
+                        )
+                        if (record.name.isNotEmpty()) append(" · " + record.name)
                     },
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -1502,12 +1579,24 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                 )
                 Text(
-                    text = formatRecordTime(record.time) +
+                    text = (if (record.note.isNotEmpty()) record.note + " · " else "") +
+                        formatRecordTime(record.time) +
                         if (record.sourceApp.isNotEmpty()) " · " + record.sourceApp else "",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
             }
+            Box(
+                modifier = Modifier
+                    .size(27.dp)
+                    .background(Color(0x1F67E8F9), RoundedCornerShape(50))
+                    .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(50))
+                    .clickable { onEdit() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "✎", fontSize = 12.sp, color = Color(0xFF67E8F9))
+            }
+            Spacer(modifier = Modifier.width(7.dp))
             Box(
                 modifier = Modifier
                     .background(
