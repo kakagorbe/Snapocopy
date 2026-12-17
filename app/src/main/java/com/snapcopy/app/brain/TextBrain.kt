@@ -332,6 +332,10 @@ object TextBrain {
                     !line.contains("members", ignoreCase = true) &&
                     !line.contains("last seen", ignoreCase = true) &&
                     !line.contains("http", ignoreCase = true) &&
+                    !line.contains("Forwarded", ignoreCase = true) &&
+                    !line.contains("December", ignoreCase = true) &&
+                    !line.contains("Message", ignoreCase = true) &&
+                    !Regex("^\\d{1,2}:\\d{2}").containsMatchIn(line) &&
                     line.count { it.isDigit() } < 4
             }
             val cleanName = nameLine?.replace(
@@ -342,7 +346,8 @@ object TextBrain {
                     line != nameLine && line.length >= 3 &&
                         !line.contains("Message", ignoreCase = true) &&
                         !line.contains("online", ignoreCase = true) &&
-                        !line.contains("Pinned", ignoreCase = true)
+                        !line.contains("Pinned", ignoreCase = true) &&
+                        !Regex("^\\d{1,2}:\\d{2}$").containsMatchIn(line.trim())
                 } ?: ""
                 results.add(
                     Found(
