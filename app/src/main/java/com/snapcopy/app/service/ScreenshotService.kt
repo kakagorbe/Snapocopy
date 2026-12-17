@@ -171,8 +171,17 @@ class ScreenshotService : Service() {
                         ""
                     }
                     DebugLog.log(this, "متن فارسی: " + persianText.take(300).replace("\n", " | "))
+                    val headerText = try {
+                        com.snapcopy.app.brain.PersianOcr.readHeader(this, bitmap)
+                    } catch (e: Exception) {
+                        ""
+                    }
+                    DebugLog.log(this, "متن بالای صفحه: " + headerText.take(200).replace("\n", " | "))
                     val foundList = latinFound +
-                        TextBrain.analyzePersian(persianText, sourceAppName(image.name))
+                        TextBrain.analyzePersian(
+                            headerText + "\n" + persianText,
+                            sourceAppName(image.name)
+                        )
                     mainHandler.post { handleFound(image, foundList) }
                 }.start()
             }

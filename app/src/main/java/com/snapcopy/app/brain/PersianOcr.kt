@@ -12,6 +12,16 @@ object PersianOcr {
     private var ready = false
 
     @Synchronized
+    fun readHeader(context: Context, bitmap: Bitmap): String {
+        val headerHeight = (bitmap.height * 0.14f).toInt().coerceAtLeast(1)
+        val cropped = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, headerHeight)
+        val scaled = Bitmap.createScaledBitmap(
+            cropped, cropped.width * 2, cropped.height * 2, true
+        )
+        return read(context, scaled)
+    }
+
+    @Synchronized
     fun read(context: Context, bitmap: Bitmap): String {
         return try {
             val dir = File(context.filesDir, "tesseract")
