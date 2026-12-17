@@ -8,7 +8,15 @@ object TextBrain {
         val value: String,
         val display: String,
         val detail: String
-    )
+    ) {
+        // متنی که واقعاً کپی می‌شود؛ مقدار داخلی رسید و چت کپی نمی‌شود.
+        val copyText: String
+            get() = when (kind) {
+                "رسید بانکی" -> display
+                "چت" -> if (detail.isNotEmpty()) detail + "\n" + display else display
+                else -> value
+            }
+    }
 
     // فهرست کامل پیش‌شمارهٔ کارت بانک‌ها و مؤسسه‌های ایرانی.
     private val bankNames = mapOf(

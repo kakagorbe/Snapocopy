@@ -227,7 +227,7 @@ class ScreenshotService : Service() {
     private fun copyToClipboard(found: TextBrain.Found) {
         try {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText(found.kind, found.value))
+            clipboard.setPrimaryClip(ClipData.newPlainText(found.kind, found.copyText))
         } catch (e: Exception) {
             // اگر سیستم کپی در پس‌زمینه را نپذیرفت، دکمهٔ کپی نوتیفیکیشن کار را انجام می‌دهد.
         }
@@ -311,7 +311,7 @@ class ScreenshotService : Service() {
 
     private fun copyIntent(found: TextBrain.Found): PendingIntent {
         val intent = Intent(this, CopyActivity::class.java).apply {
-            putExtra(CopyActivity.EXTRA_TEXT, found.value)
+            putExtra(CopyActivity.EXTRA_TEXT, found.copyText)
             putExtra(CopyActivity.EXTRA_LABEL, found.kind)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }

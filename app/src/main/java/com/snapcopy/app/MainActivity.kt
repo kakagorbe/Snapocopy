@@ -1215,7 +1215,18 @@ private fun HomeScreen(
                             Context.CLIPBOARD_SERVICE
                         ) as android.content.ClipboardManager
                         clipboard.setPrimaryClip(
-                            android.content.ClipData.newPlainText(record.kind, record.value)
+                            android.content.ClipData.newPlainText(
+                                record.kind,
+                                when (record.kind) {
+                                    "رسید بانکی" -> record.display
+                                    "چت" -> if (record.detail.isNotEmpty()) {
+                                        record.detail + "\n" + record.display
+                                    } else {
+                                        record.display
+                                    }
+                                    else -> record.value
+                                }
+                            )
                         )
                         Toast.makeText(
                             context,

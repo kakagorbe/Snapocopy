@@ -157,7 +157,7 @@ object CatchPopup {
             setPadding(dp(context, 14), dp(context, 7), dp(context, 14), dp(context, 7))
             setOnClickListener {
                 val intent = Intent(context, CopyActivity::class.java).apply {
-                    putExtra(CopyActivity.EXTRA_TEXT, found.value)
+                    putExtra(CopyActivity.EXTRA_TEXT, found.copyText)
                     putExtra(CopyActivity.EXTRA_LABEL, found.kind)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
