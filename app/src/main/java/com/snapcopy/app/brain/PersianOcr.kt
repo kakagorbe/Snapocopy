@@ -13,8 +13,11 @@ object PersianOcr {
 
     @Synchronized
     fun readHeader(context: Context, bitmap: Bitmap): String {
-        val headerHeight = (bitmap.height * 0.14f).toInt().coerceAtLeast(1)
-        val cropped = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, headerHeight)
+        val top = (bitmap.height * 0.035f).toInt()
+        val headerHeight = (bitmap.height * 0.085f).toInt().coerceAtLeast(1)
+        val left = (bitmap.width * 0.16f).toInt()
+        val width = (bitmap.width * 0.62f).toInt().coerceAtLeast(1)
+        val cropped = Bitmap.createBitmap(bitmap, left, top, width, headerHeight)
         val scaled = Bitmap.createScaledBitmap(
             cropped, cropped.width * 2, cropped.height * 2, true
         )

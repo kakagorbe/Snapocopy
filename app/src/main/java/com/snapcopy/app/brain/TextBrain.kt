@@ -286,12 +286,12 @@ object TextBrain {
             val amount = amountLines
                 .filter { it.contains("مبلغ") || it.contains("تومان") || it.contains("ریال") }
                 .flatMap { line ->
-                    Regex("[0-9۰-۹][0-9۰-۹,٬.]{4,}").findAll(line).map { it.value }
+                    Regex("[0-9۰-۹][0-9۰-۹,٬.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                 }
                 .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
                 ?: amountLines
                     .flatMap { line ->
-                        Regex("[0-9۰-۹][0-9۰-۹,٬.]{4,}").findAll(line).map { it.value }
+                        Regex("[0-9۰-۹][0-9۰-۹,٬.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                     }
                     .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
             val bank = (bankNames.values + shabaBankNames.values)
