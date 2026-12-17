@@ -1484,7 +1484,7 @@ private fun DrawerItem(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecordRow(record: CatchRecord, onCopy: () -> Unit, onEdit: () -> Unit = {}) {
+private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
