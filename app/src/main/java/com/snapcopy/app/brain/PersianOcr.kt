@@ -24,6 +24,36 @@ object PersianOcr {
         return read(context, scaled)
     }
 
+    private fun invertIfDark(bitmap: Bitmap): Bitmap {
+        val sample = Bitmap.createScaledBitmap(bitmap, 32, 32, true)
+        var total = 0L
+        for (x in 0 until 32) {
+            for (y in 0 until 32) {
+                val pixel = sample.getPixel(x, y)
+                total += android.graphics.Color.red(pixel) +
+                    android.graphics.Color.green(pixel) +
+                    android.graphics.Color.blue(pixel)
+            }
+        }
+        val average = total / (32 * 32 * 3)
+        if (average >= 110) return bitmap
+        val inverted = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(inverted)
+        val paint = android.graphics.Paint()
+        paint.colorFilter = android.graphics.ColorMatrixColorFilter(
+            android.graphics.ColorMatrix(
+                floatArrayOf(
+                    -1f, 0f, 0f, 0f, 255f,
+                    0f, -1f, 0f, 0f, 255f,
+                    0f, 0f, -1f, 0f, 255f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        )
+        canvas.drawBitmap(bitmap, 0f, 0f, paint)
+        return inverted
+    }
+
     @Synchronized
     fun read(context: Context, bitmap: Bitmap): String {
         return try {
@@ -45,7 +75,7 @@ object PersianOcr {
             }
             ready = true
             api.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
-            api.setImage(bitmap)
+            api.setImage(invertIfDark(bitmap))
             val text = api.utF8Text ?: ""
             api.recycle()
             text
