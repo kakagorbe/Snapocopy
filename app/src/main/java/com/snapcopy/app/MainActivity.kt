@@ -1354,7 +1354,7 @@ private fun HomeScreen(
                 text = if (recording) {
                     "● در حال ثبت… ذخیره کن"
                 } else {
-                    "شروع گزارش زنده"
+                    "● گزارش"
                 },
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
