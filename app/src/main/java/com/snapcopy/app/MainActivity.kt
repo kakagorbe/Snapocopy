@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -886,7 +887,7 @@ private fun HomeScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    RecordsDb(context).delete(record.value)
+                    com.snapcopy.app.data.RecordsDb(context).delete(record.value)
                     localRecords = localRecords.filter { it.value != record.value }
                     deleting = null
                 }) {
@@ -1354,7 +1355,6 @@ private fun HomeScreen(
         }
     }
 
-    AnimatedVisibility(
         visible = drawerOpen,
         enter = fadeIn(animationSpec = tween(300)),
         exit = fadeOut(animationSpec = tween(250))
