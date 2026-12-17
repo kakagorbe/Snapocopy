@@ -1378,6 +1378,7 @@ private fun HomeScreen(
             targetOffsetX = { fullWidth -> fullWidth }
         ) + fadeOut(animationSpec = tween(220)),
         modifier = Modifier
+            .align(Alignment.TopStart)
             .padding(top = 72.dp, start = 12.dp)
     ) {
         Column(
