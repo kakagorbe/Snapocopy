@@ -257,4 +257,65 @@ object TextBrain {
         }
         return builder.toString()
     }
+
+    // رسید بانکی و چت از متن فارسی فهمیده می‌شود.
+    fun analyzePersian(rawText: String, sourceApp: String): List<Found> {
+        val lines = rawText.lines().map { it.trim() }.filter { it.length >= 2 }
+        if (lines.isEmpty()) return emptyList()
+        val whole = lines.joinToString(" ")
+        val results = mutableListOf<Found>()
+
+        val receiptWords = listOf(
+            "رسید", "مبلغ", "انتقال", "واریز", "برداشت", "تراکنش",
+            "موجودی", "تومان", "ریال", "بانک", "پیگیری", "مرجع"
+        )
+        val receiptScore = receiptWords.count { whole.contains(it) }
+        if (receiptScore >= 3) {
+            val amount = Regex("[0-9۰-۹][0-9۰-۹,٬]{4,}")
+                .findAll(whole)
+                .map { it.value }
+                .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
+            val bank = bankNames.values.firstOrNull { whole.contains(it.removePrefix("بانک ")) }
+                ?: shabaBankNames.values.firstOrNull { whole.contains(it.removePrefix("بانک ")) }
+                ?: ""
+            val display = listOfNotNull(
+                amount?.let { "$it تومان" },
+                bank.takeIf { it.isNotEmpty() }
+            ).joinToString(" · ").ifEmpty { "رسید بانکی" }
+            results.add(
+                Found(
+                    kind = "رسید بانکی",
+                    value = "receipt:" + display,
+                    display = display,
+                    detail = bank
+                )
+            )
+        }
+
+        val chatApps = listOf("تلگرام", "واتساپ", "اینستاگرام", "پیامک")
+        if (sourceApp in chatApps && receiptScore < 3) {
+            val nameLine = lines.firstOrNull { line ->
+                line.any { it in '\u0600'..'\u06FF' } &&
+                    line.length in 2..40 &&
+                    !line.contains("پیام") &&
+                    line.count { it.isDigit() } < 3
+            }
+            if (nameLine != null) {
+                val lastMessage = lines.lastOrNull { it != nameLine && it.length >= 3 } ?: ""
+                results.add(
+                    Found(
+                        kind = "چت",
+                        value = "chat:" + nameLine + ":" + lastMessage.take(40),
+                        display = if (lastMessage.isNotEmpty()) {
+                            "آخرین پیام: " + lastMessage.take(60)
+                        } else {
+                            nameLine
+                        },
+                        detail = nameLine
+                    )
+                )
+            }
+        }
+        return results
+    }
 }

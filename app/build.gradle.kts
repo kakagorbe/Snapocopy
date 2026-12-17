@@ -112,4 +112,38 @@ dependencies {
 
     // خواندن متن اسکرین‌شات روی خود گوشی، بدون اینترنت
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // خواندن متن فارسی روی خود گوشی
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+}
+
+// دادهٔ زبان فارسی هنگام بیلد دانلود و داخل برنامه گذاشته می‌شود.
+abstract class DownloadTessdataTask : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun download() {
+        val dir = File(outputDir.get().asFile, "tessdata")
+        dir.mkdirs()
+        val target = File(dir, "fas.traineddata")
+        if (!target.exists() || target.length() == 0L) {
+            val url = "https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@main/fas.traineddata"
+            URI(url).toURL().openStream().use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+    }
+}
+
+val downloadTessdata by tasks.registering(DownloadTessdataTask::class) {
+    outputDir.set(layout.buildDirectory.dir("generated/assets/tessdata"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            downloadTessdata,
+            DownloadTessdataTask::outputDir
+        )
+    }
 }

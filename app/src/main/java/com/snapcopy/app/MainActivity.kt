@@ -1553,7 +1553,7 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit, onEdit: () -> Uni
                 Text(
                     text = buildString {
                         append(
-                            if (record.detail.isNotEmpty() && (record.kind == "شماره کارت" || record.kind == "شماره شبا")) {
+                            if (record.detail.isNotEmpty() && (record.kind == "شماره کارت" || record.kind == "شماره شبا" || record.kind == "چت")) {
                                 "${record.kind} · ${record.detail}"
                             } else {
                                 record.kind

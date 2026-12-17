@@ -163,7 +163,14 @@ class ScreenshotService : Service() {
                     .filter { it.length >= 9 }
                     .joinToString(" ، ")
                 DebugLog.log(this, "رشته‌های عددی: $digitRuns")
-                val foundList = TextBrain.analyzeAll(result.text)
+                val persianText = try {
+                    com.snapcopy.app.brain.PersianOcr.read(this, bitmap)
+                } catch (e: Exception) {
+                    ""
+                }
+                DebugLog.log(this, "متن فارسی: " + persianText.take(300).replace("\n", " | "))
+                val foundList = TextBrain.analyzeAll(result.text) +
+                    TextBrain.analyzePersian(persianText, sourceAppName(image.name))
                 DebugLog.log(
                     this,
                     "نتیجه تشخیص: " + if (foundList.isEmpty()) {
@@ -225,6 +232,8 @@ class ScreenshotService : Service() {
         val category = when (found.kind) {
             "شماره کارت", "شماره شبا" -> "شماره کارت"
             "کد رهگیری" -> "کد رهگیری"
+            "رسید بانکی" -> "رسید بانکی"
+            "چت" -> "چت‌ها"
             else -> "متفرقه"
         }
         val uri = ContentUris.withAppendedId(
