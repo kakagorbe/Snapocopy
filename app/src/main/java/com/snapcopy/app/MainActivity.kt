@@ -880,7 +880,7 @@ private fun HomeScreen(
             title = { Text(text = "پاک کردن شکار", fontFamily = Estedad, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "این شکار پاک بشه؟",
+                    text = "می‌خوای حذفش کنی؟",
                     fontFamily = Estedad
                 )
             },
@@ -890,7 +890,7 @@ private fun HomeScreen(
                     localRecords = localRecords.filter { it.value != record.value }
                     deleting = null
                 }) {
-                    Text(text = "پاکش کن", fontFamily = Estedad, color = Color(0xFFFB7185))
+                    Text(text = "حذف کردن", fontFamily = Estedad, color = Color(0xFFFB7185))
                 }
             },
             dismissButton = {
