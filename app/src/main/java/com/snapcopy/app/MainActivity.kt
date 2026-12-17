@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.snapcopy.app.debug.DebugLog
+import com.snapcopy.app.ui.theme.Estedad
 import com.snapcopy.app.service.ScreenshotService
 import com.snapcopy.app.ui.theme.SnapCopyTheme
 import kotlinx.coroutines.launch
@@ -983,7 +984,7 @@ private fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(18.dp))
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
@@ -991,21 +992,27 @@ private fun HomeScreen(
                     RoundedCornerShape(15.dp)
                 )
                 .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    width = 1.5.dp,
+                    color = Color(0xFF67E8F9).copy(alpha = 0.5f),
                     shape = RoundedCornerShape(15.dp)
                 )
-                .padding(horizontal = 16.dp, vertical = 13.dp)
+                .padding(horizontal = 15.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(text = "🔎", fontSize = 13.sp)
+            Spacer(modifier = Modifier.width(9.dp))
             BasicTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
+                    fontFamily = Estedad,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF67E8F9)),
+                modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
                     if (searchQuery.isEmpty()) {
                         Text(
@@ -1017,6 +1024,20 @@ private fun HomeScreen(
                     inner()
                 }
             )
+            if (searchQuery.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .background(
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+                            RoundedCornerShape(99.dp)
+                        )
+                        .clickable { searchQuery = "" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = "✕", fontSize = 10.sp)
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
