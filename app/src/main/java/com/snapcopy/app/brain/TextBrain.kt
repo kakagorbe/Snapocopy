@@ -362,6 +362,7 @@ object TextBrain {
                     !line.contains("CLAIM", ignoreCase = true) &&
                     !line.contains("Updating", ignoreCase = true) &&
                     !line.contains("typing", ignoreCase = true) &&
+                    !line.contains("Connecting", ignoreCase = true) &&
                     !line.contains("Message", ignoreCase = true) &&
                     !Regex("^\\d{1,2}:\\d{2}").containsMatchIn(line) &&
                     line.count { it.isDigit() } < 4
