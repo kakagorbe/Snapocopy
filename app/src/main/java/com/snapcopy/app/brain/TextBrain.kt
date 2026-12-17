@@ -286,12 +286,12 @@ object TextBrain {
             val amount = amountLines
                 .filter { it.contains("مبلغ") || it.contains("تومان") || it.contains("ریال") }
                 .flatMap { line ->
-                    Regex("[0-9۰-۹][0-9۰-۹,٬.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
+                    Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                 }
                 .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
                 ?: amountLines
                     .flatMap { line ->
-                        Regex("[0-9۰-۹][0-9۰-۹,٬.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
+                        Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                     }
                     .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
             val bank = (bankNames.values + shabaBankNames.values)
@@ -328,6 +328,9 @@ object TextBrain {
                     !line.contains("پیام") &&
 
                     !line.contains("Pinned", ignoreCase = true) &&
+                    !line.contains("Translate", ignoreCase = true) &&
+                    !line.contains("members", ignoreCase = true) &&
+                    !line.contains("last seen", ignoreCase = true) &&
                     !line.contains("http", ignoreCase = true) &&
                     line.count { it.isDigit() } < 4
             }
