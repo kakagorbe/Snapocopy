@@ -1306,7 +1306,7 @@ private fun HomeScreen(
             }
         }
 
-        if (debugVisible) {
+        if (true) {
         Spacer(modifier = Modifier.height(12.dp))
         var recording by remember { mutableStateOf(DebugLog.isRecording(context)) }
         Box(
