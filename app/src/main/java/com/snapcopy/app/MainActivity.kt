@@ -1449,7 +1449,7 @@ private fun RecordRow(record: CatchRecord, onCopy: () -> Unit) {
             Spacer(modifier = Modifier.width(11.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (record.detail.isNotEmpty() && record.kind == "شماره کارت") {
+                    text = if (record.detail.isNotEmpty() && (record.kind == "شماره کارت" || record.kind == "شماره شبا")) {
                         "${record.kind} · ${record.detail}"
                     } else {
                         record.kind
