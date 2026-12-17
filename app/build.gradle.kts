@@ -125,11 +125,13 @@ abstract class DownloadTessdataTask : DefaultTask() {
     fun download() {
         val dir = File(outputDir.get().asFile, "tessdata")
         dir.mkdirs()
-        val target = File(dir, "fas.traineddata")
-        if (!target.exists() || target.length() == 0L) {
-            val url = "https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@main/fas.traineddata"
-            URI(url).toURL().openStream().use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
+        listOf("fas", "eng").forEach { lang ->
+            val target = File(dir, lang + ".traineddata")
+            if (!target.exists() || target.length() == 0L) {
+                val url = "https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@main/" + lang + ".traineddata"
+                URI(url).toURL().openStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
             }
         }
     }

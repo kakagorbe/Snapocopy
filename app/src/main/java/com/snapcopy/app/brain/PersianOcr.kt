@@ -17,18 +17,21 @@ object PersianOcr {
             val dir = File(context.filesDir, "tesseract")
             val tessdata = File(dir, "tessdata")
             tessdata.mkdirs()
-            val dataFile = File(tessdata, "fas.traineddata")
-            if (!dataFile.exists() || dataFile.length() == 0L) {
-                context.assets.open("tessdata/fas.traineddata").use { input ->
-                    dataFile.outputStream().use { output -> input.copyTo(output) }
+            listOf("fas", "eng").forEach { lang ->
+                val dataFile = File(tessdata, lang + ".traineddata")
+                if (!dataFile.exists() || dataFile.length() == 0L) {
+                    context.assets.open("tessdata/" + lang + ".traineddata").use { input ->
+                        dataFile.outputStream().use { output -> input.copyTo(output) }
+                    }
                 }
             }
             val api = TessBaseAPI()
-            if (!api.init(dir.absolutePath, "fas")) {
+            if (!api.init(dir.absolutePath, "fas+eng")) {
                 api.recycle()
                 return ""
             }
             ready = true
+            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
             api.setImage(bitmap)
             val text = api.utF8Text ?: ""
             api.recycle()
