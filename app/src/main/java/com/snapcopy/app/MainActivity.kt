@@ -744,6 +744,93 @@ private fun parseRecords(json: String?): List<CatchRecord> {
     }
 }
 
+// سوییچ نگهبان با درصد آماده‌شدن روی خودش؛ صد فقط وقتی نگهبان واقعاً آماده شده.
+@Composable
+private fun WatcherSwitch(
+    enabled: Boolean,
+    essentialGranted: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    var percent by remember { mutableIntStateOf(if (enabled) 100 else 0) }
+    LaunchedEffect(enabled, essentialGranted) {
+        if (!enabled || !essentialGranted) {
+            percent = 0
+            return@LaunchedEffect
+        }
+        val prefs = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("watcher_ready", false)) {
+            percent = 100
+            return@LaunchedEffect
+        }
+        percent = 0
+        while (percent < 100) {
+            kotlinx.coroutines.delay(300L)
+            if (prefs.getBoolean("watcher_ready", false)) {
+                percent = 100
+            } else if (percent < 90) {
+                percent += 3
+            }
+        }
+    }
+    val ready = enabled && percent >= 100
+    Box(
+        modifier = Modifier
+            .width(52.dp)
+            .height(28.dp)
+            .background(Color(0xFF1E293B), RoundedCornerShape(99.dp))
+            .border(
+                width = 1.dp,
+                color = when {
+                    ready -> Color(0xFF4ADE80)
+                    enabled -> Color(0xFFFBBF24)
+                    else -> Color(0xFF475569)
+                },
+                shape = RoundedCornerShape(99.dp)
+            )
+            .clickable { onToggle(!enabled) }
+    ) {
+        if (enabled) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(percent / 100f)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = if (ready) {
+                                listOf(Color(0xFF0E7490), Color(0xFF06B6D4))
+                            } else {
+                                listOf(Color(0xFFF59E0B), Color(0xFFFBBF24))
+                            }
+                        ),
+                        RoundedCornerShape(99.dp)
+                    )
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(if (enabled) Alignment.CenterEnd else Alignment.CenterStart)
+                .padding(horizontal = 3.dp)
+                .size(20.dp)
+                .background(Color.White, RoundedCornerShape(99.dp))
+        )
+        Text(
+            text = toFaDigits(percent.toString()) + "٪",
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            modifier = Modifier.align(Alignment.Center)
+        )
+    }
+}
+
+private fun toFaDigits(text: String): String {
+    val digits = "۰۱۲۳۴۵۶۷۸۹"
+    return text.map { ch ->
+        if (ch.isDigit()) digits[ch - '0'] else ch
+    }.joinToString("")
+}
+
 @Composable
 private fun HomeScreen(
     watcherActive: Boolean,
@@ -887,19 +974,11 @@ private fun HomeScreen(
                     )
                 }
                 Spacer(modifier = Modifier.width(9.dp))
-                // سویچ همیشه چپ‌به‌راست می‌ماند تا روشن بودنش واضح باشد.
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Switch(
-                        checked = watcherEnabled,
-                        onCheckedChange = onToggleWatcher,
-                        modifier = Modifier.scale(0.9f),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = Color(0xFF0891B2),
-                            checkedBorderColor = Color(0xFF0891B2)
-                        )
-                    )
-                }
+                WatcherSwitch(
+                    enabled = watcherEnabled,
+                    essentialGranted = essentialGranted,
+                    onToggle = onToggleWatcher
+                )
             }
         }
 

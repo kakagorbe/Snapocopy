@@ -62,6 +62,9 @@ class ScreenshotService : Service() {
             observer
         )
         mainHandler.postDelayed(pollRunnable, 2000L)
+        // نگهبان واقعاً آماده است؛ درصد روی سوییچ فقط حالا صد می‌شود.
+        getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
+            .putBoolean("watcher_ready", true).apply()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -70,6 +73,8 @@ class ScreenshotService : Service() {
     }
 
     override fun onDestroy() {
+        getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
+            .putBoolean("watcher_ready", false).apply()
         mainHandler.removeCallbacks(pollRunnable)
         contentResolver.unregisterContentObserver(observer)
         super.onDestroy()
