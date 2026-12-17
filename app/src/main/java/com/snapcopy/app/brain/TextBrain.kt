@@ -279,7 +279,7 @@ object TextBrain {
     }
 
     // رسید بانکی و چت از متن فارسی فهمیده می‌شود.
-    fun analyzePersian(rawText: String, sourceApp: String): List<Found> {
+    fun analyzePersian(rawText: String, sourceApp: String, headerText: String = ""): List<Found> {
         val lines = rawText.lines().map { it.trim() }.filter { it.length >= 2 }
         if (lines.isEmpty()) return emptyList()
         val whole = lines.joinToString(" ")
@@ -341,7 +341,8 @@ object TextBrain {
 
         val chatApps = listOf("تلگرام", "واتساپ", "اینستاگرام", "پیامک")
         if (sourceApp in chatApps && receiptScore < 3) {
-            val nameLine = lines.firstOrNull { line ->
+            val headerLines = headerText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            val nameLine = headerLines.firstOrNull { line ->
                 line.any { it in '\u0600'..'\u06FF' || it.isLetter() } &&
                     line.length in 2..40 &&
                     !line.contains("پیام") &&

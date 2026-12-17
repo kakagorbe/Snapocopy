@@ -181,7 +181,7 @@ class ScreenshotService : Service() {
                         .distinctBy { it.value } +
                         TextBrain.analyzePersian(
                             result.text + "\n" + headerText + "\n" + persianText,
-                            sourceAppName(image.name)
+                            sourceAppName(image.name, headerText)
                         )
                     mainHandler.post { handleFound(image, foundList) }
                 }.start()
