@@ -279,10 +279,21 @@ object TextBrain {
         )
         val receiptScore = receiptWords.count { whole.contains(it) }
         if (receiptScore >= 3) {
-            val amount = Regex("[0-9۰-۹][0-9۰-۹,٬]{4,}")
-                .findAll(whole)
-                .map { it.value }
+            val amountLines = lines.filter { line ->
+                !line.contains("پیگیری") && !line.contains("مرجع") &&
+                    !line.contains("موجودی") && !line.contains("تاریخ")
+            }
+            val amount = amountLines
+                .filter { it.contains("مبلغ") || it.contains("تومان") || it.contains("ریال") }
+                .flatMap { line ->
+                    Regex("[0-9۰-۹][0-9۰-۹,٬]{4,}").findAll(line).map { it.value }
+                }
                 .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
+                ?: amountLines
+                    .flatMap { line ->
+                        Regex("[0-9۰-۹][0-9۰-۹,٬]{4,}").findAll(line).map { it.value }
+                    }
+                    .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
             val bank = bankNames.values.firstOrNull { whole.contains(it.removePrefix("بانک ")) }
                 ?: shabaBankNames.values.firstOrNull { whole.contains(it.removePrefix("بانک ")) }
                 ?: ""
@@ -303,10 +314,13 @@ object TextBrain {
         val chatApps = listOf("تلگرام", "واتساپ", "اینستاگرام", "پیامک")
         if (sourceApp in chatApps && receiptScore < 3) {
             val nameLine = lines.firstOrNull { line ->
-                line.any { it in '\u0600'..'\u06FF' } &&
+                line.any { it in '\u0600'..'\u06FF' || it.isLetter() } &&
                     line.length in 2..40 &&
                     !line.contains("پیام") &&
-                    line.count { it.isDigit() } < 3
+                    !line.contains("online", ignoreCase = true) &&
+                    !line.contains("Pinned", ignoreCase = true) &&
+                    !line.contains("http", ignoreCase = true) &&
+                    line.count { it.isDigit() } < 4
             }
             if (nameLine != null) {
                 val lastMessage = lines.lastOrNull { it != nameLine && it.length >= 3 } ?: ""
