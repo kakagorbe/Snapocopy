@@ -1410,7 +1410,7 @@ private fun HomeScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "دکمه گزارش زنده پایین صفحه اصلی نشان داده شود.",
+                                text = "دکمه گزارش زنده در تنظیمات است.",
                                 fontSize = 12.sp,
                                 lineHeight = 20.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
