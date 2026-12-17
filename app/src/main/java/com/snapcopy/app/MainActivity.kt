@@ -838,9 +838,14 @@ private fun HomeScreen(
     val categories = listOf("همه", "رسید بانکی", "شماره کارت", "کد رهگیری", "چت‌ها", "متفرقه")
     var selectedCategory by remember { mutableStateOf("همه") }
     var searchQuery by remember { mutableStateOf("") }
+    var debouncedQuery by remember { mutableStateOf("") }
+    LaunchedEffect(searchQuery) {
+        kotlinx.coroutines.delay(250L)
+        debouncedQuery = searchQuery
+    }
     var localRecords by remember(records) { mutableStateOf(records) }
     var editing by remember { mutableStateOf<CatchRecord?>(null) }
-    val digitQuery = searchQuery.map { char ->
+    val digitQuery = debouncedQuery.map { char ->
         when (char) {
             in '۰'..'۹' -> '0' + (char - '۰')
             in '٠'..'٩' -> '0' + (char - '٠')
@@ -849,14 +854,14 @@ private fun HomeScreen(
     }.joinToString("").replace(" ", "")
     val visibleRecords = localRecords.filter { record ->
         (selectedCategory == "همه" || record.category == selectedCategory) &&
-            (searchQuery.isBlank() ||
-                record.kind.contains(searchQuery) ||
-                record.detail.contains(searchQuery) ||
+            (debouncedQuery.isBlank() ||
+                record.kind.contains(debouncedQuery) ||
+                record.detail.contains(debouncedQuery) ||
                 record.display.replace(" ", "").contains(digitQuery) ||
                 record.value.contains(digitQuery) ||
-                record.sourceApp.contains(searchQuery) ||
-                record.name.contains(searchQuery) ||
-                record.note.contains(searchQuery))
+                record.sourceApp.contains(debouncedQuery) ||
+                record.name.contains(debouncedQuery) ||
+                record.note.contains(debouncedQuery))
     }
     val context = LocalContext.current
     val homePrefs = remember {
