@@ -300,12 +300,14 @@ object TextBrain {
                 .flatMap { line ->
                     Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                 }
+                .filter { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length in 5..12 }
                 .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
                 ?: amountLines
                     .flatMap { line ->
                         Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                     }
-                    .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
+                    .filter { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length in 5..12 }
+                .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
             val bank = (bankNames.values + shabaBankNames.values)
                 .distinct()
                 .sortedByDescending { it.length }
@@ -372,7 +374,7 @@ object TextBrain {
             )?.trim()
             if (cleanName != null && cleanName.length >= 2) {
                 val lastMessage = lines.lastOrNull { line ->
-                    line != nameLine && line.length >= 3 &&
+                    line != nameLine && line.length >= 3 && line.count { it.isLetter() } >= 3 &&
                         !line.contains("Message", ignoreCase = true) &&
                         !line.contains("online", ignoreCase = true) &&
                         !line.contains("Pinned", ignoreCase = true) &&
