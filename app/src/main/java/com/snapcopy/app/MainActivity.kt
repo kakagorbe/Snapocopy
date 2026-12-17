@@ -1384,7 +1384,6 @@ private fun HomeScreen(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(top = 72.dp, start = 12.dp)
-            modifier = Modifier
                 .fillMaxWidth(0.68f)
                 .widthIn(max = 260.dp)
                 .heightIn(max = 520.dp)
