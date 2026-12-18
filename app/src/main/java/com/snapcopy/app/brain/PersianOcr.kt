@@ -21,7 +21,9 @@ object PersianOcr {
         val scaled = Bitmap.createScaledBitmap(
             cropped, cropped.width * 2, cropped.height * 2, true
         )
-        return read(context, scaled)
+        // اسم بالای چت با یک خواندن درمی‌آید؛ سه خواندن فقط وقتی لازم است
+        // که خواندن اول تقریباً هیچ حرفی نداده باشد.
+        return readInternal(context, scaled, header = true)
     }
 
     private fun invertIfDark(bitmap: Bitmap): Bitmap {
@@ -35,6 +37,7 @@ object PersianOcr {
                     android.graphics.Color.blue(pixel)
             }
         }
+        sample.recycle()
         val average = total / (32 * 32 * 3)
         if (average >= 110) return bitmap
         val inverted = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
@@ -56,13 +59,21 @@ object PersianOcr {
 
     @Synchronized
     fun read(context: Context, bitmap: Bitmap): String {
+        return readInternal(context, bitmap, header = false)
+    }
+
+    private fun readInternal(context: Context, bitmap: Bitmap, header: Boolean): String {
         return try {
             val dir = File(context.filesDir, "tesseract")
             val tessdata = File(dir, "tessdata")
             tessdata.mkdirs()
-            listOf("fas", "eng").forEach { lang ->
+            // دادهٔ کامل فارسی حدود ۳٫۳ مگابایت و انگلیسی حدود ۱۵ مگابایت است؛
+            // نسخهٔ سبک قدیمی هر دو کوچک‌ترند. آستانه برای هر زبان جدا است تا
+            // فایل فارسی در هر خواندن دوباره کپی نشود.
+            val minSizes = mapOf("fas" to 1000000L, "eng" to 10000000L)
+            minSizes.forEach { (lang, minSize) ->
                 val dataFile = File(tessdata, lang + ".traineddata")
-                if (!dataFile.exists() || dataFile.length() < 5000000L) {
+                if (!dataFile.exists() || dataFile.length() < minSize) {
                     context.assets.open("tessdata/" + lang + ".traineddata").use { input ->
                         dataFile.outputStream().use { output -> input.copyTo(output) }
                     }
@@ -78,6 +89,22 @@ object PersianOcr {
             val prepared = invertIfDark(bitmap)
             api.setImage(prepared)
             val text = api.utF8Text ?: ""
+            // خواندن دوم و سوم فقط برای رسید لازم است که مبلغش رأی‌گیری می‌شود؛
+            // چت و کارت و بقیه با همان خواندن اول تمام می‌شوند و سریع می‌مانند.
+            val receiptWords = listOf(
+                "مبلغ", "تومان", "ریال", "رسید", "بانک",
+                "انتقال", "پرداخت", "خرید", "واریز", "تراکنش"
+            )
+            val needsExtra = if (header) {
+                text.count { it.isLetter() } < 2
+            } else {
+                receiptWords.any { text.contains(it) }
+            }
+            if (!needsExtra) {
+                api.recycle()
+                if (prepared !== bitmap) prepared.recycle()
+                return text
+            }
             // خواندن دوم با عکس بزرگ‌تر و سیاه‌وسفید؛ عددهای فارسیِ مبلغ
             // در خواندن اول گاهی گم می‌شوند، این پاس دوم همان‌ها را می‌گیرد.
             val scaledWidth = (prepared.width * 3) / 2
@@ -108,6 +135,10 @@ object PersianOcr {
             api.setImage(binary)
             val thirdText = api.utF8Text ?: ""
             api.recycle()
+            scaled.recycle()
+            gray.recycle()
+            binary.recycle()
+            if (prepared !== bitmap) prepared.recycle()
             listOf(text, secondText, thirdText).filter { it.isNotBlank() }.distinct().joinToString("\n")
         } catch (e: Exception) {
             ""
