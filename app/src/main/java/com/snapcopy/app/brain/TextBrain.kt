@@ -489,14 +489,26 @@ object TextBrain {
             Regex("\\d{1,2}[:：]\\d{2}|^[0-9۰-۹]{4}$")
                 .containsMatchIn(normalizeDigits(line.trim()))
         }
-        // «رسیدی» فعل است، رسید بانکی نیست. کارت به کارت و فروشگاه هم نشانهٔ محکم رسیدند.
-        val hardReceipt = Regex("رسید(?![یمن])").containsMatchIn(whole) ||
-            whole.contains("کارت به کارت") || whole.contains("مبلغ انتقال") ||
+        // «رسید» داخل پیام چت معمولاً فعل است («به صفحه کد رسید»)، نه رسید بانکی؛
+        // پس در فضای چت فقط وقتی نشانهٔ محکم است که کنار کلمه‌های خود رسید آمده باشد.
+        // بیرون چت، همان کلمه به‌تنهایی هم رسید حساب می‌شود.
+        val chatContext = sourceApp in chatApps || chatUi
+        val receiptTitle = lines.any { line ->
+            Regex("رسید(?![یمن])").containsMatchIn(line) &&
+                listOf("بانکی", "پرداخت", "انتقال", "واریز", "خرید", "تراکنش")
+                    .any { line.contains(it) }
+        }
+        val hardReceipt = receiptTitle ||
+            (!chatContext && Regex("رسید(?![یمن])").containsMatchIn(whole)) ||
+            (whole.contains("کارت به کارت") &&
+                (!chatContext || whole.contains("مبلغ") ||
+                    whole.contains("تومان") || whole.contains("ریال"))) ||
+            whole.contains("مبلغ انتقال") ||
             (whole.contains("بانک") && (whole.contains("تومان") || whole.contains("ریال"))) ||
             (whole.contains("تومان") && (whole.contains("حسابت") || whole.contains("پول اومد"))) ||
             (whole.contains("فروشگاه") &&
                 (whole.contains("مبلغ") || whole.contains("تومان") ||
-                    whole.contains("پرداخت")))
+                    (!chatContext && whole.contains("پرداخت"))))
         // چتی که فقط چند کلمه بانکی دارد رسید نیست؛ رسید واقعی نشانه محکم دارد.
         val strongReceipt = hardReceipt ||
             (whole.contains("تراکنش") && whole.contains("مبلغ")) ||
@@ -646,7 +658,9 @@ object TextBrain {
                 }
             }
             if (nameLine == null) {
-                nameLine = headerLines.firstOrNull { line ->
+                // اولین خط بالای صفحه همیشه اسم نیست؛ خط تمیزتر و تکراری‌تر برنده می‌شود،
+                // تا خواندن خرابِ ساعت و آیکون‌ها جای اسم چت را نگیرد.
+                nameLine = headerLines.filter { line ->
                 line.any { it in '\u0600'..'\u06FF' || it.isLetter() } &&
                     line.length in 2..40 &&
                     !line.contains("پیام") &&
@@ -672,6 +686,16 @@ object TextBrain {
                     !line.contains("Message", ignoreCase = true) &&
                     !Regex("\\d{1,2}[:：]\\d{2}").containsMatchIn(normalizeDigits(line)) &&
                     normalizeDigits(line).count { it.isDigit() } < 2
+                }.maxByOrNull { line ->
+                    var score = line.count { it.isLetter() } * 2 - line.length
+                    if (normalizeDigits(line).any { it.isDigit() }) score -= 6
+                    if (line.contains("،") || line.contains(",")) score -= 4
+                    if (line.length in 2..25) score += 3
+                    if (headerLines.any { other ->
+                            other !== line &&
+                                other.commonPrefixWith(line, ignoreCase = true).length >= 4
+                        }) score += 6
+                    score
                 }
             }
             val cleanName = nameLine
@@ -680,6 +704,8 @@ object TextBrain {
                 ?.replace(Regex("(?i)\\bonline\\b"), "")
                 ?.replace(Regex("\\s[1I|]\\s"), " | ")
                 ?.replace(Regex("[\\s_\\-–—]+[0-9۰-۹]+$"), "")
+                ?.replace(Regex("(?<=[A-Za-z])[0-9]+$"), "")
+                ?.replace(Regex("^(.{4,}?)[oO]{2,}$"), "\$1")
                 ?.replace(Regex("[\\s_\\-–—|]+$"), "")
                 ?.trim { it.isWhitespace() || !it.isLetterOrDigit() }
             if (cleanName != null && cleanName.length >= 2) {
