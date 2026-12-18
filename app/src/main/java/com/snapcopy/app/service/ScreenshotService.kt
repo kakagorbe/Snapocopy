@@ -251,6 +251,7 @@ class ScreenshotService : Service() {
             "کد رهگیری" -> "کد رهگیری"
             "رسید بانکی" -> "رسید بانکی"
             "چت" -> "چت‌ها"
+            "شماره موبایل" -> "شماره موبایل"
             else -> "متفرقه"
         }
         val uri = ContentUris.withAppendedId(

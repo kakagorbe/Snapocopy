@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 // دیتابیس واقعی اسنپ‌کپی روی خود گوشی؛ هیچ داده‌ای جایی ارسال نمی‌شود.
 class RecordsDb(context: Context) :
-    SQLiteOpenHelper(context, "snapcopy.db", null, 2) {
+    SQLiteOpenHelper(context, "snapcopy.db", null, 3) {
 
     data class Record(
         val kind: String,
@@ -36,6 +36,13 @@ class RecordsDb(context: Context) :
             db.execSQL("ALTER TABLE records ADD COLUMN name TEXT")
             db.execSQL("ALTER TABLE records ADD COLUMN note TEXT")
         }
+        if (oldVersion < 3) {
+            // شماره‌های موبایل قدیمی که در متفرقه بودند به دستهٔ خودشان می‌روند.
+            db.execSQL(
+                "UPDATE records SET category = 'شماره موبایل' " +
+                    "WHERE kind = 'شماره موبایل' AND category = 'متفرقه'"
+            )
+        }
     }
 
     fun delete(value: String) {
@@ -57,7 +64,7 @@ class RecordsDb(context: Context) :
             put("value", record.value)
             put("display", record.display)
             put("detail", record.detail)
-            put("category", record.category)
+            put("category", if (record.kind == "شماره موبایل") "شماره موبایل" else record.category)
             put("time", record.time)
             put("image_uri", record.imageUri)
             put("source_app", record.sourceApp)

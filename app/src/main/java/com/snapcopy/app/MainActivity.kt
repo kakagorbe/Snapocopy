@@ -1621,12 +1621,14 @@ private fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
-        // Compact category tiles (approved design): full-width همه, then 2x2.
+        // Compact category tiles (approved design): full-width همه, then 3 columns.
         val tileCategories = listOf(
-            Triple("رسید بانکی", Color(0xFF4ADE80), "رسید بانکی"),
-            Triple("شماره کارت", Color(0xFF67E8F9), "شماره کارت"),
-            Triple("چت‌ها", Color(0xFFC084FC), "چت‌ها"),
-            Triple("کد رهگیری", Color(0xFFFBBF24), "کد رهگیری")
+            Triple("رسید", Color(0xFF4ADE80), "رسید بانکی"),
+            Triple("کارت", Color(0xFF67E8F9), "شماره کارت"),
+            Triple("چت", Color(0xFFC084FC), "چت‌ها"),
+            Triple("رهگیری", Color(0xFFFBBF24), "کد رهگیری"),
+            Triple("موبایل", Color(0xFF93C5FD), "شماره موبایل"),
+            Triple("متفرقه", Color(0xFFCBD5E1), "متفرقه")
         )
         Box(
             modifier = Modifier
@@ -1666,7 +1668,7 @@ private fun HomeScreen(
             }
         }
         Spacer(modifier = Modifier.height(9.dp))
-        tileCategories.chunked(2).forEach { rowTiles ->
+        tileCategories.chunked(3).forEach { rowTiles ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -1684,35 +1686,34 @@ private fun HomeScreen(
                             )
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { selectedCategory = category }
-                            .padding(horizontal = 12.dp, vertical = 11.dp)
+                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .background(accent.copy(alpha = 0.14f), RoundedCornerShape(99.dp))
-                                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(99.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CategoryLineIcon(category, accent)
-                            }
-                            Spacer(modifier = Modifier.width(9.dp))
-                            Column {
-                                Text(
-                                    text = label,
-                                    fontFamily = Estedad,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = accent
-                                )
-                                Text(
-                                    text = "${count.toPersian()} مورد",
-                                    fontFamily = Estedad,
-                                    fontSize = 12.sp,
-                                    color = Color(0xFF94A3B8)
-                                )
-                            }
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .background(accent.copy(alpha = 0.14f), RoundedCornerShape(99.dp))
+                                .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(99.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CategoryLineIcon(category, accent)
                         }
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Text(
+                            text = label,
+                            fontFamily = Estedad,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "${count.toPersian()} مورد",
+                            fontFamily = Estedad,
+                            fontSize = 11.sp,
+                            color = Color(0xFF94A3B8),
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -2289,6 +2290,22 @@ private fun CategoryLineIcon(category: String, color: Color) {
                 drawCircle(color, radius = 1.05.dp.toPx(), center = Offset(w * 0.34f, h * 0.43f))
                 drawCircle(color, radius = 1.05.dp.toPx(), center = Offset(w * 0.50f, h * 0.43f))
                 drawCircle(color, radius = 1.05.dp.toPx(), center = Offset(w * 0.66f, h * 0.43f))
+            }
+            "شماره موبایل" -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(w * 0.28f, h * 0.08f),
+                    size = Size(w * 0.44f, h * 0.84f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                    style = stroke
+                )
+                drawLine(color, Offset(w * 0.42f, h * 0.82f), Offset(w * 0.58f, h * 0.82f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+            }
+            "متفرقه" -> {
+                drawCircle(color, radius = 1.4.dp.toPx(), center = Offset(w * 0.28f, h * 0.28f))
+                drawCircle(color, radius = 1.4.dp.toPx(), center = Offset(w * 0.72f, h * 0.28f))
+                drawCircle(color, radius = 1.4.dp.toPx(), center = Offset(w * 0.28f, h * 0.72f))
+                drawCircle(color, radius = 1.4.dp.toPx(), center = Offset(w * 0.72f, h * 0.72f))
             }
             else -> {
                 val path = Path().apply {
