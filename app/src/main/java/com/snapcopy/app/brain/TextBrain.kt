@@ -340,6 +340,169 @@ object TextBrain {
             .map { ch -> if (ch in '٠'..'٩') '۰' + (ch - '٠') else ch }
             .joinToString("")
 
+    // واژه‌های رایج پیام‌های کوتاه فارسی. این فهرست برای جدا کردن کلمه‌هایی
+    // است که خواندن متن بدون فاصله به هم چسبانده؛ به جمله یا پایان خاصی
+    // وابسته نیست و کنار واژه‌های جداگانهٔ خود اسکرین‌شات استفاده می‌شود.
+    private val commonPersianWords = setOf(
+        "من", "تو", "او", "ما", "شما", "اونا", "آنها", "این", "اون", "همین",
+        "همون", "هر", "همه", "هیچ", "کسی", "چیزی", "خود", "خودم", "خودت",
+        "خودش", "خودمون", "خودتون", "خودشون", "چی", "چرا", "کجا", "کی",
+        "کدوم", "چطور", "چطوری", "چقدر", "چیکار", "کجایی", "سلام", "خداحافظ", "مرسی",
+        "ممنون", "ببخشید", "لطفا", "لطفاً", "باشه", "حله", "آره", "نه", "آها",
+        "وای", "آخ", "اوه", "ای", "ایی", "اییی", "ههه", "خخخ", "الان", "الآن",
+        "امروز", "فردا", "دیروز", "امشب", "صبح", "ظهر", "عصر", "شب", "دیر",
+        "زود", "حالا", "بعد", "قبل", "همیشه", "گاهی", "خوب", "بد", "خوشحال",
+        "ناراحت", "خسته", "دل", "دلتنگ", "عزیز", "جون", "جان", "دوست", "رفیق",
+        "مهربان", "قشنگ", "زیبا", "بزرگ", "کوچیک", "کوچک", "جدید", "قدیمی",
+        "درست", "غلط", "آماده", "منتظر", "مواظب", "مراقب", "تنها", "باهم",
+        "جدا", "نزدیک", "دور", "بالا", "پایین", "خونه", "خانه", "مدرسه",
+        "دانشگاه", "کار", "کلاس", "گوشی", "صفحه", "پیام", "عکس", "فیلم",
+        "غذا", "آب", "چای", "قهوه", "پول", "بانک", "کارت", "رسید", "گروه",
+        "چت", "اسم", "شماره", "آدرس", "ساعت", "دقیقه", "روز", "هفته", "ماه",
+        "سال", "هوا", "بارون", "برف", "گرما", "سرما", "بخیر", "نباشی",
+        "قربون", "فدات", "فدای", "تنگ", "شده", "شدی", "هستم", "هستی", "هست",
+        "هستیم", "هستید", "هستن", "بودم", "بودی", "بود", "شدم", "شد",
+        "شدیم", "شدن", "دارم", "داری", "داره", "داریم", "دارید", "دارن",
+        "داشتم", "می‌خوام", "می‌خوای", "می‌خواد", "می‌خوایم", "نمی‌خوام",
+        "نمی‌خوای", "نمی‌خواد", "می‌تونم", "می‌تونی", "می‌تونه", "نمی‌تونم",
+        "می‌کنم", "می‌کنی", "می‌کنه", "نمی‌کنم", "می‌رم", "می‌ری", "می‌ره",
+        "نمی‌رم", "میام", "میای", "میاد", "نمیام", "می‌شه", "نمی‌شه",
+        "می‌گم", "می‌گی", "می‌گه", "بگو", "بگم", "برم", "بری", "بره", "بیا",
+        "بیام", "بیای", "ببین", "ببینم", "ببینی", "ببینه", "دیدم", "دیدی",
+        "دید", "اومدم", "اومدی", "اومد", "اومدیم", "رفتم", "رفتی", "رفت",
+        "رفتیم", "خوردم", "خوردی", "خورد", "خوابم", "خوابیدی", "خوابید",
+        "بیدارم", "بیداری", "باشی", "باشم", "باش", "بشه", "بشم", "بگیر",
+        "بگیرم", "گرفتم", "بده", "بدم", "دادم", "بزن", "بزنم", "زدم",
+        "بفرست", "فرستادم", "بخون", "خوندم", "بنویس", "نوشتم", "بتونم",
+        "بتونی", "بتونه", "حرف", "صحبت", "اسکرین‌شات", "صفحات", "اسکرولی", "برات", "برام",
+        "بهت", "بهش", "ازت", "ازش", "باهات", "باهام", "کردم", "کردی", "کرد",
+        "کردیم", "می‌بینمت", "می‌بینم", "می‌بینی", "می‌بینه"
+    )
+
+    private val commonPersianByPlain =
+        commonPersianWords.associateBy { it.replace("\u200c", "") }
+
+    // پیام کوتاه گاهی با فاصلهٔ گمشده خوانده می‌شود. هر نشانهٔ فارسی فقط
+    // وقتی جدا می‌شود که همهٔ بخش‌هایش واژهٔ رایج، صورت صرفی شناخته‌شده،
+    // یا واژه‌ای باشد که در بخش دیگری از همان اسکرین‌شات جدا آمده است.
+    // کلمهٔ درستِ تنها، حتی اگر از ریشه و پسوند ساخته شده باشد، شکسته نمی‌شود.
+    private fun fixShortMessageSpacing(
+        message: String,
+        contextLines: List<String>
+    ): String {
+        if (message.length > 48) return message
+        val contextWords = mutableMapOf<String, String>()
+        for (line in contextLines) {
+            for (word in line.split(Regex("[^\\u0621-\\u064A\\u066E-\\u06D3\\u06FA-\\u06FC\\u06FF\\u200c]+"))) {
+                val plain = word.replace("\u200c", "")
+                if (plain.length in 3..16) {
+                    contextWords.putIfAbsent(plain, word)
+                }
+            }
+        }
+        return message.split(Regex("\\s+")).joinToString(" ") { token ->
+            val match = Regex(
+                "^([^\\u0600-\\u06FF]*)" +
+                    "([\\u0621-\\u064A\\u066E-\\u06D3\\u06FA-\\u06FC\\u06FF\\u200c]+)" +
+                    "([^\\u0621-\\u064A\\u066E-\\u06D3\\u06FA-\\u06FC\\u06FF]*)$"
+            ).matchEntire(token)
+            if (match == null) {
+                token
+            } else {
+                match.groupValues[1] +
+                    segmentGluedPersianToken(match.groupValues[2], contextWords) +
+                    match.groupValues[3]
+            }
+        }
+    }
+
+    private fun segmentGluedPersianToken(
+        token: String,
+        contextWords: Map<String, String>
+    ): String {
+        val plain = token.replace("\u200c", "")
+        if (plain.length < 5) return token
+
+        fun candidateForm(
+            part: String,
+            allowContext: Boolean = true
+        ): Pair<String, Double>? {
+            commonPersianByPlain[part]?.let { return it to 5.0 }
+            if (allowContext) {
+                contextWords[part]?.let { return it to 6.0 }
+            }
+            if (Regex("^(.)\\1{2,}ی?$").matches(part)) return part to 4.0
+            for (prefix in listOf("نمی", "می")) {
+                if (part.startsWith(prefix) && part.length > prefix.length + 1) {
+                    val rest = part.substring(prefix.length)
+                    commonPersianByPlain[rest]?.let {
+                        return (prefix + "\u200c" + it) to 4.0
+                    }
+                }
+            }
+            val suffixes = listOf(
+                "هایی", "های", "ترین", "مان", "تان", "شان", "مون", "تون",
+                "شون", "ایم", "اید", "اند", "ید", "یم", "ند", "ها", "تر", "ام", "ای", "است",
+                "م", "ت", "ش", "ی"
+            )
+            for (suffix in suffixes) {
+                if (part.endsWith(suffix) && part.length > suffix.length + 1) {
+                    val stem = part.dropLast(suffix.length)
+                    if (commonPersianByPlain.containsKey(stem) ||
+                        (allowContext && contextWords.containsKey(stem))
+                    ) {
+                        return part to 3.0
+                    }
+                }
+            }
+            return null
+        }
+
+        // صورت کاملِ شناخته‌شده یک کلمه است؛ مثل «خوشحالم» یا «مهربان».
+        // نیم‌فاصلهٔ صورت رایج برگردانده می‌شود، مثل «می‌کنی».
+        commonPersianByPlain[plain]?.let { return it }
+        if (candidateForm(plain, allowContext = false) != null) return token
+
+        val length = plain.length
+        val best = DoubleArray(length + 1) { Double.NEGATIVE_INFINITY }
+        val previous = IntArray(length + 1) { -1 }
+        val chosen = arrayOfNulls<String>(length + 1)
+        val partCount = IntArray(length + 1)
+        best[0] = 0.0
+        for (start in 0 until length) {
+            if (best[start] == Double.NEGATIVE_INFINITY) continue
+            for (end in start + 1..minOf(length, start + 16)) {
+                // کل نشانه یک بخش حساب نمی‌شود؛ وگرنه حضور خودش در متن
+                // اسکرین‌شات جلوی جدا شدنش را می‌گیرد.
+                if (start == 0 && end == length) continue
+                val part = plain.substring(start, end)
+                val form = if (part == "و" && start > 0 && end < length) {
+                    "و" to 3.0
+                } else if (part.length >= 2) {
+                    candidateForm(part)
+                } else {
+                    null
+                } ?: continue
+                val score = best[start] + part.length * part.length.toDouble() + form.second -
+                    3.0 - if (part.length == 2) 1.0 else 0.0
+                if (score > best[end]) {
+                    best[end] = score
+                    previous[end] = start
+                    chosen[end] = form.first
+                    partCount[end] = partCount[start] + 1
+                }
+            }
+        }
+        if (previous[length] < 0 || partCount[length] < 2) return token
+        val parts = mutableListOf<String>()
+        var cursor = length
+        while (cursor > 0) {
+            val word = chosen[cursor] ?: return token
+            parts.add(word)
+            cursor = previous[cursor]
+        }
+        return parts.reversed().joinToString(" ")
+    }
 
     // موتور فارسی مبلغ را راست‌به‌چپ می‌خواند: گروه‌های سه‌رقمی برعکس می‌شوند،
     // گروه تمام‌صفر گاهی «۰» یا «۵» یا خالی می‌شود و صفر پایانی گروه گاهی «۵».
@@ -757,7 +920,9 @@ object TextBrain {
                             cleaned !in uiLabels && !cleaned.contains("پیام") &&
                             !Regex("(.)\\1{4,}").containsMatchIn(cleaned) &&
                             badWords.none { cleaned.contains(it, ignoreCase = true) }
-                        if (longClean || shortClean) return cleaned
+                        if (longClean || shortClean) {
+                            return fixShortMessageSpacing(cleaned, lines)
+                        }
                     }
                     return null
                 }
