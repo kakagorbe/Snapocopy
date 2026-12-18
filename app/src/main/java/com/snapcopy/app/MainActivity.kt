@@ -246,8 +246,17 @@ private fun SnapCopyApp(resumeTick: Int, recordsRefreshTick: Int) {
     val dark = isSystemInDarkTheme()
 
     // نگهبان اسکرین‌شات وقتی دسترسی‌های اصلی آماده و سویچش روشن است کار می‌کند.
+    // ورود به برنامه «روشن کردن» نیست؛ سرویسِ از قبل درحال اجرا آماده‌بودنش را
+    // دوباره ثبت نمی‌کند، پس پاک‌کردنش هنگام ورود نگهبان سالم را خراب می‌کند.
+    // فقط در گذار واقعی به روشن (تاگل کاربر یا کامل‌شدن دسترسی) و قبل از شروع
+    // سرویس پاک می‌شود تا آماده‌بودنِ مانده از قبل «روشنه» دروغ نگوید.
+    var watcherWasActive by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(essentialGranted, watcherEnabled) {
-        if (essentialGranted && watcherEnabled) {
+        val active = essentialGranted && watcherEnabled
+        if (active) {
+            if (watcherWasActive == false) {
+                prefs.edit().putBoolean("watcher_ready", false).apply()
+            }
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, ScreenshotService::class.java)
@@ -255,6 +264,7 @@ private fun SnapCopyApp(resumeTick: Int, recordsRefreshTick: Int) {
         } else {
             context.stopService(Intent(context, ScreenshotService::class.java))
         }
+        watcherWasActive = active
     }
 
     Box(
@@ -1026,11 +1036,22 @@ private fun WatcherSwitch(
     onState: (Int, WatcherPhase) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
-    var percent by remember { mutableIntStateOf(0) }
+    // اگر نگهبان از قبل آماده است، ورود به برنامه یا چرخش صفحه انیمیشن
+    // روشن‌شدن را تکرار نمی‌کند؛ درصد از همان اول صد است.
+    // انیمیشن فقط وقتی می‌ماند که کاربر واقعاً سویچ را تاگل کند.
+    var percent by remember {
+        mutableIntStateOf(
+            if (enabled && essentialGranted &&
+                context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+                    .getBoolean("watcher_ready", false)
+            ) 100 else 0
+        )
+    }
     var phase by remember {
         mutableStateOf(
             when {
                 !essentialGranted -> WatcherPhase.INCOMPLETE
+                enabled && percent >= 100 -> WatcherPhase.ON
                 enabled -> WatcherPhase.TURNING_ON
                 else -> WatcherPhase.OFF
             }
@@ -1046,16 +1067,51 @@ private fun WatcherSwitch(
                 }
             }
             enabled -> {
-                phase = WatcherPhase.TURNING_ON
                 val prefs = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
-                while (percent < 100) {
-                    kotlinx.coroutines.delay(45L)
-                    val readyNow = prefs.getBoolean("watcher_ready", false)
-                    if (readyNow || percent < 90) {
-                        percent = (percent + 3).coerceAtMost(100)
+                if (percent >= 100 && prefs.getBoolean("watcher_ready", false)) {
+                    // از قبل روشن بوده؛ نه انیمیشن، نه انتظار.
+                    phase = WatcherPhase.ON
+                } else {
+                    phase = WatcherPhase.TURNING_ON
+                    // صدِ مانده بدون آماده‌بودن واقعی دروغ است؛
+                    // از نود منتظر آماده‌شدن سرویس می‌مانیم.
+                    if (percent >= 100) percent = 90
+                    val deadline = System.currentTimeMillis() + 5000L
+                    while (percent < 100) {
+                        kotlinx.coroutines.delay(45L)
+                        val readyNow = prefs.getBoolean("watcher_ready", false)
+                        if (readyNow || percent < 90) {
+                            percent = (percent + 3).coerceAtMost(100)
+                        } else if (System.currentTimeMillis() >= deadline) {
+                            break
+                        }
+                    }
+                    if (percent < 100 && prefs.getBoolean("watcher_ready", false)) {
+                        percent = 100
+                    }
+                    if (percent >= 100) {
+                        phase = WatcherPhase.ON
+                    } else {
+                        // سرویس در پنج ثانیه نیامد؛ روی نود و «درحال روشن شدن»
+                        // گیر نمی‌کنیم و خطای دسترسی نشان داده می‌شود.
+                        // اگر سرویس دیرتر آمد، خودکار به روشن برمی‌گردیم
+                        // و کاربر لازم نیست دوباره تاگل کند.
+                        phase = WatcherPhase.INCOMPLETE
+                        while (percent > 0) {
+                            kotlinx.coroutines.delay(30L)
+                            percent = (percent - 4).coerceAtLeast(0)
+                        }
+                        while (!prefs.getBoolean("watcher_ready", false)) {
+                            kotlinx.coroutines.delay(500L)
+                        }
+                        phase = WatcherPhase.TURNING_ON
+                        while (percent < 100) {
+                            kotlinx.coroutines.delay(45L)
+                            percent = (percent + 3).coerceAtMost(100)
+                        }
+                        phase = WatcherPhase.ON
                     }
                 }
-                phase = WatcherPhase.ON
             }
             else -> {
                 if (percent > 0) {
@@ -1581,11 +1637,19 @@ private fun HomeScreen(
             }
             Spacer(modifier = Modifier.width(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                var watcherPercent by remember { mutableIntStateOf(0) }
+                var watcherPercent by remember {
+                    mutableIntStateOf(
+                        if (essentialGranted && watcherEnabled &&
+                            context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+                                .getBoolean("watcher_ready", false)
+                        ) 100 else 0
+                    )
+                }
                 var watcherPhase by remember {
                     mutableStateOf(
                         when {
                             !essentialGranted -> WatcherPhase.INCOMPLETE
+                            watcherEnabled && watcherPercent >= 100 -> WatcherPhase.ON
                             watcherEnabled -> WatcherPhase.TURNING_ON
                             else -> WatcherPhase.OFF
                         }
@@ -1645,6 +1709,7 @@ private fun HomeScreen(
                     Text(
                         text = when {
                             !essentialGranted -> "دسترسی ناقصه"
+                            watcherPhase == WatcherPhase.INCOMPLETE -> "دسترسی ناقصه"
                             watcherPhase == WatcherPhase.TURNING_ON -> "● درحال روشن شدن"
                             watcherPhase == WatcherPhase.ON -> "● روشنه"
                             watcherPhase == WatcherPhase.TURNING_OFF -> "● درحال خاموش شدن"

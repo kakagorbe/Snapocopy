@@ -891,9 +891,52 @@ object TextBrain {
                     "عضو", "پیام", "آخرین شکارها", "منتظر اولین شکارم"
                 )
                 fun pickLast(candidates: List<String>, allowShort: Boolean): String? {
+                    // ساعت پیام گاهی با رقم فارسی یا عربی به ته خط چسبیده؛
+                    // مثل ساعت لاتین از ته خط پاک می‌شود تا داخل متن پیام ثبت نشود.
                     fun cleanedOf(line: String): String =
                         line.replace(Regex("\\b\\d{1,2}:\\d{2}\\b"), "")
+                            .replace(
+                                Regex("[\\s✓✔]*[۰-۹٠-٩]{1,2}[:：][۰-۹٠-٩]{2}[\\s✓✔]*$"),
+                                ""
+                            )
                             .trim { it.isWhitespace() || it in ".|©\"“”" }
+
+                    // خطی که تهش ساعت دارد، خط آخر حباب قبلی است؛
+                    // جمع‌کردن پیام آخر نباید از آن رد شود و پیام قبلی را ببلعد.
+                    fun endsWithTimestamp(line: String): Boolean =
+                        Regex("[0-9۰-۹٠-٩]{1,2}[:：][0-9۰-۹٠-٩]{2}[\\s✓✔]*$")
+                            .containsMatchIn(line.trim())
+
+                    // جداکنندهٔ پیام‌های خوانده‌نشده با نیم‌فاصله یا فاصلهٔ معمولی؛
+                    // هر دو شکل مرزند و خودشان جزو پیام آخر نیستند.
+                    fun isUnreadDivider(cleaned: String): Boolean {
+                        val compact = cleaned.replace(Regex("[\\s\\u200c]"), "")
+                        val divider = "پیامهایخواندهنشده"
+                        return compact == divider ||
+                            (compact.length <= divider.length + 3 &&
+                                (compact.startsWith(divider) ||
+                                    compact.endsWith(divider)))
+                    }
+
+                    // پیام آخر کوتاهِ غیرفارسی، مثل ok یا ایموجی تنها؛
+                    // فقط شکل‌های شناخته‌شده و ایموجیِ تنها گرفته می‌شود
+                    // تا برچسب‌های صفحه اشتباهی پیام آخر نشوند.
+                    fun isShortNonPersian(cleaned: String): Boolean {
+                        val word = cleaned.trim { it in "!?." }.lowercase()
+                        if (word in setOf(
+                                "ok", "okay", "yes", "no", "hi", "hello",
+                                "thanks", "thank you", "bye", "sorry"
+                            )
+                        ) return true
+                        return cleaned.length in 1..16 &&
+                            cleaned.none { it.isLetterOrDigit() } &&
+                            cleaned.any { ch ->
+                                ch.code in 0x1F000..0x1FAFF ||
+                                    ch.code in setOf(
+                                        0x2764, 0x2665, 0x2B50, 0x263A, 0x2639
+                                    )
+                            }
+                    }
 
                     fun isTimeOnly(cleaned: String): Boolean =
                         Regex("^\\D{0,3}\\d{1,2}[:：]\\d{2}\\D{0,3}$")
@@ -971,18 +1014,78 @@ object TextBrain {
                         val shortNameAbove = aboveWords.size <= 3 &&
                             above.length <= 25 && !isTimeOnly(above) &&
                             badWords.none { above.contains(it, ignoreCase = true) }
-                        if (!shortNameAbove) return false
-                        val aboveAbove = candidates.getOrNull(index - 2)
-                            ?.let { cleanedOf(it) }.orEmpty()
-                        val nameOverlap = above.split(Regex("\\s+"))
-                            .filter { it.length >= 3 }
-                            .any { cleanName.contains(it) }
-                        val duplicated = candidates
-                            .subList(0, maxOf(0, index - 1))
-                            .any { cleanedOf(it) == cleaned }
-                        return isSenderLike(aboveAbove) || nameOverlap ||
-                            duplicated || cleaned.endsWith("...") ||
-                            cleaned.endsWith("…")
+                        if (shortNameAbove) {
+                            val aboveAbove = candidates.getOrNull(index - 2)
+                                ?.let { cleanedOf(it) }.orEmpty()
+                            val nameOverlap = above.split(Regex("\\s+"))
+                                .filter { it.length >= 3 }
+                                .any { cleanName.contains(it) }
+                            val duplicated = candidates
+                                .subList(0, maxOf(0, index - 1))
+                                .any { cleanedOf(it) == cleaned }
+                            if (isSenderLike(aboveAbove) || nameOverlap ||
+                                duplicated || cleaned.endsWith("...") ||
+                                cleaned.endsWith("…")
+                            ) return true
+                        }
+                        // ریپلای گاهی دو یا سه خط می‌شود؛ خط دومش زیر اسم صاحبش
+                        // نیست و قبلاً داخل پیام آخر نشت می‌کرد. این‌جا اسم صاحب
+                        // ریپلای دو یا سه خط بالاتر هم چک می‌شود، ولی با نگهبان:
+                        // خط اول ریپلای باید آن‌قدر بلند باشد که پیچیده باشد و
+                        // این خط یا کوتاه باشد، یا سه‌نقطه داشته باشد، یا جای
+                        // دیگری تکرار شده باشد. وگرنه ممکن است خط اولِ خود پیام
+                        // واقعی باشد و نباید خورده شود.
+                        for (distance in 2..3) {
+                            val ownerIndex = index - distance
+                            if (ownerIndex < 0) break
+                            val owner = cleanedOf(candidates[ownerIndex])
+                            val ownerWords = owner.split(Regex("\\s+"))
+                                .filter { it.isNotEmpty() }
+                            if (ownerWords.size > 3 || owner.length > 25 ||
+                                isTimeOnly(owner) ||
+                                badWords.any {
+                                    owner.contains(it, ignoreCase = true)
+                                }
+                            ) continue
+                            if (owner != cleanName && !isSenderLike(owner)) continue
+                            val between = (ownerIndex + 1 until index)
+                                .map { cleanedOf(candidates[it]) }
+                            if (between.isEmpty() || between.first().length < 22 ||
+                                between.any {
+                                    it.isEmpty() || isTimeOnly(it) ||
+                                        isSenderLike(it) || it in uiLabels ||
+                                        isUnreadDivider(it)
+                                }
+                            ) continue
+                            val duplicated = (ownerIndex + 1..index).any { replyIndex ->
+                                candidates.subList(0, ownerIndex).any {
+                                    cleanedOf(it) == cleanedOf(candidates[replyIndex])
+                                }
+                            }
+                            if (!duplicated && cleaned.length > 20 &&
+                                !cleaned.endsWith("...") &&
+                                !cleaned.endsWith("…")
+                            ) continue
+                            val aboveOwner = candidates.getOrNull(ownerIndex - 1)
+                                ?.let { cleanedOf(it) }.orEmpty()
+                            // اسم فرستنده بالای اسم صاحب ریپلای نشانهٔ ریپلای است؛
+                            // خط وضعیت گروه مثل «عضو» یا خط عدددار اسم فرستنده نیست.
+                            val senderAboveOwner = isSenderLike(aboveOwner) &&
+                                aboveOwner != owner &&
+                                normalizeDigits(aboveOwner).none { it.isDigit() } &&
+                                !aboveOwner.contains("عضو") &&
+                                !aboveOwner.contains("آنلاین") &&
+                                !aboveOwner.contains("subscribers", ignoreCase = true) &&
+                                !aboveOwner.contains("members", ignoreCase = true)
+                            val nameOverlap = ownerWords
+                                .filter { it.length >= 3 }
+                                .any { cleanName.contains(it) }
+                            if (senderAboveOwner || nameOverlap || duplicated ||
+                                cleaned.endsWith("...") ||
+                                cleaned.endsWith("…")
+                            ) return true
+                        }
+                        return false
                     }
 
                     for (index in candidates.indices.reversed()) {
@@ -993,9 +1096,16 @@ object TextBrain {
                         val next = candidates.getOrNull(index + 1).orEmpty()
                         val quoteName = next.length >= 12 &&
                             next.count { it in '؀'..'ۿ' } >= 8
+                        if (isUnreadDivider(cleaned)) continue
                         val shortClean = allowShort &&
                             index >= candidates.size - 6 && !quoteName &&
                             isShortClean(cleaned)
+                        // ok یا ایموجیِ ته صفحه خود پیام آخر است؛ وگرنه متن
+                        // ریپلای بالای آن اشتباهی به جایش ثبت می‌شود.
+                        // ریپلای به این پیام کوتاه چسبانده نمی‌شود.
+                        if (allowShort && index >= candidates.size - 6 &&
+                            !quoteName && isShortNonPersian(cleaned)
+                        ) return cleaned
                         if (!isLongClean(cleaned) && !shortClean) continue
 
                         // پیام آخر ممکن است چند خط باشد؛ خط‌های تمیز بالای
@@ -1010,6 +1120,9 @@ object TextBrain {
                             if (aboveRaw == nameLine) break
                             val above = cleanedOf(aboveRaw)
                             if (above.isEmpty() || isTimeOnly(above)) break
+                            // ساعت ته خط یعنی حباب قبلی تمام شده؛ از آن رد نمی‌شویم.
+                            if (endsWithTimestamp(aboveRaw)) break
+                            if (isUnreadDivider(above)) break
                             if (badWords.any {
                                     above.contains(it, ignoreCase = true)
                                 }) break
