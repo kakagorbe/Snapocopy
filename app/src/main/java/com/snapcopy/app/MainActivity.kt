@@ -1457,7 +1457,7 @@ private fun HomeScreen(
             }
         }
 
-        if (true) {
+        if (debugVisible) {
         Spacer(modifier = Modifier.height(12.dp))
         var recording by remember { mutableStateOf(DebugLog.isRecording(context)) }
         Box(
@@ -1570,53 +1570,69 @@ private fun HomeScreen(
     }
 
     if (settingsOpen) {
-        AlertDialog(
-            onDismissRequest = { settingsOpen = false },
-            title = { Text(text = "تنظیمات", fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
+        var settingsRecording by remember { mutableStateOf(DebugLog.isRecording(context)) }
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
+                .clickable { settingsOpen = false }.statusBarsPadding()
+                .padding(top = 62.dp, start = 20.dp, end = 20.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp)
+                    .shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
+                    .background(Brush.linearGradient(listOf(Color(0xF212263F), Color(0xF20B1220))), RoundedCornerShape(28.dp))
+                    .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(28.dp))
+                    .clickable { }.padding(20.dp)
+            ) {
+                Text(text = "تنظیمات", fontFamily = Estedad, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(text = "فقط گزارش زنده، تمیز و مرتب", fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFF94A3B8))
+                Spacer(modifier = Modifier.height(18.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Color(0xFF12263F), RoundedCornerShape(22.dp))
+                        .border(1.dp, Color(0x4067E8F9), RoundedCornerShape(22.dp)).padding(16.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "گزارش زنده عیب‌یابی",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "دکمه گزارش زنده در تنظیمات است.",
-                                fontSize = 12.sp,
-                                lineHeight = 20.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                            )
+                            Text(text = "● گزارش زنده", fontFamily = Estedad, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(text = "برای تست و عیب‌یابی برنامه", fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8))
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        CompositionLocalProvider(
-                            LocalLayoutDirection provides LayoutDirection.Ltr
-                        ) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             Switch(
                                 checked = debugVisible,
                                 onCheckedChange = { enabled ->
                                     debugVisible = enabled
-                                    homePrefs.edit()
-                                        .putBoolean("debug_visible", enabled)
-                                        .apply()
+                                    homePrefs.edit().putBoolean("debug_visible", enabled).apply()
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = Color(0xFF0891B2),
-                                    checkedBorderColor = Color(0xFF0891B2)
-                                )
+                                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF0891B2), checkedBorderColor = Color(0xFF0891B2))
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Brush.linearGradient(listOf(Color(0xFF0891B2), Color(0xFF22D3EE))), RoundedCornerShape(999.dp))
+                            .clickable {
+                                if (settingsRecording) {
+                                    val saved = DebugLog.stopAndSave(context)
+                                    settingsRecording = false
+                                    Toast.makeText(context, if (saved != null) "گزارش ذخیره شد: $saved" else "ذخیره گزارش نشد", Toast.LENGTH_LONG).show()
+                                } else {
+                                    DebugLog.start(context)
+                                    settingsRecording = true
+                                    Toast.makeText(context, "ثبت گزارش شروع شد؛ اسکرین‌شات بگیر و دوباره بزن تا ذخیره شود", Toast.LENGTH_LONG).show()
+                                }
+                            }.padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = if (settingsRecording) "در حال ثبت… ذخیره کن" else "شروع گزارش", fontFamily = Estedad, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { settingsOpen = false }) {
-                    Text(text = "بستن")
+                TextButton(onClick = { settingsOpen = false }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
+                    Text(text = "بستن", fontFamily = Estedad, color = Color(0xFF94A3B8))
                 }
             }
-        )
+        }
     }
     }
 }
