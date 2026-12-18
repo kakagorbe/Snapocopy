@@ -69,8 +69,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1110,14 +1108,8 @@ private fun HomeScreen(
                 record.note.contains(debouncedQuery))
     }
     val context = LocalContext.current
-    val homePrefs = remember {
-        context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
-    }
     var drawerOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
-    var debugVisible by remember {
-        mutableStateOf(homePrefs.getBoolean("debug_visible", true))
-    }
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
     deleting?.let { record ->
@@ -1954,59 +1946,6 @@ private fun HomeScreen(
             }
         }
 
-        if (debugVisible) {
-        Spacer(modifier = Modifier.height(12.dp))
-        var recording by remember { mutableStateOf(DebugLog.isRecording(context)) }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    if (recording) Color(0x29F87171) else Color(0x24FBBF24),
-                    RoundedCornerShape(14.dp)
-                )
-                .border(
-                    1.dp,
-                    if (recording) Color(0x8CF87171) else Color(0x73FBBF24),
-                    RoundedCornerShape(14.dp)
-                )
-                .clickable {
-                    if (recording) {
-                        val saved = DebugLog.stopAndSave(context)
-                        recording = false
-                        Toast.makeText(
-                            context,
-                            if (saved != null) {
-                                "گزارش ذخیره شد: $saved"
-                            } else {
-                                "ذخیره گزارش نشد"
-                            },
-                            Toast.LENGTH_LONG
-                        ).show()
-                    } else {
-                        DebugLog.start(context)
-                        recording = true
-                        Toast.makeText(
-                            context,
-                            "ثبت گزارش شروع شد؛ اسکرین‌شات بگیر و دوباره بزن تا ذخیره شود",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-                .padding(vertical = 13.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = if (recording) {
-                    "● در حال ثبت… ذخیره کن"
-                } else {
-                    "● گزارش"
-                },
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (recording) Color(0xFFFCA5A5) else Color(0xFFFBBF24)
-            )
-        }
-        }
     }
 
     }
@@ -2115,16 +2054,6 @@ private fun HomeScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(text = "● گزارش زنده", fontFamily = Estedad, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             Text(text = "برای تست و عیب‌یابی برنامه", fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8))
-                        }
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Switch(
-                                checked = debugVisible,
-                                onCheckedChange = { enabled ->
-                                    debugVisible = enabled
-                                    homePrefs.edit().putBoolean("debug_visible", enabled).apply()
-                                },
-                                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF0891B2), checkedBorderColor = Color(0xFF0891B2))
-                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(14.dp))
