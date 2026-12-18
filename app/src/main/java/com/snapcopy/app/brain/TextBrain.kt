@@ -413,7 +413,7 @@ object TextBrain {
                         digitCount in 5..12 &&
                             (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
                     }
-                .groupBy { (_, candidate) -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<Pair<Int, String>> -> group.sumOf { if (it.first >= paddleStart && it.first < paddleEnd - 1) 4 else 1 } }, { group: List<Pair<Int, String>> -> group.first().second.count { it.isDigit() || it in '۰'..'۹' } }))?.first()?.second
+                .groupBy { (_, candidate) -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<Pair<Int, String>> -> group.fold(0) { acc, pair -> acc + if (pair.first >= paddleStart && pair.first < paddleEnd - 1) 4 else 1 } }, { group: List<Pair<Int, String>> -> group.first().second.count { it.isDigit() || it in '۰'..'۹' } }))?.first()?.second
                 ?: amountLines
                     .filter { (_, line) -> line.contains("تومان") || line.contains("ریال") }
                     .flatMap { (index, line) ->
@@ -425,7 +425,7 @@ object TextBrain {
                         digitCount in 5..12 &&
                             (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
                     }
-                .groupBy { (_, candidate) -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<Pair<Int, String>> -> group.sumOf { if (it.first >= paddleStart && it.first < paddleEnd - 1) 4 else 1 } }, { group: List<Pair<Int, String>> -> group.first().second.count { it.isDigit() || it in '۰'..'۹' } }))?.first()?.second
+                .groupBy { (_, candidate) -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<Pair<Int, String>> -> group.fold(0) { acc, pair -> acc + if (pair.first >= paddleStart && pair.first < paddleEnd - 1) 4 else 1 } }, { group: List<Pair<Int, String>> -> group.first().second.count { it.isDigit() || it in '۰'..'۹' } }))?.first()?.second
                 // اگر مبلغ فارسی خوانده نشد، مبلغ انگلیسیِ تمیز و کاملِ همان رسید
                 // (مثل 2,750,000) گرفته می‌شود؛ خوشهٔ حرف‌دار حدس زده نمی‌شود.
                 ?: amountLines
