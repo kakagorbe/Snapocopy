@@ -92,8 +92,23 @@ object PersianOcr {
             api.pageSegMode = TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT
             api.setImage(gray)
             val secondText = api.utF8Text ?: ""
+            // خواندن سوم سیاه‌وسفید خالص؛ عددهای درشت مبلغ این‌جا جدا می‌شوند.
+            val binary = Bitmap.createBitmap(scaledWidth, scaledHeight, Bitmap.Config.ARGB_8888)
+            val pixels = IntArray(scaledWidth * scaledHeight)
+            gray.getPixels(pixels, 0, scaledWidth, 0, 0, scaledWidth, scaledHeight)
+            for (i in pixels.indices) {
+                val c = pixels[i]
+                val lum = (android.graphics.Color.red(c) * 3 +
+                    android.graphics.Color.green(c) * 6 +
+                    android.graphics.Color.blue(c)) / 10
+                pixels[i] = if (lum > 160) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+            }
+            binary.setPixels(pixels, 0, scaledWidth, 0, 0, scaledWidth, scaledHeight)
+            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
+            api.setImage(binary)
+            val thirdText = api.utF8Text ?: ""
             api.recycle()
-            if (secondText.isBlank() || secondText == text) text else text + "\n" + secondText
+            listOf(text, secondText, thirdText).filter { it.isNotBlank() }.distinct().joinToString("\n")
         } catch (e: Exception) {
             ""
         }
