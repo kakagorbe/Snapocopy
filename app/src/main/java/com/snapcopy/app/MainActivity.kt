@@ -2204,7 +2204,7 @@ private fun HomeScreen(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
-            ProPlaceChip("📄 اکسل و پی‌دی‌اف", proActive) {
+            ProPlaceChip("📄 Excel و PDF", proActive) {
                 openProFeature("export")
             }
         }

@@ -84,7 +84,7 @@ private data class ProFeature(
 // ظاهر تأییدشده: جمع‌وجور، آیکون ترکیبی خطی و ایموجی، زیرمتن برای هر قابلیت.
 private val proFeatures = listOf(
     ProFeature("vault", "🔐", "خزانه امن", "قفل و رمزنگاری", "روی هر رکورد"),
-    ProFeature("export", "📄", "اکسل و پی‌دی‌اف", "خروجی مرتب", "بالای لیست"),
+    ProFeature("export", "📄", "Excel و PDF", "خروجی مرتب", "بالای لیست"),
     ProFeature("redact", "🫥", "محو اطلاعات", "حریم خصوصی", "روی عکس رکورد"),
     ProFeature("reminder", "◷", "یادآور", "سر وقت", "روی هر رکورد"),
     ProFeature("tags", "🏷️", "یادداشت و برچسب", "مرتب و سریع", "روی هر رکورد"),
@@ -493,29 +493,29 @@ private fun VaultPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit, f
 @Composable
 private fun ExportPanel(records: List<RecordsDb.Record>) {
     val context = LocalContext.current
-    PanelTitle("📄 اکسل و پی‌دی‌اف")
+    PanelTitle("📄 Excel و PDF")
     Text(
         text = "همه رکوردها مرتب خروجی گرفته و تو دانلودها ذخیره می‌شن.",
         fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
     )
     Spacer(modifier = Modifier.height(14.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ProButton("خروجی اکسل") {
+        ProButton("خروجی Excel") {
             val uri = ProEngine.exportExcel(context, records)
             if (uri != null) {
-                toast(context, "اکسل ذخیره شد")
+                toast(context, "Excel ذخیره شد")
                 ProEngine.shareFile(
                     context, uri,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 )
-            } else toast(context, "خروجی اکسل نشد")
+            } else toast(context, "خروجی Excel نشد")
         }
-        ProButton("خروجی پی‌دی‌اف") {
+        ProButton("خروجی PDF") {
             val uri = ProEngine.exportPdf(context, records)
             if (uri != null) {
-                toast(context, "پی‌دی‌اف ذخیره شد")
+                toast(context, "PDF ذخیره شد")
                 ProEngine.shareFile(context, uri, "application/pdf")
-            } else toast(context, "خروجی پی‌دی‌اف نشد")
+            } else toast(context, "خروجی PDF نشد")
         }
     }
     Spacer(modifier = Modifier.height(10.dp))
@@ -527,7 +527,7 @@ private fun ExportPanel(records: List<RecordsDb.Record>) {
         }
         val uri = ProEngine.exportExcel(context, receipts)
         if (uri != null) {
-            toast(context, "اکسل رسیدها ذخیره شد")
+            toast(context, "Excel رسیدها ذخیره شد")
             ProEngine.shareFile(
                 context, uri,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -999,7 +999,7 @@ private fun StatsPanel(records: List<RecordsDb.Record>, monthly: Boolean) {
             ProButton("اشتراک گزارش") {
                 ProEngine.shareText(context, ProEngine.monthlySummary(records))
             }
-            ProButton("پی‌دی‌اف گزارش", primary = false) {
+            ProButton("PDF گزارش", primary = false) {
                 val uri = ProEngine.exportPdf(context, records, "گزارش ماهانه اسنپ‌کپی")
                 if (uri != null) {
                     toast(context, "گزارش ذخیره شد")
