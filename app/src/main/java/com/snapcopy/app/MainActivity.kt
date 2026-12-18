@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,6 +101,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.LayoutDirection
@@ -1130,8 +1132,8 @@ private fun WatcherSwitch(
     val active = percent > 0
     Box(
         modifier = Modifier
-            .width(60.dp)
-            .height(34.dp)
+            .requiredWidth(52.dp)
+            .height(30.dp)
             .shadow(
                 elevation = if (active) 10.dp else 0.dp,
                 shape = RoundedCornerShape(99.dp),
@@ -1175,9 +1177,9 @@ private fun WatcherSwitch(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = (-26f * percent / 100f).dp)
+                .absoluteOffset(x = (-22f * percent / 100f).dp)
                 .padding(horizontal = 3.dp)
-                .size(28.dp)
+                .size(24.dp)
                 .shadow(6.dp, RoundedCornerShape(99.dp))
                 .background(
                     if (active) Color.White else Color(0xFF94A3B8),
@@ -1187,7 +1189,7 @@ private fun WatcherSwitch(
         ) {
             Text(
                 text = if (enabled && essentialGranted) "✓" else "×",
-                fontSize = 16.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (enabled && essentialGranted) {
                     Color(0xFF16A34A)
@@ -1559,7 +1561,10 @@ private fun HomeScreen(
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             val burgerProgress by animateFloatAsState(
                 targetValue = if (drawerOpen) 1f else 0f,
                 animationSpec = tween(300),
@@ -1567,7 +1572,7 @@ private fun HomeScreen(
             )
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .background(Color(0xFF111C2E), RoundedCornerShape(99.dp))
                     .border(1.5.dp, Color(0x8067E8F9), RoundedCornerShape(99.dp))
                     .clip(RoundedCornerShape(99.dp))
@@ -1610,32 +1615,36 @@ private fun HomeScreen(
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .background(Color(0xFF0B1220), RoundedCornerShape(14.dp)),
+                    .size(36.dp)
+                    .background(Color(0xFF0B1220), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 LogoIcon()
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "اسنپ‌کپی",
-                    fontSize = 21.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "حافظهٔ بصری شما",
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 var watcherPercent by remember {
                     mutableIntStateOf(
@@ -1670,6 +1679,7 @@ private fun HomeScreen(
                 )
                 Column(
                     modifier = Modifier
+                        .requiredWidth(96.dp)
                         .background(
                             Brush.linearGradient(
                                 colors = if (watcherPercent > 0) {
@@ -1696,14 +1706,15 @@ private fun HomeScreen(
                             shape = RoundedCornerShape(18.dp)
                         )
                         .clip(RoundedCornerShape(18.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = 7.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.Start
                 ) {
                     Text(
                         text = "نگهبان",
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        softWrap = false,
                         style = androidx.compose.ui.text.TextStyle(brush = watcherBrush)
                     )
                     Text(
@@ -1715,9 +1726,10 @@ private fun HomeScreen(
                             watcherPhase == WatcherPhase.TURNING_OFF -> "● درحال خاموش شدن"
                             else -> "○ خاموشه"
                         },
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        softWrap = false,
                         style = androidx.compose.ui.text.TextStyle(
                             brush = if (!essentialGranted) {
                                 Brush.horizontalGradient(
@@ -1729,7 +1741,7 @@ private fun HomeScreen(
                         )
                     )
                 }
-                Spacer(modifier = Modifier.width(7.dp))
+                Spacer(modifier = Modifier.width(4.dp))
                 WatcherSwitch(
                     enabled = watcherEnabled,
                     essentialGranted = essentialGranted,
