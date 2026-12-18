@@ -313,17 +313,27 @@ object TextBrain {
                     }
                     .filter { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length in 5..12 }
                 .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
+            // بانک رسید همان است که زودتر (بالای رسید) آمده؛
+            // اسم بانک رسید بعدی که پایین صفحه نصفه دیده می‌شود نباید برنده شود.
             val bank = (bankNames.values + shabaBankNames.values)
                 .distinct()
-                .sortedByDescending { it.length }
-                .firstOrNull { whole.contains(it) }
+                .mapNotNull { name ->
+                    val idx = lines.indexOfFirst { it.contains(name) }
+                    if (idx >= 0) name to idx else null
+                }
+                .minWithOrNull(compareBy({ it.second }, { -it.first.length }))
+                ?.first
                 ?: (bankNames.values + shabaBankNames.values)
                     .distinct()
-                    .sortedByDescending { it.length }
-                    .firstOrNull {
-                        it.removePrefix("بانک ").length >= 3 &&
-                            whole.contains(it.removePrefix("بانک "))
+                    .mapNotNull { name ->
+                        val bare = name.removePrefix("بانک ")
+                        val idx = if (bare.length >= 3) {
+                            lines.indexOfFirst { it.contains(bare) }
+                        } else -1
+                        if (idx >= 0) name to idx else null
                     }
+                    .minWithOrNull(compareBy({ it.second }, { -it.first.length }))
+                    ?.first
                 ?: ""
             val unit = if (whole.contains("ریال") && !whole.contains("تومان")) "ریال" else "تومان"
             val receiptId = lines
@@ -332,8 +342,20 @@ object TextBrain {
                     Regex("[0-9۰-۹]{5,}").findAll(line).map { it.value }
                 }
                 .firstOrNull() ?: ""
+            val amountDigits = amount?.filter { it.isDigit() || it in '۰'..'۹' }
+                ?.map { ch ->
+                    when (ch) {
+                        in '۰'..'۹' -> '0' + (ch - '۰')
+                        else -> ch
+                    }
+                }?.joinToString("")?.trimStart('0')
+            val amountPretty = amountDigits?.takeIf { it.isNotEmpty() }?.let { digits ->
+                digits.reversed().chunked(3).joinToString("٬").reversed()
+                    .map { ch -> if (ch.isDigit()) '۰' + (ch - '0') else ch }
+                    .joinToString("")
+            }
             val display = listOfNotNull(
-                amount?.let { "$it $unit" },
+                amountPretty?.let { "$it $unit" },
                 bank.takeIf { it.isNotEmpty() }
             ).joinToString(" · ").ifEmpty { "رسید بانکی" }
             results.add(
@@ -356,6 +378,8 @@ object TextBrain {
                     !line.contains("Pinned", ignoreCase = true) &&
                     !line.contains("Translate", ignoreCase = true) &&
                     !line.contains("members", ignoreCase = true) &&
+                    !line.contains("subscribers", ignoreCase = true) &&
+                    !line.contains("Broadcast", ignoreCase = true) &&
                     !line.contains("last seen", ignoreCase = true) &&
                     !line.contains("http", ignoreCase = true) &&
                     !line.contains("Forwarded", ignoreCase = true) &&
@@ -373,9 +397,12 @@ object TextBrain {
                     !Regex("^\\d{1,2}:\\d{2}").containsMatchIn(line) &&
                     line.count { it.isDigit() } < 4
             }
-            val cleanName = nameLine?.replace(
-                Regex("(?i)\\bonline\\b"), ""
-            )?.trim()
+            val cleanName = nameLine
+                ?.replace(Regex("(?i)\\bonline\\b"), "")
+                ?.replace(Regex("\\s[1I|]\\s"), " | ")
+                ?.replace(Regex("[\\s_\\-–—]+[0-9۰-۹]+$"), "")
+                ?.replace(Regex("[\\s_\\-–—|]+$"), "")
+                ?.trim()
             if (cleanName != null && cleanName.length >= 2) {
                 // آخرین پیام فقط وقتی می‌آید که تمیز خوانده شده باشد؛
                 // متن خراب ثبت نمی‌شود و فقط اسم چت می‌ماند.
@@ -389,9 +416,10 @@ object TextBrain {
                     val latinWords = Regex("[A-Za-z]+").findAll(cleaned).map { it.value }.toList()
                     val badWords = listOf(
                         "Message", "online", "Pinned", "last seen", "October",
-                        "December", "Forwarded", "typing", "Connecting"
+                        "December", "Forwarded", "typing", "Connecting",
+                        "Broadcast", "subscribers", "members"
                     )
-                    val clean = cleaned.length >= 3 && letters >= 3 && nonSpace > 0 &&
+                    val clean = cleaned.length >= 12 && letters >= 8 && nonSpace > 0 &&
                         letters.toFloat() / nonSpace >= 0.6f &&
                         !Regex("(.)\\1{4,}").containsMatchIn(cleaned) &&
                         badWords.none { cleaned.contains(it, ignoreCase = true) } &&
