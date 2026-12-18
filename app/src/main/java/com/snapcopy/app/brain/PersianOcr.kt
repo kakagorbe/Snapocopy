@@ -64,9 +64,12 @@ object PersianOcr {
     fun read(context: Context, bitmap: Bitmap): String {
         val tessText = readInternal(context, bitmap, header = false)
         // خواندن هوش مصنوعی فارسی کنار Tesseract؛ عددهای درشت مبلغ را این می‌گیرد.
+        // نشانهٔ بین دو متن به مغز تشخیص می‌گوید مبلغ موتور فارسی وزن بیشتری دارد،
+        // تا سه خواندن Tesseract با یک مبلغ غلطِ تکراری بر آن غلبه نکنند.
         val paddleText = PaddleOcr.read(context, bitmap)
-        return listOf(paddleText, tessText).filter { it.isNotBlank() }
-            .distinct().joinToString("\n")
+        return listOf("[[موتور فارسی]]", paddleText, "[[/موتور فارسی]]", tessText)
+            .filter { it.isNotBlank() }
+            .joinToString("\n")
     }
 
     private fun readInternal(context: Context, bitmap: Bitmap, header: Boolean): String {

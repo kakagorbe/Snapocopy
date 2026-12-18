@@ -332,9 +332,16 @@ object TextBrain {
 
     // رسید بانکی و چت از متن فارسی فهمیده می‌شود.
     fun analyzePersian(rawText: String, sourceApp: String, headerText: String = ""): List<Found> {
-        val lines = rawText.lines()
+        val rawLines = rawText.lines()
             .map { it.replace(Regex("[\u200e\u200f\u202a-\u202e]"), "").trim() }
             .filter { it.length >= 2 }
+        // خط‌های قبل از این نشانه از موتور فارسی‌اند و در رأی‌گیری مبلغ وزن بیشتری دارند؛
+        // وگرنه سه خواندن Tesseract با یک مبلغ غلطِ تکراری، مبلغ درست موتور فارسی را می‌برند.
+        val paddleStart = rawLines.indexOfFirst { it == "[[موتور فارسی]]" }
+        val paddleEnd = rawLines.indexOfFirst { it == "[[/موتور فارسی]]" }
+        val lines = rawLines.filter {
+            it != "[[موتور فارسی]]" && it != "[[/موتور فارسی]]"
+        }
         if (lines.isEmpty()) return emptyList()
         val whole = lines.joinToString(" ")
         val results = mutableListOf<Found>()
@@ -385,42 +392,44 @@ object TextBrain {
             !(chatUi && !hardReceipt) &&
             (sourceApp !in chatApps || hardReceipt)
         if (isReceipt) {
-            val amountLines = lines.map { fixAmountOcr(it) }.filter { line ->
-                !line.contains("پیگیری") && !line.contains("مرجع") &&
-                    !line.contains("موجودی") && !line.contains("تاریخ") &&
-                    !line.contains("سند") && !line.contains("مانده") &&
-                    !line.contains("رمز") && !line.contains("رهگیری") &&
-                    !line.contains("کارمزد") &&
-                    !line.contains("**")
-            }
-            val amount = amountLines
-                .filter { it.contains("مبلغ") }
-                .flatMap { line ->
-                    Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
+            val amountLines = lines.withIndex()
+                .map { (index, line) -> index to fixAmountOcr(line) }
+                .filter { (_, line) ->
+                    !line.contains("پیگیری") && !line.contains("مرجع") &&
+                        !line.contains("موجودی") && !line.contains("تاریخ") &&
+                        !line.contains("سند") && !line.contains("مانده") &&
+                        !line.contains("رمز") && !line.contains("رهگیری") &&
+                        !line.contains("کارمزد") &&
+                        !line.contains("**")
                 }
-                .filter { candidate ->
+            val amount = amountLines
+                .filter { (_, line) -> line.contains("مبلغ") }
+                .flatMap { (index, line) ->
+                    Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { index to it.value }
+                }
+                .filter { (_, candidate) ->
                         val digitCount = candidate.count { ch -> ch.isDigit() || ch in '۰'..'۹' }
                         // مبلغ یا جداکننده دارد یا کوتاه است؛ رشتهٔ بلند بی‌جداکننده کد رهگیری است.
                         digitCount in 5..12 &&
                             (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
                     }
-                .groupBy { candidate: String -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<String> -> group.size }, { group: List<String> -> group.first().count { it.isDigit() || it in '۰'..'۹' } }))?.first()
+                .groupBy { (_, candidate) -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<Pair<Int, String>> -> group.sumOf { if (it.first >= paddleStart && it.first < paddleEnd - 1) 4 else 1 } }, { group: List<Pair<Int, String>> -> group.first().second.count { it.isDigit() || it in '۰'..'۹' } }))?.first()?.second
                 ?: amountLines
-                    .filter { it.contains("تومان") || it.contains("ریال") }
-                    .flatMap { line ->
-                        Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
+                    .filter { (_, line) -> line.contains("تومان") || line.contains("ریال") }
+                    .flatMap { (index, line) ->
+                        Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { index to it.value }
                     }
-                    .filter { candidate ->
+                    .filter { (_, candidate) ->
                         val digitCount = candidate.count { ch -> ch.isDigit() || ch in '۰'..'۹' }
                         // مبلغ یا جداکننده دارد یا کوتاه است؛ رشتهٔ بلند بی‌جداکننده کد رهگیری است.
                         digitCount in 5..12 &&
                             (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
                     }
-                .groupBy { candidate: String -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<String> -> group.size }, { group: List<String> -> group.first().count { it.isDigit() || it in '۰'..'۹' } }))?.first()
+                .groupBy { (_, candidate) -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<Pair<Int, String>> -> group.sumOf { if (it.first >= paddleStart && it.first < paddleEnd - 1) 4 else 1 } }, { group: List<Pair<Int, String>> -> group.first().second.count { it.isDigit() || it in '۰'..'۹' } }))?.first()?.second
                 // اگر مبلغ فارسی خوانده نشد، مبلغ انگلیسیِ تمیز و کاملِ همان رسید
                 // (مثل 2,750,000) گرفته می‌شود؛ خوشهٔ حرف‌دار حدس زده نمی‌شود.
                 ?: amountLines
-                    .flatMap { line ->
+                    .flatMap { (_, line) ->
                         Regex("(?<![0-9A-Za-z])[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])")
                             .findAll(line).map { it.value }
                     }
