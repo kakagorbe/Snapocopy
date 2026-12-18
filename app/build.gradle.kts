@@ -1,5 +1,6 @@
 import java.io.File
 import java.net.URI
+import java.security.MessageDigest
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.tasks.OutputDirectory
@@ -188,7 +189,7 @@ abstract class DownloadPaddleTask : DefaultTask() {
                     target.outputStream().use { output -> input.copyTo(output) }
                 }
             }
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val digest = MessageDigest.getInstance("SHA-256")
             target.inputStream().use { input ->
                 val buffer = ByteArray(8192)
                 while (true) {
@@ -197,7 +198,7 @@ abstract class DownloadPaddleTask : DefaultTask() {
                     digest.update(buffer, 0, read)
                 }
             }
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            val actual = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
             if (actual != sha) {
                 target.delete()
                 throw org.gradle.api.GradleException("Paddle model hash mismatch: " + local)
