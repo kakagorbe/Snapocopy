@@ -711,31 +711,63 @@ object TextBrain {
             if (cleanName != null && cleanName.length >= 2) {
                 // آخرین پیام فقط وقتی می‌آید که تمیز خوانده شده باشد؛
                 // متن خراب ثبت نمی‌شود و فقط اسم چت می‌ماند.
-                val lastMessage = lines.asReversed().firstNotNullOfOrNull { line ->
-                    if (line == nameLine) null else {
-                    val cleaned = line.replace(Regex("\\b\\d{1,2}:\\d{2}\\b"), "")
-                        .trim { it.isWhitespace() || it in ".|©\"“”" }
-                    val letters = cleaned.count { it.isLetter() }
-                    val nonSpace = cleaned.count { !it.isWhitespace() }
-                    val persian = cleaned.count { it in '؀'..'ۿ' }
-                    val latinWords = Regex("[A-Za-z]+").findAll(cleaned).map { it.value }.toList()
-                    val badWords = listOf(
-                        "Message", "online", "Pinned", "last seen", "October",
-                        "December", "Forwarded", "typing", "Connecting",
-                        "Broadcast", "subscribers", "members",
-                        "دوباره بزن تا ذخیره شود", "ثبت گزارش",
-                        "نمونه‌های تست", "حالا اسکرین‌شات بگیر",
-                        "Share to", "Muse has detected", "Translate", "تاخیر", "تأخیر",
-                        "to English", "English to"
-                    )
-                    val clean = cleaned.length >= 12 && letters >= 8 && nonSpace > 0 &&
-                        letters.toFloat() / nonSpace >= 0.6f &&
-                        !Regex("(.)\\1{4,}").containsMatchIn(cleaned) &&
-                        badWords.none { cleaned.contains(it, ignoreCase = true) } &&
-                        (persian >= 3 || latinWords.count { it.length >= 3 } >= 2)
-                    if (clean) cleaned else null
+                // پیام کوتاه فارسیِ پایین صفحه هم آخرین پیام است؛ وگرنه متن ریپلای
+                // بالای آن اشتباهی به جای آخرین پیام ثبت می‌شود.
+                val badWords = listOf(
+                    "Message", "online", "Pinned", "last seen", "October",
+                    "December", "Forwarded", "typing", "Connecting",
+                    "Broadcast", "subscribers", "members",
+                    "دوباره بزن تا ذخیره شود", "ثبت گزارش",
+                    "نمونه‌های تست", "حالا اسکرین‌شات بگیر",
+                    "Share to", "Muse has detected", "Translate", "تاخیر", "تأخیر",
+                    "to English", "English to"
+                )
+                val uiLabels = setOf(
+                    "رسید", "کارت", "چت", "رهگیری", "موبایل", "متفرقه", "همه",
+                    "نگهبان", "روشن", "خاموش", "امروز", "دیروز", "آنلاین",
+                    "عضو", "پیام", "آخرین شکارها", "منتظر اولین شکارم"
+                )
+                fun pickLast(candidates: List<String>, allowShort: Boolean): String? {
+                    for (index in candidates.indices.reversed()) {
+                        val line = candidates[index]
+                        if (line == nameLine) continue
+                        val cleaned = line.replace(Regex("\\b\\d{1,2}:\\d{2}\\b"), "")
+                            .trim { it.isWhitespace() || it in ".|©\"“”" }
+                        val letters = cleaned.count { it.isLetter() }
+                        val nonSpace = cleaned.count { !it.isWhitespace() }
+                        val persian = cleaned.count { it in '؀'..'ۿ' }
+                        val latinWords = Regex("[A-Za-z]+").findAll(cleaned)
+                            .map { it.value }.toList()
+                        val longClean = cleaned.length >= 12 && letters >= 8 &&
+                            nonSpace > 0 &&
+                            letters.toFloat() / nonSpace >= 0.6f &&
+                            !Regex("(.)\\1{4,}").containsMatchIn(cleaned) &&
+                            badWords.none { cleaned.contains(it, ignoreCase = true) } &&
+                            (persian >= 3 || latinWords.count { it.length >= 3 } >= 2)
+                        // اسم بالای ریپلای پیام کوتاه نیست؛ خط بلند بعدی آن را لو می‌دهد.
+                        val next = candidates.getOrNull(index + 1).orEmpty()
+                        val quoteName = next.length >= 12 &&
+                            next.count { it in '؀'..'ۿ' } >= 8
+                        val shortClean = allowShort &&
+                            index >= candidates.size - 6 && !quoteName &&
+                            cleaned.length in 3..11 && persian >= 3 &&
+                            letters >= 3 && nonSpace > 0 &&
+                            letters.toFloat() / nonSpace >= 0.85f &&
+                            normalizeDigits(cleaned).none { it.isDigit() } &&
+                            cleaned !in uiLabels && !cleaned.contains("پیام") &&
+                            !Regex("(.)\\1{4,}").containsMatchIn(cleaned) &&
+                            badWords.none { cleaned.contains(it, ignoreCase = true) }
+                        if (longClean || shortClean) return cleaned
                     }
-                } ?: ""
+                    return null
+                }
+                val paddleLines = if (paddleStart >= 0 && paddleEnd > paddleStart + 1) {
+                    rawLines.subList(paddleStart + 1, paddleEnd)
+                } else {
+                    emptyList()
+                }
+                val lastMessage = pickLast(paddleLines, allowShort = true)
+                    ?: pickLast(lines, allowShort = false) ?: ""
                 results.add(
                     Found(
                         kind = "چت",
