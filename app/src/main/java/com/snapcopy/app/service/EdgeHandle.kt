@@ -19,6 +19,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -47,6 +49,7 @@ object EdgeHandle {
     private var handleParams: WindowManager.LayoutParams? = null
     private var scrimView: View? = null
     private var menuView: View? = null
+    private var menuClosing = false
     // خاموش و روشن اصلی نگهبان فقط داخل برنامه است؛ منوی لبه فقط
     // توقف موقت و ادامه را به سرویس خبر می‌دهد و دکمه در هر دو حالت می‌ماند.
     private var onPauseChanged: ((Boolean) -> Unit)? = null
@@ -356,7 +359,7 @@ object EdgeHandle {
     }
 
     private fun toggleMenu(context: Context) {
-        if (menuView == null) openMenu(context) else closeMenu(context)
+        if (menuView == null) openMenu(context) else closeMenuAnimated(context)
     }
 
     private fun openMenu(context: Context) {
@@ -366,7 +369,7 @@ object EdgeHandle {
 
         val scrim = View(context).apply {
             setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { closeMenu(context) }
+            setOnClickListener { closeMenuAnimated(context) }
         }
         val scrimParams = overlayParams(
             width = WindowManager.LayoutParams.MATCH_PARENT,
@@ -380,7 +383,7 @@ object EdgeHandle {
         val handleY = handleParams?.y ?: context.resources.displayMetrics.heightPixels / 3
         // در صفحهٔ باریک منو باریک‌تر می‌شود تا سمت چپش از صفحه بیرون نزند.
         val menuWidth = minOf(
-            dp(context, 240),
+            dp(context, 224),
             (context.resources.displayMetrics.widthPixels - dp(context, 56))
                 .coerceAtLeast(dp(context, 180))
         )
@@ -407,12 +410,50 @@ object EdgeHandle {
             scrimView = scrim
             windowManager.addView(menu, menuParams)
             menuView = menu
+            menuClosing = false
+            // منو از سمت دکمه نرم وارد می‌شود و کمی جا می‌افتد.
+            val fromX = dp(context, 42).toFloat() * if (isLeftSide(context)) -1f else 1f
+            menu.alpha = 0f
+            menu.translationX = fromX
+            menu.scaleX = 0.94f
+            menu.scaleY = 0.94f
+            menu.pivotX = if (isLeftSide(context)) 0f else menuWidth.toFloat()
+            menu.pivotY = menu.measuredHeight / 2f
+            menu.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(420L)
+                .setInterpolator(OvershootInterpolator(0.65f))
+                .start()
         } catch (e: Exception) {
             closeMenu(context)
         }
     }
 
+    private fun closeMenuAnimated(context: Context) {
+        val menu = menuView ?: return
+        if (menuClosing) return
+        menuClosing = true
+        val toX = dp(context, 36).toFloat() * if (isLeftSide(context)) -1f else 1f
+        menu.animate().cancel()
+        menu.animate()
+            .alpha(0f)
+            .translationX(toX)
+            .scaleX(0.95f)
+            .scaleY(0.95f)
+            .setDuration(240L)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                if (menuView === menu) closeMenu(context)
+            }
+            .start()
+    }
+
     private fun closeMenu(context: Context) {
+        menuClosing = false
+        menuView?.animate()?.cancel()
         val windowManager =
             context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         menuView?.let { view ->
@@ -451,10 +492,10 @@ object EdgeHandle {
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.parseColor("#F2162433"), Color.parseColor("#F20B1220"))
             ).apply {
-                cornerRadius = dp(context, 24).toFloat()
+                cornerRadius = dp(context, 26).toFloat()
                 setStroke(dp(context, 1), Color.parseColor("#5922D3EE"))
             }
-            setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 16))
+            setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 14))
             elevation = dp(context, 16).toFloat()
         }
 
@@ -552,7 +593,7 @@ object EdgeHandle {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(context, 14) }
+            ).apply { topMargin = dp(context, 12) }
         })
         root.addView(
             menuButton(context, font, "جستجو", primary = false, prominent = true) {
@@ -562,7 +603,7 @@ object EdgeHandle {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(context, 8) }
+            ).apply { topMargin = dp(context, 7) }
         })
         if (lastCopy.isNotBlank()) {
             root.addView(menuButton(context, font, "کپی آخرین شکار", primary = false) {
@@ -577,7 +618,7 @@ object EdgeHandle {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(context, 8) }
+                ).apply { topMargin = dp(context, 7) }
             })
         }
 
@@ -616,7 +657,7 @@ object EdgeHandle {
                     setStroke(dp(context, 1), Color.parseColor("#475569"))
                 }
             }
-            val verticalPadding = if (prominent) 12 else 11
+            val verticalPadding = if (prominent) 11 else 10
             setPadding(
                 dp(context, 10), dp(context, verticalPadding),
                 dp(context, 10), dp(context, verticalPadding)
