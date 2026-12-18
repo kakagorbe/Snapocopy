@@ -356,13 +356,70 @@ private fun OnboardingScreen(
 ) {
     val pagerState = rememberPagerState(pageCount = { 4 })
     val scope = rememberCoroutineScope()
+    val dark = isSystemInDarkTheme()
+    val progress by animateFloatAsState(
+        targetValue = (pagerState.currentPage + 1) / 4f,
+        animationSpec = tween(durationMillis = 350),
+        label = "onboardingProgress"
+    )
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = if (dark) {
+                        listOf(Color(0xFF0B1220), Color(0xFF0C1524))
+                    } else {
+                        listOf(Color(0xFFF8FAFC), Color.White)
+                    }
+                )
+            )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(top = 18.dp)
+        ) {
+            Text(
+                text = "مرحله " + toFaDigits((pagerState.currentPage + 1).toString()) + " از ۴",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)
+                    )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .height(7.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color(0xFF0891B2),
+                                    Color(0xFF22D3EE),
+                                    Color(0xFFFACC15)
+                                )
+                            ),
+                            RoundedCornerShape(50)
+                        )
+                )
+            }
+        }
+
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier
-                .weight(1f)
-                .statusBarsPadding()
+            modifier = Modifier.weight(1f)
         ) { page ->
             if (page < 3) {
                 OnboardingIntroPage(data = onboardingPages[page], page = page)
@@ -388,8 +445,14 @@ private fun OnboardingScreen(
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                     modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(50)
+                        )
                         .clickable { scope.launch { pagerState.animateScrollToPage(3) } }
-                        .padding(8.dp)
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
                 )
                 GradientButton(text = "بعدی") {
                     scope.launch {
@@ -413,21 +476,72 @@ private fun OnboardingIntroPage(data: OnboardingPageData, page: Int) {
             .padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(20.dp))
         Box(
-            modifier = Modifier
-                .size(104.dp)
-                .shadow(
-                    elevation = 14.dp,
-                    shape = RoundedCornerShape(28.dp),
-                    spotColor = Color(0xFF0891B2)
-                )
-                .background(Color(0xFF0B1220), RoundedCornerShape(28.dp)),
+            modifier = Modifier.size(148.dp),
             contentAlignment = Alignment.Center
         ) {
-            OnboardingArt(page)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val outerRadius = size.minDimension / 2f - 2.dp.toPx()
+                drawCircle(
+                    color = Color(0xFF67E8F9).copy(alpha = 0.16f),
+                    radius = outerRadius,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                drawCircle(
+                    color = Color(0xFF67E8F9).copy(alpha = 0.4f),
+                    radius = outerRadius - 14.dp.toPx(),
+                    style = Stroke(
+                        width = 1.5.dp.toPx(),
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                            floatArrayOf(8.dp.toPx(), 7.dp.toPx())
+                        )
+                    )
+                )
+            }
+            val iconShape = if (page == 1) RoundedCornerShape(50) else RoundedCornerShape(28.dp)
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .graphicsLayer { rotationZ = if (page == 1) 0f else -4f }
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = iconShape,
+                        spotColor = Color(0xFF0891B2)
+                    )
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(Color(0xFF12263F), Color(0xFF0B1220))
+                        ),
+                        iconShape
+                    )
+                    .border(
+                        width = 1.5.dp,
+                        color = Color(0xFF67E8F9).copy(alpha = 0.6f),
+                        shape = iconShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                OnboardingArt(page)
+            }
+            Text(
+                text = "✦",
+                fontSize = 15.sp,
+                color = Color(0xFF67E8F9),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 10.dp, end = 16.dp)
+            )
+            Text(
+                text = "✦",
+                fontSize = 13.sp,
+                color = Color(0xFFFACC15),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(bottom = 16.dp, start = 10.dp)
+            )
         }
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
         Text(
             text = data.title,
             fontSize = 23.sp,
@@ -445,22 +559,33 @@ private fun OnboardingIntroPage(data: OnboardingPageData, page: Int) {
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
         )
         Spacer(modifier = Modifier.height(18.dp))
-        data.points.forEach { point ->
+        val pointColors = listOf(
+            Color(0xFF4ADE80),
+            Color(0xFF22D3EE),
+            Color(0xFFC084FC),
+            Color(0xFFFBBF24)
+        )
+        data.points.forEachIndexed { index, point ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp)
                     .background(
                         MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(14.dp)
+                        RoundedCornerShape(16.dp)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = Color(0xFF67E8F9).copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(16.dp)
                     )
                     .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
-                        .background(Color(0xFFFBBF24), RoundedCornerShape(50))
+                        .size(8.dp)
+                        .background(pointColors[index % pointColors.size], RoundedCornerShape(50))
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
@@ -513,15 +638,30 @@ private fun OnboardingPermissionsPage(
         SectionTitle("اختیاری")
         PermissionGroup(listOf(optionalItem))
 
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "همه‌چیز روی گوشی خودت می‌ماند؛ اسنپ‌کپی هیچ عکسی را جایی ارسال نمی‌کند.",
-            fontSize = 12.5.sp,
-            lineHeight = 21.sp,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            modifier = Modifier.fillMaxWidth()
-        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    MaterialTheme.colorScheme.surface,
+                    RoundedCornerShape(16.dp)
+                )
+                .border(
+                    width = 1.dp,
+                    color = Color(0xFF67E8F9).copy(alpha = 0.2f),
+                    shape = RoundedCornerShape(16.dp)
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "همه‌چیز روی گوشی خودت می‌ماند؛ اسنپ‌کپی هیچ عکسی را جایی ارسال نمی‌کند.",
+                fontSize = 12.5.sp,
+                lineHeight = 21.sp,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+            )
+        }
         Spacer(modifier = Modifier.height(22.dp))
         Box(
             modifier = Modifier.fillMaxWidth(),
@@ -539,14 +679,21 @@ private fun PageDots(current: Int) {
             Box(
                 modifier = Modifier
                     .height(7.dp)
-                    .width(if (index == current) 22.dp else 7.dp)
+                    .width(if (index == current) 26.dp else 7.dp)
                     .background(
-                        if (index == current) {
-                            Color(0xFF22D3EE)
+                        brush = if (index == current) {
+                            Brush.horizontalGradient(
+                                colors = listOf(Color(0xFF0891B2), Color(0xFF22D3EE))
+                            )
                         } else {
-                            MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f),
+                                    MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f)
+                                )
+                            )
                         },
-                        RoundedCornerShape(50)
+                        shape = RoundedCornerShape(50)
                     )
             )
         }
@@ -558,18 +705,18 @@ private fun GradientButton(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .shadow(
-                elevation = 8.dp,
-                shape = RoundedCornerShape(15.dp),
+                elevation = 12.dp,
+                shape = RoundedCornerShape(50),
                 spotColor = Color(0xFF0891B2)
             )
             .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF0E7490), Color(0xFF06B6D4))
+                Brush.horizontalGradient(
+                    colors = listOf(Color(0xFF0891B2), Color(0xFF22D3EE))
                 ),
-                RoundedCornerShape(15.dp)
+                RoundedCornerShape(50)
             )
             .clickable { onClick() }
-            .padding(horizontal = 32.dp, vertical = 13.dp)
+            .padding(horizontal = 38.dp, vertical = 14.dp)
     ) {
         Text(
             text = text,
