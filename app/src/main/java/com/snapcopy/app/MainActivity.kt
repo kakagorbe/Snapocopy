@@ -1392,22 +1392,22 @@ private fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "منو", fontFamily = Estedad, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(text = "منوی اسنپ‌کپی", fontFamily = Estedad, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Text(text = "✦", fontSize = 14.sp, color = Color(0xFF67E8F9))
                 }
-                DrawerItem("gear", "تنظیمات", "نگهبان، گزارش زنده و بیشتر") {
+                DrawerItem("gear", "تنظیمات", "نگهبان، گزارش و ظاهر") {
                     drawerOpen = false
                     settingsOpen = true
                 }
-                DrawerItem("book", "راهنما", "آموزش کار با برنامه") {
+                DrawerItem("book", "راهنما", "چطور اسکرین‌شات‌ها شکار می‌شن") {
                     drawerOpen = false
                     Toast.makeText(context, "راهنما به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
                 }
-                DrawerItem("diamond", "اسنپ‌کپی پرو", "گاوصندوق، خروجی اکسل و بیشتر", highlighted = true) {
+                DrawerItem("diamond", "اشتراک پرو", "امکانات کامل اسنپ‌کپی", highlighted = true) {
                     drawerOpen = false
                     Toast.makeText(context, "اسنپ‌کپی پرو به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
                 }
-                DrawerItem("info", "درباره", "نسخه و اطلاعات برنامه") {
+                DrawerItem("info", "درباره", "نسخه و معرفی برنامه") {
                     drawerOpen = false
                     Toast.makeText(context, "اسنپ‌کپی، نسخه آزمایشی", Toast.LENGTH_SHORT).show()
                 }
