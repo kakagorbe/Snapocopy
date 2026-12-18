@@ -724,6 +724,7 @@ private fun GradientButton(text: String, onClick: () -> Unit) {
                 ),
                 RoundedCornerShape(50)
             )
+            .clip(RoundedCornerShape(50))
             .clickable { onClick() }
             .padding(horizontal = 38.dp, vertical = 14.dp)
     ) {
@@ -1034,6 +1035,7 @@ private fun HomeScreen(
         mutableStateOf(homePrefs.getBoolean("debug_visible", true))
     }
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
+    BackHandler(enabled = settingsOpen) { settingsOpen = false }
     deleting?.let { record ->
         Dialog(
             onDismissRequest = { deleting = null },
@@ -1488,7 +1490,15 @@ private fun HomeScreen(
                 .padding(horizontal = 15.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "⌕", fontSize = 16.sp, color = Color(0xFF67E8F9))
+            Canvas(modifier = Modifier.size(20.dp)) {
+                val c = Color(0xFF0891B2)
+                drawCircle(c, radius = size.width * 0.32f,
+                    center = Offset(size.width * 0.42f, size.height * 0.42f),
+                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
+                drawLine(c, Offset(size.width * 0.65f, size.height * 0.65f),
+                    Offset(size.width * 0.88f, size.height * 0.88f),
+                    strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+            }
             Spacer(modifier = Modifier.width(9.dp))
             BasicTextField(
                 value = searchQuery,
@@ -1591,6 +1601,7 @@ private fun HomeScreen(
                                     Modifier.border(1.5.dp, accent, RoundedCornerShape(16.dp))
                                 } else Modifier
                             )
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable { selectedCategory = category }
                             .padding(horizontal = 12.dp, vertical = 11.dp)
                     ) {
@@ -1764,7 +1775,7 @@ private fun HomeScreen(
                                     color = chipColor,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(99.dp))
-                                        .background(chipColor.copy(alpha = 0.14f))
+                                        .background(Color(0xFF12263F))
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -2022,6 +2033,7 @@ private fun HomeScreen(
                     Box(
                         modifier = Modifier.fillMaxWidth()
                             .border(1.5.dp, if (settingsRecording) Color(0xFFF87171) else Color(0xFF22D3EE), RoundedCornerShape(999.dp))
+                            .clip(RoundedCornerShape(999.dp))
                             .clickable {
                                 if (settingsRecording) {
                                     val saved = DebugLog.stopAndSave(context)
@@ -2191,9 +2203,9 @@ private fun CategoryLineIcon(category: String, color: Color) {
                     close()
                 }
                 drawPath(path, color, style = stroke)
-                drawCircle(color, radius = 1.6.dp.toPx(), center = Offset(w * 0.34f, h * 0.43f))
-                drawCircle(color, radius = 1.6.dp.toPx(), center = Offset(w * 0.50f, h * 0.43f))
-                drawCircle(color, radius = 1.6.dp.toPx(), center = Offset(w * 0.66f, h * 0.43f))
+                drawCircle(color, radius = 1.05.dp.toPx(), center = Offset(w * 0.34f, h * 0.43f))
+                drawCircle(color, radius = 1.05.dp.toPx(), center = Offset(w * 0.50f, h * 0.43f))
+                drawCircle(color, radius = 1.05.dp.toPx(), center = Offset(w * 0.66f, h * 0.43f))
             }
             else -> {
                 val path = Path().apply {
