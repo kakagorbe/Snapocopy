@@ -72,6 +72,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -120,6 +121,9 @@ class MainActivity : ComponentActivity() {
     // با هر بار برگشتن به برنامه زیاد می‌شود تا وضعیت مجوزها دوباره خوانده شود.
     private var resumeTick by mutableIntStateOf(0)
 
+    // برگشت به برنامه یا گرفتن فوکوس، لیست رکوردها را دوباره از دیتابیس می‌خواند.
+    private var recordsRefreshTick by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -129,7 +133,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        SnapCopyApp(resumeTick)
+                        SnapCopyApp(resumeTick, recordsRefreshTick)
                     }
                 }
             }
@@ -139,6 +143,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeTick++
+        recordsRefreshTick++
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) recordsRefreshTick++
     }
 }
 
@@ -153,7 +163,7 @@ private data class PermissionItem(
 )
 
 @Composable
-private fun SnapCopyApp(resumeTick: Int) {
+private fun SnapCopyApp(resumeTick: Int, recordsRefreshTick: Int) {
     val context = LocalContext.current
     var localTick by remember { mutableIntStateOf(0) }
     // خواندن این مقدار باعث می‌شود وضعیت مجوزها بعد از هر درخواست یا برگشت به برنامه تازه شود.
@@ -171,6 +181,17 @@ private fun SnapCopyApp(resumeTick: Int) {
     }
     LaunchedEffect(resumeTick) {
         if (resumeTick > 0) watchdogDismissed = false
+    }
+
+    // شکار ممکن است چند لحظه بعد از ورود به برنامه در دیتابیس ثبت شود؛
+    // با خبر تغییر دیتابیس، لیست همان لحظه دوباره خوانده می‌شود.
+    var dbChangeTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) {
+        val listener: () -> Unit = { dbChangeTick++ }
+        com.snapcopy.app.data.RecordsDb.addChangeListener(listener)
+        onDispose {
+            com.snapcopy.app.data.RecordsDb.removeChangeListener(listener)
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -264,7 +285,7 @@ private fun SnapCopyApp(resumeTick: Int) {
                 }
             )
         } else {
-            val records = remember(tick) {
+            val records = remember(tick, recordsRefreshTick, dbChangeTick) {
                 val db = com.snapcopy.app.data.RecordsDb(context)
                 if (!prefs.getBoolean("db_migrated", false)) {
                     parseRecords(prefs.getString("records", "[]")).forEach { old ->

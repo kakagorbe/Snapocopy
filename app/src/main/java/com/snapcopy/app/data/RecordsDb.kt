@@ -9,6 +9,31 @@ import android.database.sqlite.SQLiteOpenHelper
 class RecordsDb(context: Context) :
     SQLiteOpenHelper(context, "snapcopy.db", null, 3) {
 
+    companion object {
+        // سرویس و صفحهٔ اصلی در یک پروسه‌اند؛ تغییر دیتابیس به صفحه خبر داده می‌شود
+        // تا شکار تازه بدون خروج و ورود دوباره در لیست دیده شود.
+        private val changeListeners = mutableSetOf<() -> Unit>()
+
+        fun addChangeListener(listener: () -> Unit) {
+            synchronized(changeListeners) { changeListeners.add(listener) }
+        }
+
+        fun removeChangeListener(listener: () -> Unit) {
+            synchronized(changeListeners) { changeListeners.remove(listener) }
+        }
+
+        private fun notifyChanged() {
+            val listeners = synchronized(changeListeners) { changeListeners.toList() }
+            listeners.forEach { listener ->
+                try {
+                    listener()
+                } catch (e: Exception) {
+                    // خرابی یک شنونده نباید ثبت رکورد را خراب کند.
+                }
+            }
+        }
+    }
+
     data class Record(
         val kind: String,
         val value: String,
@@ -46,7 +71,9 @@ class RecordsDb(context: Context) :
     }
 
     fun delete(value: String) {
-        writableDatabase.delete("records", "value = ?", arrayOf(value))
+        if (writableDatabase.delete("records", "value = ?", arrayOf(value)) > 0) {
+            notifyChanged()
+        }
     }
 
     fun updateNameNote(value: String, name: String, note: String) {
@@ -54,7 +81,9 @@ class RecordsDb(context: Context) :
             put("name", name)
             put("note", note)
         }
-        writableDatabase.update("records", values, "value = ?", arrayOf(value))
+        if (writableDatabase.update("records", values, "value = ?", arrayOf(value)) > 0) {
+            notifyChanged()
+        }
     }
 
     // اگر همین شماره قبلاً ثبت شده باشد false برمی‌گردد تا تکراری گفته شود.
@@ -72,7 +101,9 @@ class RecordsDb(context: Context) :
         val id = writableDatabase.insertWithOnConflict(
             "records", null, values, SQLiteDatabase.CONFLICT_IGNORE
         )
-        return id != -1L
+        val inserted = id != -1L
+        if (inserted) notifyChanged()
+        return inserted
     }
 
     fun all(): List<Record> {
