@@ -1995,6 +1995,7 @@ private fun HomeScreen(
         }
     }
 
+    }
     if (drawerOpen) {
         Box(
             modifier = Modifier
@@ -2002,13 +2003,14 @@ private fun HomeScreen(
                 .background(Color.Black.copy(alpha = 0.45f))
                 .clickable { drawerOpen = false }
                 .statusBarsPadding()
-                .padding(top = 62.dp, start = 20.dp, end = 20.dp),
+                .padding(top = 62.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
             contentAlignment = Alignment.TopStart
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth(0.88f)
                     .widthIn(max = 340.dp)
+                    .heightIn(max = 560.dp)
                     .shadow(24.dp, RoundedCornerShape(24.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
                     .background(
                         Brush.linearGradient(listOf(Color(0xF212263F), Color(0xF20B1220))),
@@ -2016,6 +2018,7 @@ private fun HomeScreen(
                     )
                     .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(24.dp))
                     .clickable { }
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             ) {
                 Row(
@@ -2143,7 +2146,6 @@ private fun HomeScreen(
                 }
             }
         }
-    }
     }
 }
 
