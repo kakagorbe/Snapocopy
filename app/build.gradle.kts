@@ -128,7 +128,7 @@ abstract class DownloadTessdataTask : DefaultTask() {
         listOf("fas", "eng").forEach { lang ->
             val target = File(dir, lang + ".traineddata")
             if (!target.exists() || target.length() == 0L) {
-                val url = "https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main/" + lang + ".traineddata"
+                val url = "https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@main/" + lang + ".traineddata"
                 URI(url).toURL().openStream().use { input ->
                     target.outputStream().use { output -> input.copyTo(output) }
                 }
