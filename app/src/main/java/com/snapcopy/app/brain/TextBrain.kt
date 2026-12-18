@@ -330,10 +330,20 @@ object TextBrain {
         return builder.toString()
     }
 
+    // موتور فارسی حروف را گاهی به شکل عربی می‌نویسد و عددها را هم عربی؛
+    // قبل از تشخیص به شکل فارسی برگردانده می‌شوند تا کلمه‌های کلیدی، اسم بانک
+    // و مبلغ پیدا شوند و اسم چت با خواندن قبلی یکی حساب شود، نه تکراری تازه.
+    private fun normalizePersianLetters(text: String): String =
+        text.replace('ي', 'ی')
+            .replace('ك', 'ک')
+            .replace('ى', 'ی')
+            .map { ch -> if (ch in '٠'..'٩') '۰' + (ch - '٠') else ch }
+            .joinToString("")
+
     // رسید بانکی و چت از متن فارسی فهمیده می‌شود.
     fun analyzePersian(rawText: String, sourceApp: String, headerText: String = ""): List<Found> {
         val rawLines = rawText.lines()
-            .map { it.replace(Regex("[\u200e\u200f\u202a-\u202e]"), "").trim() }
+            .map { normalizePersianLetters(it.replace(Regex("[\u200e\u200f\u202a-\u202e]"), "")).trim() }
             .filter { it.length >= 2 }
         // خط‌های قبل از این نشانه از موتور فارسی‌اند و در رأی‌گیری مبلغ وزن بیشتری دارند؛
         // وگرنه سه خواندن Tesseract با یک مبلغ غلطِ تکراری، مبلغ درست موتور فارسی را می‌برند.
@@ -491,7 +501,7 @@ object TextBrain {
 
         if ((sourceApp in chatApps || chatUi || chatFallback) && !isReceipt) {
             val headerLines = headerText.lines()
-                .map { it.replace(Regex("[\u200e\u200f\u202a-\u202e]"), "").trim() }
+                .map { normalizePersianLetters(it.replace(Regex("[\u200e\u200f\u202a-\u202e]"), "")).trim() }
                 .filter { it.isNotEmpty() }
             // اول اسم از بالای صفحه؛ اگر خوانده نشد، خط قبل از «عضو/آنلاین/subscribers» اسم چت است،
             // نه اولین خط خراب ساعت و وضعیت گوشی.
