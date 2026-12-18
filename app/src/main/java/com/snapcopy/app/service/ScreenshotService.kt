@@ -35,6 +35,20 @@ class ScreenshotService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastSeenId: Long = -1L
+    private var watcherAlive = false
+
+    // خبر شکار روی همان اعلان ثابت نگهبان نوشته می‌شود و بعد از چند ثانیه
+    // همان اعلان به حالت اصلی «نگهبان روشنه» برمی‌گردد؛ اعلان جدا ساخته نمی‌شود.
+    private val restoreWatcherNotification = Runnable {
+        if (!watcherAlive) return@Runnable
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.notify(NOTIFICATION_WATCHER, watcherNotification())
+    }
+
+    private fun scheduleWatcherRestore(delayMs: Long) {
+        mainHandler.removeCallbacks(restoreWatcherNotification)
+        mainHandler.postDelayed(restoreWatcherNotification, delayMs)
+    }
 
     // بعضی گوشی‌ها خبر تغییر گالری را دیر می‌دهند؛ هر دو ثانیه هم خودمان سرک می‌کشیم.
     private val pollRunnable = object : Runnable {
@@ -53,6 +67,7 @@ class ScreenshotService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        watcherAlive = true
         DebugLog.log(this, "نگهبان روشن شد")
         createChannels()
         startAsForeground()
@@ -82,6 +97,8 @@ class ScreenshotService : Service() {
     // خاموش کردن نگهبان از منوی لبه؛ انتخاب کاربر ذخیره می‌شود
     // تا بعد از روشن شدن گوشی هم خودش روشن نشود. سوییچ داخل برنامه هم سر جایش است.
     private fun stopWatcher() {
+        watcherAlive = false
+        mainHandler.removeCallbacks(restoreWatcherNotification)
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_enabled", false)
             .putBoolean("watcher_ready", false)
@@ -93,6 +110,8 @@ class ScreenshotService : Service() {
     }
 
     override fun onDestroy() {
+        watcherAlive = false
+        mainHandler.removeCallbacks(restoreWatcherNotification)
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_ready", false).apply()
         EdgeHandle.hide(this)
@@ -104,10 +123,12 @@ class ScreenshotService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun startAsForeground() {
-        // اعلان ثابت نگهبان: جمع‌وجور و همیشه دیده می‌شود؛ فقط دو راه سریع دارد:
-        // باز کردن و جستجو. خاموش و روشن کردن نگهبان با دکمهٔ لبه و سوییچ برنامه است.
-        val notification = NotificationCompat.Builder(this, CHANNEL_WATCHER)
+    // حالت اصلی اعلان ثابت نگهبان؛ خبر شکار موقتاً روی همین اعلان نوشته
+    // می‌شود و بعد دوباره همین حالت برمی‌گردد.
+    private fun watcherNotification(): Notification {
+        // جمع‌وجور و همیشه دیده می‌شود؛ فقط دو راه سریع دارد: باز کردن و جستجو.
+        // خاموش و روشن کردن نگهبان با دکمهٔ لبه و سوییچ برنامه است.
+        return NotificationCompat.Builder(this, CHANNEL_WATCHER)
             .setSmallIcon(R.drawable.ic_stat_snapcopy)
             .setColor(0xFF22C55E.toInt())
             .setContentTitle("● نگهبان روشنه")
@@ -125,6 +146,10 @@ class ScreenshotService : Service() {
                 openAppIntent(search = true)
             )
             .build()
+    }
+
+    private fun startAsForeground() {
+        val notification = watcherNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 NOTIFICATION_WATCHER,
@@ -183,6 +208,7 @@ class ScreenshotService : Service() {
         val bitmap = loadBitmap(uri)
         if (bitmap == null) {
             DebugLog.log(this, "عکس خوانده نشد")
+            scheduleWatcherRestore(4000L)
             return
         }
         DebugLog.log(this, "عکس خوانده شد: ${bitmap.width}x${bitmap.height}")
@@ -223,6 +249,7 @@ class ScreenshotService : Service() {
             }
             .addOnFailureListener { error ->
                 DebugLog.log(this, "خواندن متن خطا داد: ${error.message}")
+                scheduleWatcherRestore(4000L)
             }
     }
 
@@ -246,6 +273,9 @@ class ScreenshotService : Service() {
                     index * 6500L
                 )
             }
+        } else {
+            // چیزی پیدا نشد؛ اعلان ثابت زودتر به حالت نگهبان برمی‌گردد.
+            scheduleWatcherRestore(4000L)
         }
     }
 
@@ -330,10 +360,19 @@ class ScreenshotService : Service() {
         }
     }
 
+    // خبر شکار اعلان جدا نمی‌سازد: همان اعلان ثابت نگهبان (همان شناسه و
+    // همان کانال) ویرایش می‌شود، دکمهٔ «کپی کن» دارد و بعد از چند ثانیه
+    // به حالت اصلی «نگهبان روشنه» برمی‌گردد. شکار تازه، برگشت قبلی را
+    // عقب می‌اندازد تا متن تازه زود پاک نشود.
     private fun notifyCaught(image: LatestImage, found: TextBrain.Found?) {
-        val builder = NotificationCompat.Builder(this, CHANNEL_CAUGHT)
+        if (!watcherAlive) return
+        val builder = NotificationCompat.Builder(this, CHANNEL_WATCHER)
             .setSmallIcon(R.drawable.ic_stat_snapcopy)
-            .setAutoCancel(true)
+            .setColor(0xFF22C55E.toInt())
+            .setOngoing(true)
+            .setOnlyAlertOnce(false)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openAppIntent())
         if (found != null) {
@@ -349,13 +388,18 @@ class ScreenshotService : Service() {
                     "کپی کن",
                     copyIntent(found)
                 )
+                .addAction(R.drawable.ic_stat_snapcopy, "باز کردن", openAppIntent())
         } else {
             builder
                 .setContentTitle("اسکرین‌شات جدید شکار شد")
                 .setContentText(image.name)
+                .addAction(R.drawable.ic_stat_snapcopy, "باز کردن", openAppIntent())
         }
         val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIFICATION_CAUGHT, builder.build())
+        manager.notify(NOTIFICATION_WATCHER, builder.build())
+        // نتیجهٔ تشخیص چند ثانیه می‌ماند تا «کپی کن» زده شود؛ خبر اولیه
+        // بیشتر می‌ماند تا نتیجه برسد و جایش را بگیرد.
+        scheduleWatcherRestore(if (found != null) 10000L else 15000L)
     }
 
     private fun copyIntent(found: TextBrain.Found): PendingIntent {
@@ -396,13 +440,10 @@ class ScreenshotService : Service() {
                 NotificationManager.IMPORTANCE_LOW
             )
         )
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_CAUGHT,
-                "اسکرین‌شات شکارشده",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
-        )
+        // اعلان جدای شکار در نسخهٔ قبلی بود؛ حالا خبر شکار روی همان اعلان
+        // ثابت نگهبان می‌نشیند، پس اعلان و کانال قدیمی پاک می‌شوند.
+        manager.cancel(NOTIFICATION_CAUGHT)
+        manager.deleteNotificationChannel(CHANNEL_CAUGHT)
     }
 
     private data class LatestImage(
