@@ -383,7 +383,7 @@ object EdgeHandle {
         val handleY = handleParams?.y ?: context.resources.displayMetrics.heightPixels / 3
         // در صفحهٔ باریک منو باریک‌تر می‌شود تا سمت چپش از صفحه بیرون نزند.
         val menuWidth = minOf(
-            dp(context, 224),
+            dp(context, 232),
             (context.resources.displayMetrics.widthPixels - dp(context, 56))
                 .coerceAtLeast(dp(context, 180))
         )
@@ -495,7 +495,7 @@ object EdgeHandle {
                 cornerRadius = dp(context, 26).toFloat()
                 setStroke(dp(context, 1), Color.parseColor("#5922D3EE"))
             }
-            setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 14))
+            setPadding(dp(context, 12), dp(context, 12), dp(context, 12), dp(context, 14))
             elevation = dp(context, 16).toFloat()
         }
 
@@ -512,10 +512,13 @@ object EdgeHandle {
             )
         }
         val watcherTitle = text(
-            context, font, "نگهبان روشنه", 16f, Color.parseColor("#4ADE80"), true
+            context, font, "نگهبان روشنه", 15f, Color.parseColor("#4ADE80"), true
         ).apply {
             isSingleLine = true
-            ellipsize = android.text.TextUtils.TruncateAt.END
+            // اگر فونت گوشی بزرگ بود، عنوان کمی کوچک می‌شود تا ناقص نشود.
+            setAutoSizeTextTypeUniformWithConfiguration(
+                12, 15, 1, TypedValue.COMPLEX_UNIT_SP
+            )
         }
         val watcherStatus = text(
             context, font, "آماده شکارم", 11f, Color.parseColor("#CBD5E1"), false
@@ -528,7 +531,7 @@ object EdgeHandle {
             gravity = Gravity.CENTER
             isSingleLine = true
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             typeface = Typeface.create(font, Typeface.BOLD)
             fontVariationSettings = "'wght' 800"
             paint.isFakeBoldText = true
@@ -537,11 +540,11 @@ object EdgeHandle {
                 intArrayOf(Color.parseColor("#0891B2"), Color.parseColor("#22C55E"))
             ).apply { cornerRadius = dp(context, 99).toFloat() }
             elevation = dp(context, 6).toFloat()
-            setPadding(dp(context, 14), dp(context, 11), dp(context, 14), dp(context, 11))
+            setPadding(dp(context, 10), dp(context, 10), dp(context, 10), dp(context, 10))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(context, 8) }
+            ).apply { marginStart = dp(context, 6) }
         }
 
         fun renderPauseState() {
