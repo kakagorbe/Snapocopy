@@ -81,30 +81,88 @@ class ScreenshotService : Service() {
         // نگهبان واقعاً آماده است؛ درصد روی سوییچ فقط حالا صد می‌شود.
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_ready", true).apply()
-        // دکمهٔ لبهٔ صفحه و ویجت هم‌زمان با نگهبان زنده می‌شوند.
-        EdgeHandle.show(this) { stopWatcher() }
+        // دکمهٔ لبهٔ صفحه و ویجت هم‌زمان با نگهبان زنده می‌شوند؛
+        // دکمهٔ لبه فقط توقف موقت و ادامه دارد.
+        EdgeHandle.show(this) { paused -> setWatcherPaused(paused) }
         SnapCopyWidget.updateAll(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // «بستن کامل» از اعلان ثابت، نگهبان و دکمهٔ لبه را کامل می‌بندد و
+        // انتخاب خاموش بودن را ذخیره می‌کند تا بعد از ری‌استارت هم برنگردد.
+        if (intent?.action == ACTION_CLOSE_FULLY) {
+            closeWatcherFully()
+            return START_NOT_STICKY
+        }
+        // خاموش و روشن اصلی فقط داخل برنامه است؛ اگر سوییچ برنامه خاموش
+        // باشد، سرویس و دکمهٔ لبه نباید از راه دیگری برگردند.
+        if (!getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+                .getBoolean("watcher_enabled", true)
+        ) {
+            stopWatcherFromApp()
+            return START_NOT_STICKY
+        }
         // اگر دسترسی نمایش تازه داده شده باشد، دکمهٔ لبه همین‌جا برمی‌گردد.
-        EdgeHandle.show(this) { stopWatcher() }
+        EdgeHandle.show(this) { paused -> setWatcherPaused(paused) }
         SnapCopyWidget.updateAll(this)
         checkLatestImage()
         return START_STICKY
     }
 
-    // خاموش کردن نگهبان از منوی لبه؛ انتخاب کاربر ذخیره می‌شود
-    // تا بعد از روشن شدن گوشی هم خودش روشن نشود. سوییچ داخل برنامه هم سر جایش است.
-    private fun stopWatcher() {
+    private fun isWatcherPaused(): Boolean {
+        return getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+            .getBoolean("watcher_paused", false)
+    }
+
+    // توقف موقت از منوی لبه: سرویس، اعلان ثابت و دکمهٔ لبه می‌مانند،
+    // فقط شکار اسکرین‌شات انجام نمی‌شود. هنگام ادامه، آخرین عکس دیده‌شده
+    // مبنا می‌شود تا اسکرین‌شات‌های زمان توقف بعداً شکار نشوند.
+    private fun setWatcherPaused(paused: Boolean) {
+        getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
+            .putBoolean("watcher_paused", paused)
+            .apply()
+        if (!paused) {
+            lastSeenId = queryLatestImage()?.id ?: lastSeenId
+        }
+        mainHandler.removeCallbacks(restoreWatcherNotification)
+        if (watcherAlive) {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.notify(NOTIFICATION_WATCHER, watcherNotification())
+        }
+        EdgeHandle.syncHandleState(this)
+        SnapCopyWidget.updateAll(this)
+        DebugLog.log(this, if (paused) "نگهبان موقتاً متوقف شد" else "نگهبان ادامه داد")
+    }
+
+    private fun stopWatcherFromApp() {
         watcherAlive = false
         mainHandler.removeCallbacks(restoreWatcherNotification)
+        mainHandler.removeCallbacks(pollRunnable)
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
-            .putBoolean("watcher_enabled", false)
+            .putBoolean("watcher_paused", false)
             .putBoolean("watcher_ready", false)
             .apply()
         EdgeHandle.hide(this)
         SnapCopyWidget.updateAll(this)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    // بستن کامل از اعلان ثابت مثل خاموش کردن اصلی داخل برنامه است:
+    // نگهبان خاموش ذخیره می‌شود، سرویس و اعلان ثابت می‌روند و دکمهٔ لبه
+    // هم حذف می‌شود. روشن کردن دوباره فقط از سوییچ داخل برنامه است.
+    private fun closeWatcherFully() {
+        watcherAlive = false
+        mainHandler.removeCallbacks(restoreWatcherNotification)
+        mainHandler.removeCallbacks(pollRunnable)
+        getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
+            .putBoolean("watcher_enabled", false)
+            .putBoolean("watcher_paused", false)
+            .putBoolean("watcher_ready", false)
+            .apply()
+        EdgeHandle.hide(this)
+        SnapCopyWidget.updateAll(this)
+        DebugLog.log(this, "نگهبان از اعلان ثابت کامل بسته شد")
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -126,13 +184,14 @@ class ScreenshotService : Service() {
     // حالت اصلی اعلان ثابت نگهبان؛ خبر شکار موقتاً روی همین اعلان نوشته
     // می‌شود و بعد دوباره همین حالت برمی‌گردد.
     private fun watcherNotification(): Notification {
-        // جمع‌وجور و همیشه دیده می‌شود؛ فقط دو راه سریع دارد: باز کردن و جستجو.
-        // خاموش و روشن کردن نگهبان با دکمهٔ لبه و سوییچ برنامه است.
+        // جمع‌وجور و همیشه دیده می‌شود؛ فقط دو دکمه دارد: باز کردن و بستن کامل.
+        // توقف موقت در منوی لبه است و بستن کامل نگهبان و دکمهٔ لبه را می‌بندد.
+        val paused = isWatcherPaused()
         return NotificationCompat.Builder(this, CHANNEL_WATCHER)
             .setSmallIcon(R.drawable.ic_stat_snapcopy)
-            .setColor(0xFF22C55E.toInt())
-            .setContentTitle("● نگهبان روشنه")
-            .setContentText("آماده شکارم")
+            .setColor(if (paused) 0xFFFACC15.toInt() else 0xFF22C55E.toInt())
+            .setContentTitle(if (paused) "● نگهبان متوقفه" else "● نگهبان روشنه")
+            .setContentText(if (paused) "شکار نمی‌کنه" else "آماده شکارم")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -140,11 +199,7 @@ class ScreenshotService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openAppIntent())
             .addAction(R.drawable.ic_stat_snapcopy, "باز کردن", openAppIntent())
-            .addAction(
-                R.drawable.ic_stat_snapcopy,
-                "جستجو",
-                openAppIntent(search = true)
-            )
+            .addAction(R.drawable.ic_stat_snapcopy, "بستن کامل", closeFullyIntent())
             .build()
     }
 
@@ -162,9 +217,18 @@ class ScreenshotService : Service() {
     }
 
     private fun checkLatestImage() {
+        if (!watcherAlive) return
         val latest = queryLatestImage()
         if (latest == null) {
             DebugLog.log(this, "آخرین عکس پیدا نشد")
+            return
+        }
+        if (isWatcherPaused()) {
+            // در توقف موقت عکس تازه مصرف می‌شود تا بعد از ادامه شکار نشود.
+            if (latest.id != lastSeenId && latest.isScreenshot) {
+                DebugLog.log(this, "نگهبان متوقفه، اسکرین‌شات شکار نشد")
+            }
+            lastSeenId = latest.id
             return
         }
         DebugLog.log(
@@ -255,6 +319,16 @@ class ScreenshotService : Service() {
 
 
     private fun handleFound(image: LatestImage, foundList: List<TextBrain.Found>) {
+        if (!watcherAlive) {
+            // اگر وسط خواندن متن «بستن کامل» زده شده باشد، چیزی ثبت نمی‌شود.
+            DebugLog.log(this, "نگهبان کامل بسته شده، نتیجهٔ خواندن متن ثبت نشد")
+            return
+        }
+        if (isWatcherPaused()) {
+            // اگر وسط خواندن متن توقف موقت زده شده باشد، نتیجه ثبت نمی‌شود.
+            DebugLog.log(this, "نگهبان متوقفه، نتیجهٔ خواندن متن ثبت نشد")
+            return
+        }
         DebugLog.log(
             this,
             "نتیجه تشخیص: " + if (foundList.isEmpty()) {
@@ -269,7 +343,11 @@ class ScreenshotService : Service() {
             foundList.forEachIndexed { index, found ->
                 val duplicate = saveLastResult(found, image)
                 mainHandler.postDelayed(
-                    { CatchPopup.show(this, found, duplicate) },
+                    {
+                        if (watcherAlive && !isWatcherPaused()) {
+                            CatchPopup.show(this, found, duplicate)
+                        }
+                    },
                     index * 6500L
                 )
             }
@@ -368,7 +446,7 @@ class ScreenshotService : Service() {
     // به حالت اصلی «نگهبان روشنه» برمی‌گردد. شکار تازه، برگشت قبلی را
     // عقب می‌اندازد تا متن تازه زود پاک نشود.
     private fun notifyCaught(image: LatestImage, found: TextBrain.Found?) {
-        if (!watcherAlive) return
+        if (!watcherAlive || isWatcherPaused()) return
         val builder = NotificationCompat.Builder(this, CHANNEL_WATCHER)
             .setSmallIcon(R.drawable.ic_stat_snapcopy)
             .setColor(0xFF22C55E.toInt())
@@ -414,6 +492,18 @@ class ScreenshotService : Service() {
         return PendingIntent.getActivity(
             this,
             1,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun closeFullyIntent(): PendingIntent {
+        val intent = Intent(this, ScreenshotService::class.java).apply {
+            action = ACTION_CLOSE_FULLY
+        }
+        return PendingIntent.getService(
+            this,
+            3,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -493,5 +583,7 @@ class ScreenshotService : Service() {
         private const val CHANNEL_CAUGHT = "screenshot_caught"
         private const val NOTIFICATION_WATCHER = 1001
         private const val NOTIFICATION_CAUGHT = 1002
+        private const val ACTION_CLOSE_FULLY =
+            "com.snapcopy.app.action.CLOSE_WATCHER_FULLY"
     }
 }

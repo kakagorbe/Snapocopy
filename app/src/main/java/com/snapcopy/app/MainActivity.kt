@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
     // برگشت به برنامه یا گرفتن فوکوس، لیست رکوردها را دوباره از دیتابیس می‌خواند.
     private var recordsRefreshTick by mutableIntStateOf(0)
 
-    // جستجو از ویجت، منوی لبه یا اعلان ثابت مستقیم روی کادر جستجو می‌نشیند.
+    // جستجو از ویجت یا منوی لبه مستقیم روی کادر جستجو می‌نشیند.
     private var searchRequestTick by mutableIntStateOf(0)
 
     @Volatile
@@ -264,12 +264,30 @@ private fun SnapCopyApp(
     var watcherEnabled by remember {
         mutableStateOf(prefs.getBoolean("watcher_enabled", true))
     }
+    var watcherPaused by remember {
+        mutableStateOf(prefs.getBoolean("watcher_paused", false))
+    }
     LaunchedEffect(resumeTick) {
         if (resumeTick > 0) {
             watchdogDismissed = false
-            // خاموش کردن نگهبان از منوی لبه هم روی سوییچ برنامه دیده می‌شود.
             watcherEnabled = prefs.getBoolean("watcher_enabled", true)
+            watcherPaused = prefs.getBoolean("watcher_paused", false)
         }
+    }
+    // توقف موقت از منوی لبه همان لحظه کنار سوییچ برنامه هم دیده می‌شود؛
+    // خاموش و روشن اصلی همچنان فقط با سوییچ داخل برنامه است.
+    DisposableEffect(prefs) {
+        val listener =
+            android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                when (key) {
+                    "watcher_enabled" ->
+                        watcherEnabled = prefs.getBoolean("watcher_enabled", true)
+                    "watcher_paused" ->
+                        watcherPaused = prefs.getBoolean("watcher_paused", false)
+                }
+            }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
     // شکار ممکن است چند لحظه بعد از ورود به برنامه در دیتابیس ثبت شود؛
@@ -408,12 +426,17 @@ private fun SnapCopyApp(
             HomeScreen(
                 watcherActive = essentialGranted && watcherEnabled,
                 watcherEnabled = watcherEnabled,
+                watcherPaused = watcherPaused,
                 essentialGranted = essentialGranted,
                 records = records,
                 searchRequestTick = searchRequestTick,
                 onToggleWatcher = { enabled ->
                     watcherEnabled = enabled
-                    prefs.edit().putBoolean("watcher_enabled", enabled).apply()
+                    watcherPaused = false
+                    prefs.edit()
+                        .putBoolean("watcher_enabled", enabled)
+                        .putBoolean("watcher_paused", false)
+                        .apply()
                     SnapCopyWidget.updateAll(context)
                 },
                 onWatcherPermissionMissing = { watchdogDismissed = false }
@@ -1301,6 +1324,7 @@ private fun toFaDigits(text: String): String {
 private fun HomeScreen(
     watcherActive: Boolean,
     watcherEnabled: Boolean,
+    watcherPaused: Boolean,
     essentialGranted: Boolean,
     records: List<CatchRecord>,
     searchRequestTick: Int,
@@ -1827,6 +1851,7 @@ private fun HomeScreen(
                     val watcherStatusText = when {
                         !essentialGranted -> "دسترسی ناقصه"
                         watcherPhase == WatcherPhase.INCOMPLETE -> "دسترسی ناقصه"
+                        watcherEnabled && watcherPaused -> "● متوقفه"
                         watcherPhase == WatcherPhase.TURNING_ON -> "● درحال روشن شدن"
                         watcherPhase == WatcherPhase.ON -> "● روشنه"
                         watcherPhase == WatcherPhase.TURNING_OFF -> "● درحال خاموش شدن"
@@ -1847,7 +1872,9 @@ private fun HomeScreen(
                             maxLines = 1,
                             softWrap = false,
                             style = androidx.compose.ui.text.TextStyle(
-                                brush = if (!essentialGranted) {
+                                brush = if (!essentialGranted ||
+                                    (watcherEnabled && watcherPaused)
+                                ) {
                                     Brush.horizontalGradient(
                                         colors = listOf(Color(0xFFF59E0B), Color(0xFFF59E0B))
                                     )

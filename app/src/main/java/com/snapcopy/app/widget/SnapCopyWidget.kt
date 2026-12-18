@@ -42,16 +42,25 @@ class SnapCopyWidget : AppWidgetProvider() {
             val prefs = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
             val watcherOn = prefs.getBoolean("watcher_enabled", true) &&
                 prefs.getBoolean("watcher_ready", false)
+            val watcherPaused = watcherOn && prefs.getBoolean("watcher_paused", false)
             val lastResult = prefs.getString("last_result", "") ?: ""
 
             val views = RemoteViews(context.packageName, R.layout.widget_snapcopy)
             views.setTextViewText(
                 R.id.widget_status,
-                if (watcherOn) "● نگهبان روشنه" else "○ نگهبان خاموشه"
+                when {
+                    watcherPaused -> "● نگهبان متوقفه"
+                    watcherOn -> "● نگهبان روشنه"
+                    else -> "○ نگهبان خاموشه"
+                }
             )
             views.setTextColor(
                 R.id.widget_status,
-                if (watcherOn) 0xFF4ADE80.toInt() else 0xFF94A3B8.toInt()
+                when {
+                    watcherPaused -> 0xFFFACC15.toInt()
+                    watcherOn -> 0xFF4ADE80.toInt()
+                    else -> 0xFF94A3B8.toInt()
+                }
             )
             views.setTextViewText(
                 R.id.widget_last_catch,
