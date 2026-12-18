@@ -1252,15 +1252,15 @@ private fun HomeScreen(
             Box(
                 modifier = Modifier.fillMaxSize()
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { editing = null }
-                    .padding(horizontal = 14.dp)
                     .navigationBarsPadding()
-                    .imePadding(),
+                    .imePadding()
+                    .padding(horizontal = 14.dp, vertical = 24.dp)
+                    .padding(bottom = 28.dp),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
-                        .heightIn(max = 640.dp)
-                        .padding(bottom = 14.dp)
+                        .heightIn(max = 600.dp)
                         .shadow(28.dp, RoundedCornerShape(32.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
                         .background(
                             Brush.linearGradient(listOf(Color(0xF712263F), Color(0xF70B1220))),
@@ -1269,14 +1269,14 @@ private fun HomeScreen(
                         .border(1.dp, Color(0x7367E8F9), RoundedCornerShape(32.dp))
                         .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 22.dp, vertical = 18.dp)
+                        .padding(horizontal = 22.dp, vertical = 16.dp)
                 ) {
                     Box(
                         modifier = Modifier.width(54.dp).height(5.dp)
                             .align(Alignment.CenterHorizontally)
                             .background(Color(0xFF334155), RoundedCornerShape(99.dp))
                     )
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .background(Color(0xFF12263F), RoundedCornerShape(24.dp))
