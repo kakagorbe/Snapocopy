@@ -2178,12 +2178,8 @@ private fun DrawerItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 10.dp)
-            .then(
-                if (highlighted) Modifier.shadow(12.dp, shape, ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
-                else Modifier
-            )
             .background(
-                if (highlighted) Brush.horizontalGradient(listOf(Color(0x8C0891B2), Color(0x2E22D3EE)))
+                if (highlighted) Brush.horizontalGradient(listOf(Color(0xB30891B2), Color(0x5922D3EE)))
                 else Brush.horizontalGradient(listOf(Color(0x1722D3EE), Color(0x1722D3EE))),
                 shape
             )
@@ -2206,7 +2202,14 @@ private fun DrawerItem(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            MenuLineIcon(icon, if (highlighted) Color(0xFFA5F3FC) else Color(0xFF67E8F9))
+            MenuLineIcon(
+                icon,
+                when {
+                    icon == "diamond" -> Color(0xFFFACC15)
+                    highlighted -> Color(0xFFA5F3FC)
+                    else -> Color(0xFF67E8F9)
+                }
+            )
         }
         Spacer(modifier = Modifier.width(11.dp))
         Column {
@@ -2593,70 +2596,149 @@ private fun WatchdogDialog(
     missingItems: List<PermissionItem>,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) { onDismiss() }
+                .padding(horizontal = 22.dp),
+            contentAlignment = Alignment.Center
         ) {
             Column(
-                modifier = Modifier.heightIn(max = 640.dp)
-                    .verticalScroll(rememberScrollState()).padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp)
+                    .shadow(
+                        elevation = 20.dp,
+                        shape = RoundedCornerShape(28.dp),
+                        ambientColor = Color(0x33FBBF24),
+                        spotColor = Color(0x33FBBF24)
+                    )
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF12263F), Color(0xFF0B1220))
+                        ),
+                        RoundedCornerShape(28.dp)
+                    )
+                    .border(1.dp, Color(0x8CFBBF24), RoundedCornerShape(28.dp))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { }
+                    .heightIn(max = 640.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp)
             ) {
-                Canvas(modifier = Modifier.size(46.dp)) {
-                    val u = size.width / 24f
-                    drawPath(
-                        Path().apply {
-                            moveTo(12f * u, 3f * u)
-                            lineTo(1.8f * u, 20.5f * u)
-                            lineTo(22.2f * u, 20.5f * u)
-                            close()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(62.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(
+                                color = Color(0x8CFBBF24),
+                                radius = size.minDimension / 2f - 1.dp.toPx(),
+                                style = Stroke(
+                                    width = 1.dp.toPx(),
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect
+                                        .dashPathEffect(floatArrayOf(6f, 6f))
+                                )
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.size(42.dp)
+                                .graphicsLayer { rotationZ = -4f }
+                                .shadow(
+                                    elevation = 14.dp,
+                                    shape = RoundedCornerShape(17.dp),
+                                    ambientColor = Color(0xFFFBBF24),
+                                    spotColor = Color(0xFFFBBF24)
+                                )
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF3A2A08), Color(0xFF0B1220))
+                                    ),
+                                    RoundedCornerShape(17.dp)
+                                )
+                                .border(1.5.dp, Color(0xFFFBBF24), RoundedCornerShape(17.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.size(26.dp)) {
+                                val u = size.width / 24f
+                                drawPath(
+                                    Path().apply {
+                                        moveTo(12f * u, 3f * u)
+                                        lineTo(1.8f * u, 20.5f * u)
+                                        lineTo(22.2f * u, 20.5f * u)
+                                        close()
+                                    },
+                                    Color(0xFFFBBF24)
+                                )
+                                drawRoundRect(
+                                    color = Color(0xFF451A03),
+                                    topLeft = Offset(11f * u, 9.5f * u),
+                                    size = Size(2f * u, 6f * u),
+                                    cornerRadius = CornerRadius(1f * u, 1f * u)
+                                )
+                                drawCircle(
+                                    Color(0xFF451A03),
+                                    1.3f * u,
+                                    Offset(12f * u, 18f * u)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = if (missingItems.size == 1) {
+                            "یک دسترسی خاموش شده"
+                        } else {
+                            "چند دسترسی خاموش شده"
                         },
-                        Color(0xFFFBBF24)
+                        fontFamily = Estedad,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f)
                     )
-                    drawRoundRect(
-                        color = Color(0xFF451A03),
-                        topLeft = Offset(11f * u, 9.5f * u),
-                        size = Size(2f * u, 6f * u),
-                        cornerRadius = CornerRadius(1f * u, 1f * u)
-                    )
-                    drawCircle(Color(0xFF451A03), 1.3f * u, Offset(12f * u, 18f * u))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = if (missingItems.size == 1) {
-                        "یک دسترسی خاموش شده"
-                    } else {
-                        "چند دسترسی خاموش شده"
-                    },
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
                     text = "برای اینکه اسنپ‌کپی اسکرین‌شات‌های جدید را شکار و مرتب کند، " +
                         "دسترسی‌های زیر را دوباره فعال کن:",
+                    fontFamily = Estedad,
                     fontSize = 13.sp,
-                    lineHeight = 23.sp,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                    lineHeight = 22.sp,
+                    color = Color(0xFFA8BDD3)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                PermissionGroup(
+                    missingItems,
+                    accent = Color(0xFF67E8F9),
+                    onDark = true
                 )
                 Spacer(modifier = Modifier.height(14.dp))
-                PermissionGroup(missingItems)
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = "بعداً",
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    modifier = Modifier
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(99.dp))
+                        .border(1.dp, Color(0x6694A3B8), RoundedCornerShape(99.dp))
                         .clickable { onDismiss() }
-                        .padding(8.dp)
-                )
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "بعداً",
+                        fontFamily = Estedad,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFCBD5E1)
+                    )
+                }
             }
         }
     }
@@ -2766,7 +2848,18 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun PermissionGroup(items: List<PermissionItem>, accent: Color? = null) {
+private fun PermissionGroup(
+    items: List<PermissionItem>,
+    accent: Color? = null,
+    onDark: Boolean = false
+) {
+    val groupShape = RoundedCornerShape(
+        when {
+            onDark -> 21.dp
+            accent != null -> 26.dp
+            else -> 18.dp
+        }
+    )
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -2774,16 +2867,20 @@ private fun PermissionGroup(items: List<PermissionItem>, accent: Color? = null) 
                 if (accent != null) {
                     Modifier.border(
                         width = 1.dp,
-                        color = accent.copy(alpha = 0.42f),
-                        shape = RoundedCornerShape(26.dp)
+                        color = accent.copy(alpha = if (onDark) 0.45f else 0.42f),
+                        shape = groupShape
                     )
                 } else {
                     Modifier
                 }
             ),
-        shape = RoundedCornerShape(if (accent != null) 26.dp else 18.dp),
+        shape = groupShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = if (onDark) {
+                Color(0xFF101E33)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
         ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = if (accent != null) 6.dp else 1.dp
@@ -2794,19 +2891,23 @@ private fun PermissionGroup(items: List<PermissionItem>, accent: Color? = null) 
                 if (index > 0) {
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 14.dp),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+                        color = if (onDark) {
+                            Color.White.copy(alpha = 0.07f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+                        }
                     )
                 }
-                PermissionRow(item)
+                PermissionRow(item, onDark)
             }
         }
     }
 }
 
 @Composable
-private fun PermissionRow(item: PermissionItem) {
+private fun PermissionRow(item: PermissionItem, onDark: Boolean = false) {
     val isBattery = item.kind == PermissionKind.BATTERY
-    val dark = isSystemInDarkTheme()
+    val dark = onDark || isSystemInDarkTheme()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2836,12 +2937,17 @@ private fun PermissionRow(item: PermissionItem) {
             Text(
                 text = item.title,
                 fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = if (onDark) Color.White else Color.Unspecified
             )
             Text(
                 text = item.description,
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                color = if (onDark) {
+                    Color(0xFF94A3B8)
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                }
             )
         }
         if (item.granted) {
@@ -2874,6 +2980,7 @@ private fun PermissionRow(item: PermissionItem) {
                         ),
                         RoundedCornerShape(50)
                     )
+                    .clip(RoundedCornerShape(50))
                     .clickable { item.onRequest() }
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
