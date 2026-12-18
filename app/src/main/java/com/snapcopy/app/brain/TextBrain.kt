@@ -388,6 +388,7 @@ object TextBrain {
         val hardReceipt = Regex("رسید(?![یمن])").containsMatchIn(whole) ||
             whole.contains("کارت به کارت") || whole.contains("مبلغ انتقال") ||
             (whole.contains("بانک") && (whole.contains("تومان") || whole.contains("ریال"))) ||
+            (whole.contains("تومان") && (whole.contains("حسابت") || whole.contains("پول اومد"))) ||
             (whole.contains("فروشگاه") &&
                 (whole.contains("مبلغ") || whole.contains("تومان") ||
                     whole.contains("پرداخت")))
