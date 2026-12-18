@@ -290,7 +290,7 @@ object TextBrain {
             "موجودی", "تومان", "ریال", "بانک", "پیگیری", "مرجع"
         )
         val receiptScore = receiptWords.count { whole.contains(it) }
-        if (receiptScore >= 3) {
+        if (receiptScore >= 4) {
             val amountLines = lines.filter { line ->
                 !line.contains("پیگیری") && !line.contains("مرجع") &&
                     !line.contains("موجودی") && !line.contains("تاریخ")
