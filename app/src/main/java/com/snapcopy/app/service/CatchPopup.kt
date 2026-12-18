@@ -51,7 +51,7 @@ object CatchPopup {
                 gravity = Gravity.BOTTOM
                 x = dp(context, 16)
                 y = dp(context, 76)
-                width = context.resources.displayMetrics.widthPixels - dp(context, 56)
+                width = context.resources.displayMetrics.widthPixels - dp(context, 80)
             }
             try {
                 windowManager.addView(view, params)
