@@ -77,6 +77,7 @@ class ScreenshotService : Service() {
             observer
         )
         mainHandler.postDelayed(pollRunnable, 2000L)
+        restorePendingAutoDeletes()
         // نگهبان واقعاً آماده است؛ درصد روی سوییچ فقط حالا صد می‌شود.
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_ready", true).apply()
@@ -167,6 +168,9 @@ class ScreenshotService : Service() {
 
     override fun onDestroy() {
         watcherAlive = false
+        // زمان‌بندی حذف خودکار این نمونه لغو می‌شود، ولی خود حذف ذخیره شده
+        // و با شروع دوبارهٔ نگهبان انجام می‌شود.
+        mainHandler.removeCallbacksAndMessages(autoDeleteToken)
         mainHandler.removeCallbacks(restoreWatcherNotification)
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_ready", false).apply()
@@ -357,6 +361,32 @@ class ScreenshotService : Service() {
     }
 
     // حذف خودکار پرو: اسکرین‌شات اصلی بعد از مدت انتخاب‌شده از گالری پاک می‌شود.
+    // زمان حذف ذخیره می‌شود تا با خاموش شدن گوشی یا بسته شدن سرویس گم نشود؛
+    // با شروع دوبارهٔ نگهبان، حذف‌های عقب‌افتاده انجام و بقیه دوباره زمان‌بندی می‌شوند.
+    private val autoDeleteToken = Any()
+
+    private fun pendingAutoDeletes(): MutableMap<String, Long> {
+        val saved = getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+            .getStringSet("pro_autodelete_pending", emptySet()) ?: emptySet()
+        val result = mutableMapOf<String, Long>()
+        saved.forEach { entry ->
+            val parts = entry.split("|", limit = 2)
+            val at = parts.getOrNull(0)?.toLongOrNull()
+            val uri = parts.getOrNull(1)
+            if (at != null && !uri.isNullOrEmpty()) result[uri] = at
+        }
+        return result
+    }
+
+    private fun savePendingAutoDeletes(pending: Map<String, Long>) {
+        getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
+            .putStringSet(
+                "pro_autodelete_pending",
+                pending.entries.map { (uri, at) -> "$at|$uri" }.toSet()
+            )
+            .apply()
+    }
+
     private fun scheduleAutoDelete(image: LatestImage) {
         val prefs = getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("pro_enabled", false)) return
@@ -364,15 +394,47 @@ class ScreenshotService : Service() {
         val hours = prefs.getInt("pro_autodelete_hours", 1).coerceIn(1, 168)
         val uri = ContentUris.withAppendedId(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI, image.id
-        )
-        mainHandler.postDelayed({
-            try {
-                contentResolver.delete(uri, null, null)
-                DebugLog.log(this, "اسکرین‌شات اصلی خودکار حذف شد")
-            } catch (e: Exception) {
-                DebugLog.log(this, "حذف خودکار اسکرین‌شات نشد")
+        ).toString()
+        val delay = hours * 3600_000L
+        val pending = pendingAutoDeletes()
+        pending[uri] = System.currentTimeMillis() + delay
+        savePendingAutoDeletes(pending)
+        mainHandler.postDelayed({ runAutoDelete(uri) }, autoDeleteToken, delay)
+    }
+
+    private fun restorePendingAutoDeletes() {
+        val now = System.currentTimeMillis()
+        pendingAutoDeletes().forEach { (uri, at) ->
+            val delay = at - now
+            if (delay <= 0L) {
+                mainHandler.post { runAutoDelete(uri) }
+            } else {
+                mainHandler.postDelayed({ runAutoDelete(uri) }, autoDeleteToken, delay)
             }
-        }, hours * 3600_000L)
+        }
+    }
+
+    private fun runAutoDelete(uri: String) {
+        val pending = pendingAutoDeletes()
+        if (pending.remove(uri) != null) savePendingAutoDeletes(pending)
+        // اگر کاربر در این فاصله پرو یا حذف خودکار را خاموش کرده باشد، پاک نمی‌شود.
+        val prefs = getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("pro_enabled", false) ||
+            !prefs.getBoolean("pro_autodelete", false)
+        ) {
+            DebugLog.log(this, "حذف خودکار خاموش بود، اسکرین‌شات پاک نشد")
+            return
+        }
+        try {
+            val deleted = contentResolver.delete(Uri.parse(uri), null, null)
+            if (deleted > 0) {
+                DebugLog.log(this, "اسکرین‌شات اصلی خودکار حذف شد")
+            } else {
+                DebugLog.log(this, "حذف خودکار اسکرین‌شات انجام نشد")
+            }
+        } catch (e: Exception) {
+            DebugLog.log(this, "حذف خودکار اسکرین‌شات نشد")
+        }
     }
 
     // عکس با کیفیت کافی خوانده می‌شود تا عددهای ریز هم دیده شوند، ولی آن‌قدر بزرگ نیست که کند شود.

@@ -40,6 +40,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,14 +58,17 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.snapcopy.app.data.RecordsDb
@@ -115,7 +120,8 @@ private fun ProButton(text: String, primary: Boolean = true, onClick: () -> Unit
     ) {
         Text(
             text = text, fontFamily = Estedad, fontSize = 14.sp,
-            fontWeight = FontWeight.Bold, color = Color.White
+            fontWeight = FontWeight.Bold, color = Color.White,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
         )
     }
 }
@@ -125,6 +131,7 @@ private fun ProField(
     value: String,
     hint: String,
     numeric: Boolean = false,
+    password: Boolean = false,
     onChange: (String) -> Unit
 ) {
     BasicTextField(
@@ -132,8 +139,14 @@ private fun ProField(
         onValueChange = onChange,
         singleLine = true,
         keyboardOptions = KeyboardOptions(
-            keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text
+            keyboardType = when {
+                password -> KeyboardType.NumberPassword
+                numeric -> KeyboardType.Number
+                else -> KeyboardType.Text
+            }
         ),
+        visualTransformation = if (password) PasswordVisualTransformation()
+        else VisualTransformation.None,
         cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
         textStyle = TextStyle(
             fontSize = 14.sp, fontFamily = Estedad,
@@ -186,11 +199,12 @@ private fun RecordLine(record: RecordsDb.Record) {
             text = record.kind +
                 if (record.detail.isNotBlank()) " · " + record.detail else "",
             fontFamily = Estedad, fontSize = 13.sp,
-            fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1
+            fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = record.display, fontFamily = Estedad, fontSize = 12.5.sp,
-            color = Color(0xFFCBD5E1), maxLines = 1
+            color = Color(0xFFCBD5E1), maxLines = 1, overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -198,6 +212,14 @@ private fun RecordLine(record: RecordsDb.Record) {
 private fun toast(context: Context, text: String) {
     Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 }
+
+private fun latinDigits(text: String): String = text.map { ch ->
+    when (ch) {
+        in '۰'..'۹' -> '0' + (ch - '۰')
+        in '٠'..'٩' -> '0' + (ch - '٠')
+        else -> ch
+    }
+}.joinToString("")
 
 @Composable
 fun ProScreen(
@@ -210,6 +232,14 @@ fun ProScreen(
     var pro by remember { mutableStateOf(ProState.isPro(context)) }
     var selected by remember { mutableStateOf<String?>(null) }
     val visible = records.filter { !it.vault }
+    val scrollState = rememberScrollState()
+    var panelTop by remember { mutableStateOf(0f) }
+    // پنل زیر شبکهٔ قابلیت‌هاست؛ با باز شدنش صفحه خودش تا پنل اسکرول می‌شود.
+    LaunchedEffect(selected, panelTop) {
+        if (selected != null && panelTop > 0f) {
+            scrollState.animateScrollTo((panelTop - 12f).toInt().coerceAtLeast(0))
+        }
+    }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -226,7 +256,7 @@ fun ProScreen(
             modifier = Modifier.fillMaxSize()
                 .widthIn(max = 560.dp)
                 .align(Alignment.TopCenter)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
             Row(
@@ -300,11 +330,12 @@ fun ProScreen(
                                 text = feature.icon + " " + feature.title,
                                 fontFamily = Estedad, fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold, color = Color.White,
-                                maxLines = 1
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = feature.subtitle, fontFamily = Estedad,
-                                fontSize = 12.sp, color = Color(0xFFCBD5E1), maxLines = 1
+                                fontSize = 12.sp, color = Color(0xFFCBD5E1), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -317,6 +348,7 @@ fun ProScreen(
                 Spacer(modifier = Modifier.height(4.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth()
+                        .onGloballyPositioned { panelTop = it.positionInParent().y }
                         .shadow(22.dp, RoundedCornerShape(24.dp),
                             ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
                         .background(
@@ -396,7 +428,7 @@ private fun VaultPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
             fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
         )
         Spacer(modifier = Modifier.height(10.dp))
-        ProField(pin, "رمز عددی", numeric = true) { pin = it.filter { ch -> ch.isDigit() }.take(8) }
+        ProField(pin, "رمز عددی", numeric = true, password = true) { pin = it.filter { ch -> ch.isDigit() }.take(8) }
         Spacer(modifier = Modifier.height(12.dp))
         ProButton(if (hasPin) "باز کردن خزانه" else "ساختن خزانه") {
             if (pin.length < 4) {
@@ -424,6 +456,7 @@ private fun VaultPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
         Text(text = "خزانه خالیه", fontFamily = Estedad, color = Color(0xFFCBD5E1))
     }
     vaultRecords.take(10).forEach { record ->
+      key(record.value) {
         val plain = remember(record.value) { ProEngine.decrypted(record) }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -437,6 +470,7 @@ private fun VaultPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
                 }
             }
         }
+      }
     }
     Spacer(modifier = Modifier.height(14.dp))
     PanelTitle("بردن به خزانه")
@@ -489,6 +523,10 @@ private fun ExportPanel(records: List<RecordsDb.Record>) {
     Spacer(modifier = Modifier.height(10.dp))
     ProButton("فقط رسیدها", primary = false) {
         val receipts = records.filter { it.category == "رسید بانکی" }
+        if (receipts.isEmpty()) {
+            toast(context, "هنوز رسیدی نیست")
+            return@ProButton
+        }
         val uri = ProEngine.exportExcel(context, receipts)
         if (uri != null) {
             toast(context, "اکسل رسیدها ذخیره شد")
@@ -506,14 +544,25 @@ private fun RedactPanel(pro: Boolean) {
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var boxes by remember { mutableStateOf<List<RectF>>(emptyList()) }
     var current by remember { mutableStateOf<RectF?>(null) }
-    var imageSize by remember { mutableStateOf(IntSize.Zero) }
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
             try {
+                // اول اندازه خوانده و نمونه‌برداری می‌شود تا عکس بزرگ گوشی را خفه نکند.
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                }
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= 1600 ||
+                    bounds.outHeight / (sample * 2) >= 1600
+                ) {
+                    sample *= 2
+                }
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
                 val loaded = context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)
+                    BitmapFactory.decodeStream(stream, null, options)
                 }
                 if (loaded != null) {
                     val maxSide = 1600
@@ -527,6 +576,8 @@ private fun RedactPanel(pro: Boolean) {
                         )
                     } else loaded
                     boxes = emptyList()
+                } else {
+                    toast(context, "عکس خوانده نشد")
                 }
             } catch (e: Exception) {
                 toast(context, "عکس خوانده نشد")
@@ -549,15 +600,15 @@ private fun RedactPanel(pro: Boolean) {
                 .heightIn(max = 420.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(18.dp))
-                .onSizeChanged { imageSize = it }
                 .pointerInput(bmp) {
                     detectDragGestures(
                         onDragStart = { offset ->
-                            val x = offset.x / size.width
-                            val y = offset.y / size.height
+                            val x = (offset.x / size.width).coerceIn(0f, 1f)
+                            val y = (offset.y / size.height).coerceIn(0f, 1f)
                             current = RectF(x, y, x, y)
                         },
                         onDrag = { change, _ ->
+                            change.consume()
                             val start = current ?: return@detectDragGestures
                             val x = (change.position.x / size.width).coerceIn(0f, 1f)
                             val y = (change.position.y / size.height).coerceIn(0f, 1f)
@@ -622,9 +673,14 @@ private fun RedactPanel(pro: Boolean) {
                     return@ProButton
                 }
                 val prefs = ProState.prefs(context)
-                val today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+                val calendar = Calendar.getInstance()
+                val today = calendar.get(Calendar.YEAR) * 1000 +
+                    calendar.get(Calendar.DAY_OF_YEAR)
                 val usedDay = prefs.getInt("redact_day", -1)
-                val used = if (usedDay == today) prefs.getInt("redact_count", 0) else 0
+                // مقدار قدیمی فقط روز سال بود؛ همان روزِ امسال حساب می‌شود.
+                val used = if (usedDay == today ||
+                    usedDay == calendar.get(Calendar.DAY_OF_YEAR)
+                ) prefs.getInt("redact_count", 0) else 0
                 if (!pro && used >= 2) {
                     toast(context, "سهم رایگان امروز تموم شد؛ پرو نامحدوده ◆")
                     return@ProButton
@@ -659,7 +715,10 @@ private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit
                     fontFamily = Estedad, fontSize = 12.sp, color = Color(0xFF4ADE80)
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
                 ProChip("۱ ساعت دیگه", false) {
                     ProEngine.scheduleReminder(
                         context, record, System.currentTimeMillis() + 3600_000L
@@ -699,6 +758,7 @@ private fun TagsPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
         Text(text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1))
     }
     records.take(8).forEach { record ->
+      key(record.value) {
         var tags by remember(record.value) { mutableStateOf(record.tags) }
         var note by remember(record.value) { mutableStateOf(record.note) }
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
@@ -715,6 +775,7 @@ private fun TagsPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
                 onChanged()
             }
         }
+      }
     }
 }
 
@@ -739,14 +800,17 @@ private fun AdvancedSearchPanel(
             else -> true
         }
         val amount = ProEngine.amountOf(record)
-        val min = minAmount.filter { it.isDigit() }.toLongOrNull()
-        val max = maxAmount.filter { it.isDigit() }.toLongOrNull()
+        val min = latinDigits(minAmount).filter { it.isDigit() }.toLongOrNull()
+        val max = latinDigits(maxAmount).filter { it.isDigit() }.toLongOrNull()
+        val digitQuery = latinDigits(query).replace(" ", "")
         val amountOk = (min == null || (amount != null && amount >= min)) &&
             (max == null || (amount != null && amount <= max))
         (category == "همه" || record.category == category) && periodOk && amountOk &&
             (query.isBlank() ||
                 record.kind.contains(query) || record.detail.contains(query) ||
                 record.display.contains(query) || record.value.contains(query) ||
+                record.display.replace(" ", "").contains(digitQuery) ||
+                record.value.contains(digitQuery) ||
                 record.name.contains(query) || record.note.contains(query) ||
                 record.tags.contains(query) || record.sourceApp.contains(query))
     }
@@ -823,7 +887,8 @@ private fun FoldersPanel(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = folder.title, fontFamily = Estedad, fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1
+                    fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = folder.subtitle, fontFamily = Estedad, fontSize = 12.sp,
@@ -856,10 +921,14 @@ private fun StatsPanel(records: List<RecordsDb.Record>, monthly: Boolean) {
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(text = label, fontFamily = Estedad, fontSize = 13.5.sp, color = Color(0xFFCBD5E1))
+            Text(
+                text = label, fontFamily = Estedad, fontSize = 13.5.sp,
+                color = Color(0xFFCBD5E1), modifier = Modifier.weight(1f)
+            )
             Text(
                 text = value, fontFamily = Estedad, fontSize = 13.5.sp,
-                fontWeight = FontWeight.Bold, color = Color.White
+                fontWeight = FontWeight.Bold, color = Color.White,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -968,7 +1037,10 @@ private fun AutoDeletePanel() {
         fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
     )
     Spacer(modifier = Modifier.height(14.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState())
+    ) {
         ProChip(if (enabled) "● روشنه" else "○ خاموشه", enabled) {
             enabled = !enabled
             prefs.edit().putBoolean("pro_autodelete", enabled).apply()
@@ -1027,7 +1099,10 @@ private fun ContactPanel(records: List<RecordsDb.Record>) {
     contacts.take(8).forEach { record ->
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             RecordLine(record)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
                 ProChip("کپی مخاطب", false) {
                     ProEngine.copyText(context, "مخاطب", ProEngine.contactText(record))
                     toast(context, "مخاطب کپی شد")
@@ -1096,7 +1171,7 @@ private fun LockPanel() {
         fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
     )
     Spacer(modifier = Modifier.height(12.dp))
-    ProField(pin, "رمز عددی قفل", numeric = true) {
+    ProField(pin, "رمز عددی قفل", numeric = true, password = true) {
         pin = it.filter { ch -> ch.isDigit() }.take(8)
     }
     Spacer(modifier = Modifier.height(12.dp))
@@ -1105,13 +1180,16 @@ private fun LockPanel() {
             if (pin.length < 4) {
                 toast(context, "رمز حداقل ۴ رقم باشه")
             } else {
-                prefs.edit().putString("vault_pin_hash", VaultCrypto.hashPin(pin)).apply()
+                // رمز قفل جدا از رمز خزانه است تا عوض کردنش خزانه را قفل نکند.
+                prefs.edit().putString("app_lock_pin_hash", VaultCrypto.hashPin(pin)).apply()
                 pin = ""
                 toast(context, "رمز ذخیره شد")
             }
         }
         ProChip(if (enabled) "● قفل روشنه" else "○ قفل خاموشه", enabled) {
-            if (!enabled && prefs.getString("vault_pin_hash", null) == null) {
+            if (!enabled && prefs.getString("app_lock_pin_hash", null) == null &&
+                prefs.getString("vault_pin_hash", null) == null
+            ) {
                 toast(context, "اول رمز رو ذخیره کن")
             } else {
                 enabled = !enabled
@@ -1156,13 +1234,16 @@ fun AppLockScreen(onUnlock: () -> Unit) {
                 fontWeight = FontWeight.Bold, color = Color.White
             )
             Spacer(modifier = Modifier.height(18.dp))
-            ProField(pin, "رمز رو بزن", numeric = true) {
+            ProField(pin, "رمز رو بزن", numeric = true, password = true) {
                 pin = it.filter { ch -> ch.isDigit() }.take(8)
             }
             Spacer(modifier = Modifier.height(14.dp))
             ProButton("باز کردن") {
-                val saved = ProState.prefs(context).getString("vault_pin_hash", "")
-                if (saved == VaultCrypto.hashPin(pin)) {
+                val prefs = ProState.prefs(context)
+                // نسخه‌های قبلی رمز قفل و خزانه یکی بود؛ همان هم پذیرفته می‌شود.
+                val saved = prefs.getString("app_lock_pin_hash", null)
+                    ?: prefs.getString("vault_pin_hash", "")
+                if (pin.length >= 4 && saved == VaultCrypto.hashPin(pin)) {
                     onUnlock()
                 } else {
                     toast(context, "رمز اشتباهه")

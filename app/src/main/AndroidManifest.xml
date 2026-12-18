@@ -22,8 +22,10 @@
     <!-- روشن شدن خودکار نگهبان بعد از روشن شدن گوشی -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- پشتیبان ابری خاموش است: رکوردها، رمز خزانه و کلید رمزنگاری روی همین
+         گوشی می‌مانند؛ انتقال با فایل پشتیبان پرو انجام می‌شود. -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

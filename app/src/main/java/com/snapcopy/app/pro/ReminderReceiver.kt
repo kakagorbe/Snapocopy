@@ -13,7 +13,7 @@ import com.snapcopy.app.R
 // یادآور پرو: سر وقت، اعلان رکورد را نشان می‌دهد.
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
                 NotificationChannel(
@@ -28,17 +28,19 @@ class ReminderReceiver : BroadcastReceiver() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val text = intent.getStringExtra("text") ?: ""
         val notification = NotificationCompat.Builder(context, "reminders")
             .setSmallIcon(R.drawable.ic_stat_snapcopy)
             .setContentTitle("⏰ " + (intent.getStringExtra("title") ?: "یادآور اسنپ‌کپی"))
-            .setContentText(intent.getStringExtra("text") ?: "")
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(intent.getStringExtra("text") ?: "")
-            )
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        manager.notify((System.currentTimeMillis() % 100000).toInt(), notification)
+        // شناسه از خود رکورد می‌آید؛ شناسهٔ زمانی قبلی هر ۱۰۰ ثانیه
+        // تکرار می‌شد و یادآور تازه، قبلی را پاک می‌کرد.
+        var id = intent.getIntExtra("id", 0)
+        if (id == 0) id = (System.currentTimeMillis() % 100000).toInt() + 1
+        manager.notify(id, notification)
     }
 }

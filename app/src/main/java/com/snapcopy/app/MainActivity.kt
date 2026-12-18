@@ -135,6 +135,11 @@ class MainActivity : ComponentActivity() {
     // جستجو از منوی لبه مستقیم روی کادر جستجو می‌نشیند.
     private var searchRequestTick by mutableIntStateOf(0)
 
+    // قفل برنامه: با هر بار بیرون رفتن از برنامه دوباره قفل می‌شود.
+    // وضعیت اینجاست، نه داخل ترکیب، تا ترتیب رویدادهای چرخهٔ حیات
+    // (مثل برگشتن از قفل گوشی) آن را اشتباهی دوباره قفل نکند.
+    private var appUnlocked by mutableStateOf(false)
+
     @Volatile
     private var activityResumed = false
 
@@ -188,7 +193,10 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        SnapCopyApp(resumeTick, recordsRefreshTick, searchRequestTick)
+                        SnapCopyApp(
+                            resumeTick, recordsRefreshTick, searchRequestTick,
+                            appUnlocked
+                        ) { appUnlocked = true }
                     }
                 }
             }
@@ -222,6 +230,14 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        // برنامه از دید کاربر بیرون رفت؛ قفل پرو دوباره بسته می‌شود.
+        // هنگام باز کردن با قفل گوشی هم این صدا زده می‌شود، ولی آن لحظه
+        // هنوز قفل است و نتیجهٔ موفق بعد از آن بازش می‌کند.
+        appUnlocked = false
+        super.onStop()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) recordsRefreshTick++
@@ -246,7 +262,9 @@ private data class PermissionItem(
 private fun SnapCopyApp(
     resumeTick: Int,
     recordsRefreshTick: Int,
-    searchRequestTick: Int
+    searchRequestTick: Int,
+    appUnlocked: Boolean,
+    onAppUnlocked: () -> Unit
 ) {
     val context = LocalContext.current
     var localTick by remember { mutableIntStateOf(0) }
@@ -423,11 +441,10 @@ private fun SnapCopyApp(
                     )
                 }
             }
-            var appUnlocked by remember { mutableStateOf(false) }
-            if (prefs.getBoolean("app_lock", false) &&
+            val appLocked = prefs.getBoolean("app_lock", false) &&
                 com.snapcopy.app.pro.ProState.isPro(context) && !appUnlocked
-            ) {
-                com.snapcopy.app.pro.AppLockScreen { appUnlocked = true }
+            if (appLocked) {
+                com.snapcopy.app.pro.AppLockScreen { onAppUnlocked() }
             } else HomeScreen(
                 watcherActive = essentialGranted && watcherEnabled,
                 watcherEnabled = watcherEnabled,
@@ -445,7 +462,8 @@ private fun SnapCopyApp(
                 },
                 onWatcherPermissionMissing = { watchdogDismissed = false }
             )
-            if (missingItems.isNotEmpty() && !watchdogDismissed) {
+            // روی صفحهٔ قفل هیچ دیالوگی نمی‌نشیند.
+            if (!appLocked && missingItems.isNotEmpty() && !watchdogDismissed) {
                 WatchdogDialog(
                     missingItems = missingItems,
                     onDismiss = { watchdogDismissed = true }
@@ -2053,7 +2071,8 @@ private fun HomeScreen(
                     color = Color.White
                 )
                 Text(
-                    text = "${localRecords.size.toPersian()} مورد",
+                    // رکوردهای خزانه در شمارش صفحهٔ اصلی هم دیده نمی‌شوند.
+                    text = "${localRecords.count { !it.vault }.toPersian()} مورد",
                     fontFamily = Estedad,
                     fontSize = 12.sp,
                     color = Color(0xFFCFFAFE)
@@ -2067,7 +2086,7 @@ private fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 rowTiles.forEach { (label, accent, category) ->
-                    val count = localRecords.count { it.category == category }
+                    val count = localRecords.count { !it.vault && it.category == category }
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -2211,7 +2230,7 @@ private fun HomeScreen(
                     }
                     Spacer(modifier = Modifier.height(24.dp))
                     Text(
-                        text = if (records.isEmpty()) {
+                        text = if (records.none { !it.vault }) {
                             "منتظر اولین شکارم"
                         } else {
                             "هنوز چیزی اینجا نیست"
@@ -2223,7 +2242,7 @@ private fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = if (records.isEmpty()) {
+                        text = if (records.none { !it.vault }) {
                             "یه اسکرین‌شات بگیر\nبقیه‌ش با من"
                         } else {
                             "تو این دسته هنوز چیزی ثبت نشده"
@@ -2234,7 +2253,7 @@ private fun HomeScreen(
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
                     )
-                    if (records.isEmpty()) {
+                    if (records.none { !it.vault }) {
                         Spacer(modifier = Modifier.height(20.dp))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2400,6 +2419,15 @@ private fun HomeScreen(
     }
 
     if (proOpen) {
+        // صفحهٔ پرو روی صفحهٔ اصلی می‌نشیند؛ لمس‌هایش نباید به دکمه‌ها و
+        // رکوردهای زیر آن برسند.
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) { }
+        ) {
         com.snapcopy.app.pro.ProScreen(
             records = localRecords.map { record ->
                 com.snapcopy.app.data.RecordsDb.Record(
@@ -2424,6 +2452,7 @@ private fun HomeScreen(
                 proOpen = false
             }
         )
+        }
     }
 
     if (settingsOpen) {

@@ -56,6 +56,9 @@ object VaultCrypto {
     private const val ALIAS = "snapcopy_vault_key"
     private const val PREFIX = "vault1:"
 
+    // همزمان‌سازی لازم است: ساخت هم‌زمان کلید می‌تواند کلید قبلی را بازنویسی
+    // و داده‌های رمز‌شدهٔ قبلی را برای همیشه ناخوانا کند.
+    @Synchronized
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
@@ -82,19 +85,24 @@ object VaultCrypto {
             Base64.encodeToString(body, Base64.NO_WRAP)
     }
 
-    fun decrypt(text: String): String {
+    // null یعنی متن رمز‌شده خوانده نشد (کلید نیست یا داده خراب است)؛
+    // صداکننده نباید در این حالت متن اصلی را با «•••» جایگزین کند.
+    fun decryptOrNull(text: String): String? {
         if (!text.startsWith(PREFIX)) return text
         return try {
             val parts = text.removePrefix(PREFIX).split(":", limit = 2)
+            if (parts.size != 2) return null
             val iv = Base64.decode(parts[0], Base64.NO_WRAP)
             val body = Base64.decode(parts[1], Base64.NO_WRAP)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(body), Charsets.UTF_8)
         } catch (e: Exception) {
-            "•••"
+            null
         }
     }
+
+    fun decrypt(text: String): String = decryptOrNull(text) ?: "•••"
 
     fun hashPin(pin: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -107,7 +115,9 @@ object ProEngine {
 
     fun faDigits(text: String): String {
         val digits = "۰۱۲۳۴۵۶۷۸۹"
-        return text.map { ch -> if (ch.isDigit()) digits[ch - '0'] else ch }.joinToString("")
+        // فقط رقم لاتین تبدیل می‌شود؛ isDigit رقم فارسی را هم می‌گیرد و
+        // اندیسش از رشته بیرون می‌زد و برنامه کرش می‌کرد.
+        return text.map { ch -> if (ch in '0'..'9') digits[ch - '0'] else ch }.joinToString("")
     }
 
     fun faNumber(value: Long): String {
@@ -254,23 +264,26 @@ object ProEngine {
     }
 
     // اشتراک تمیز: شماره‌های بلند وسطشان پوشیده می‌شود.
-    fun cleanShareText(record: RecordsDb.Record): String {
+    fun cleanShareText(input: RecordsDb.Record): String {
+        val record = if (input.vault) decrypted(input) else input
         fun mask(text: String): String =
-            Regex("[0-9۰-۹][0-9۰-۹ \\-]{7,}[0-9۰-۹]").replace(text) { match ->
+            Regex("[0-9۰-۹٠-٩][0-9۰-۹٠-٩ \\-]{7,}[0-9۰-۹٠-٩]").replace(text) { match ->
                 val raw = match.value
-                val digits = raw.filter { it.isDigit() || it in '۰'..'۹' }
+                val digits = raw.filter { it.isDigit() }
                 if (digits.length < 10) raw
                 else digits.take(4) + " •••• •••• " + digits.takeLast(4)
             }
+        // همهٔ خط‌ها پوشیده می‌شوند؛ قبلاً شماره داخل عنوان/یادداشت لو می‌رفت.
         return listOf(
             record.kind + if (record.detail.isNotBlank()) " · " + record.detail else "",
-            mask(record.display),
-            if (record.name.isNotBlank()) record.name else "",
-            if (record.note.isNotBlank()) record.note else ""
-        ).filter { it.isNotBlank() }.joinToString("\n")
+            record.display,
+            record.name,
+            record.note
+        ).filter { it.isNotBlank() }.joinToString("\n") { mask(it) }
     }
 
-    fun contactText(record: RecordsDb.Record): String {
+    fun contactText(input: RecordsDb.Record): String {
+        val record = if (input.vault) decrypted(input) else input
         val name = record.name.ifBlank { record.detail }.ifBlank { record.kind }
         val number = if (record.kind == "شماره موبایل") record.value else record.display
         return "$name\n$number"
@@ -296,15 +309,22 @@ object ProEngine {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_STREAM, uri)
+            // بدون ClipData و مجوز روی خودِ chooser، برنامهٔ گیرنده در
+            // بعضی گوشی‌ها به فایل دسترسی پیدا نمی‌کند.
+            clipData = ClipData.newRawUri("", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری").apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            clipData = ClipData.newRawUri("", uri)
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+            )
         })
     }
 
     // ذخیره در پوشه دانلودها؛ در اندروید قدیمی داخل پوشه خود برنامه.
     fun saveBytes(context: Context, name: String, mime: String, bytes: ByteArray): Uri? {
+        var inserted: Uri? = null
         return try {
             if (Build.VERSION.SDK_INT >= 29) {
                 val values = ContentValues().apply {
@@ -315,15 +335,28 @@ object ProEngine {
                 val uri = context.contentResolver.insert(
                     MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
                 ) ?: return null
-                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                inserted = uri
+                // اگر جریان باز نشود، فایل خالی نباید به‌عنوان خروجی برگردد.
+                val stream = context.contentResolver.openOutputStream(uri)
+                    ?: run {
+                        context.contentResolver.delete(uri, null, null)
+                        return null
+                    }
+                stream.use { it.write(bytes) }
                 uri
             } else {
-                val dir = File(context.getExternalFilesDir(null), "exports").apply { mkdirs() }
+                // حافظهٔ بیرونی ممکن است در دسترس نباشد و null برگردد.
+                val base = context.getExternalFilesDir(null) ?: context.filesDir
+                val dir = File(base, "exports").apply { mkdirs() }
                 val file = File(dir, name)
                 file.writeBytes(bytes)
                 FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
             }
         } catch (e: Exception) {
+            // ورودی نیمه‌کارهٔ دانلودها پاک می‌شود تا فایل خالی جا نماند.
+            inserted?.let {
+                try { context.contentResolver.delete(it, null, null) } catch (ignored: Exception) {}
+            }
             null
         }
     }
@@ -340,11 +373,17 @@ object ProEngine {
     }
 
     private fun xmlEscape(text: String): String = text
+        // نویسه‌های کنترلی متن OCR فایل اکسل را خراب می‌کنند؛ حذف می‌شوند.
+        .filter { ch ->
+            ch == '\t' || ch == '\n' || ch == '\r' ||
+                (ch.code >= 0x20 && ch.code != 0xFFFE && ch.code != 0xFFFF)
+        }
         .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;")
 
     // فایل اکسل واقعی (xlsx) بدون کتابخانه اضافه ساخته می‌شود.
     fun exportExcel(context: Context, records: List<RecordsDb.Record>): Uri? {
+        return try {
         val header = listOf("دسته", "نوع", "جزئیات", "مقدار", "عنوان", "یادداشت", "برچسب", "برنامه مبدأ", "تاریخ")
         val rows = listOf(header) + records.filter { !it.vault }.map { recordLine(it) }
         val sheet = StringBuilder()
@@ -399,11 +438,14 @@ object ProEngine {
             )
             entry("xl/worksheets/sheet1.xml", sheet.toString())
         }
-        return saveBytes(
+        saveBytes(
             context, "snapcopy-" + stamp() + ".xlsx",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             out.toByteArray()
         )
+        } catch (e: Exception) {
+            null
+        }
     }
 
     fun exportPdf(
@@ -411,8 +453,8 @@ object ProEngine {
         records: List<RecordsDb.Record>,
         title: String = "گزارش اسنپ‌کپی"
     ): Uri? {
+        val document = PdfDocument()
         return try {
-            val document = PdfDocument()
             val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(11, 18, 32)
                 textSize = 20f
@@ -424,14 +466,40 @@ object ProEngine {
                 textSize = 12.5f
                 textAlign = Paint.Align.RIGHT
             }
+            // شکستن خط بر اساس پهنای واقعی صفحه؛ برش ۷۰ نویسه‌ای قبلی
+            // متن فارسی بلند را از لبهٔ صفحه بیرون می‌انداخت و می‌برید.
+            fun wrap(text: String): List<String> {
+                val result = mutableListOf<String>()
+                text.split("\n").forEach { part ->
+                    if (part.isEmpty()) {
+                        result.add("")
+                        return@forEach
+                    }
+                    var rest = part
+                    while (rest.isNotEmpty()) {
+                        if (paint.measureText(rest) <= 495f) {
+                            result.add(rest)
+                            break
+                        }
+                        var cut = paint.breakText(rest, true, 495f, null)
+                        if (cut <= 0) cut = 1
+                        // تا حد ممکن روی فاصله بریده می‌شود تا واژه نصف نشود.
+                        val space = rest.lastIndexOf(' ', cut - 1)
+                        if (space > cut / 2) cut = space
+                        result.add(rest.substring(0, cut).trim())
+                        rest = rest.substring(cut).trimStart()
+                    }
+                }
+                return result
+            }
             val lines = mutableListOf<String>()
             records.filter { !it.vault }.forEach { record ->
-                lines.add(record.category + " · " + record.kind +
-                    if (record.detail.isNotBlank()) " · " + record.detail else "")
-                lines.add(record.display)
+                lines.addAll(wrap(record.category + " · " + record.kind +
+                    if (record.detail.isNotBlank()) " · " + record.detail else ""))
+                lines.addAll(wrap(record.display))
                 if (record.name.isNotBlank() || record.note.isNotBlank()) {
-                    lines.add(listOf(record.name, record.note).filter { it.isNotBlank() }
-                        .joinToString(" · "))
+                    lines.addAll(wrap(listOf(record.name, record.note)
+                        .filter { it.isNotBlank() }.joinToString(" · ")))
                 }
                 lines.add("—")
             }
@@ -442,37 +510,40 @@ object ProEngine {
                 val page = document.startPage(
                     PdfDocument.PageInfo.Builder(595, 842, pageNumber).create()
                 )
-                val canvas = page.canvas
-                canvas.drawColor(Color.WHITE)
-                canvas.drawText(title, 545f, 55f, titlePaint)
-                var y = 95f
-                while (index < lines.size && y < 790f) {
-                    val line = lines[index]
-                    val chunks = if (line.length <= 70) listOf(line)
-                    else line.chunked(70)
-                    chunks.forEach { chunk ->
-                        if (y < 790f) {
-                            canvas.drawText(chunk, 545f, y, paint)
-                            y += 22f
-                        }
+                try {
+                    val canvas = page.canvas
+                    canvas.drawColor(Color.WHITE)
+                    canvas.drawText(title, 545f, 55f, titlePaint)
+                    var y = 95f
+                    while (index < lines.size && y < 790f) {
+                        canvas.drawText(lines[index], 545f, y, paint)
+                        y += 22f
+                        index++
                     }
-                    index++
+                } finally {
+                    document.finishPage(page)
                 }
-                document.finishPage(page)
                 pageNumber++
             }
             val out = ByteArrayOutputStream()
             document.writeTo(out)
-            document.close()
             saveBytes(context, "snapcopy-" + stamp() + ".pdf", "application/pdf", out.toByteArray())
         } catch (e: Exception) {
             null
+        } finally {
+            document.close()
         }
     }
 
     fun backupJson(context: Context, records: List<RecordsDb.Record>): String {
         val array = JSONArray()
-        records.forEach { record ->
+        records.forEach { input ->
+            // کلید خزانه از گوشی بیرون نمی‌رود؛ اگر متن رمز‌شده در پشتیبان
+            // بماند، روی گوشی دیگر (یا بعد از نصب دوباره) برای همیشه
+            // ناخوانا می‌شود. پس رکورد خزانه در فایل پشتیبان خوانا نوشته
+            // و هنگام برگرداندن دوباره رمز می‌شود. خودِ فایل پشتیبان
+            // حساس است و نباید دست کسی بیفتد.
+            val record = if (input.vault) decrypted(input) else input
             array.put(JSONObject().apply {
                 put("kind", record.kind)
                 put("value", record.value)
@@ -507,47 +578,93 @@ object ProEngine {
         )
 
     fun restoreBackup(context: Context, json: String): Int {
-        return try {
+        var added = 0
+        try {
             val root = JSONObject(json)
             val array = root.optJSONArray("records") ?: return 0
             val db = RecordsDb(context)
-            var added = 0
+            // رکورد خزانه هر بار با رمز تازه برمی‌گردد و تکراری‌بودنش از
+            // روی مقدار رمز‌شده فهمیده نمی‌شود؛ با مقدار خوانا سنجیده می‌شود
+            // تا برگرداندن دوبارهٔ یک پشتیبان، خزانه را دو برابر نکند.
+            val existing = db.all().map {
+                if (it.vault) decrypted(it).value else it.value
+            }.toMutableSet()
             for (i in 0 until array.length()) {
-                val item = array.getJSONObject(i)
-                val ok = db.insert(
-                    RecordsDb.Record(
-                        kind = item.optString("kind"),
-                        value = item.optString("value"),
-                        display = item.optString("display"),
-                        detail = item.optString("detail"),
-                        category = item.optString("category"),
-                        time = item.optLong("time"),
-                        imageUri = item.optString("imageUri"),
-                        sourceApp = item.optString("sourceApp"),
-                        name = item.optString("name"),
-                        note = item.optString("note"),
-                        tags = item.optString("tags"),
-                        vault = item.optBoolean("vault"),
-                        reminder = item.optLong("reminder")
-                    )
+                // یک رکورد خراب نباید برگرداندن بقیه را متوقف کند.
+                val item = array.optJSONObject(i) ?: continue
+                val vault = item.optBoolean("vault")
+                var record = RecordsDb.Record(
+                    kind = item.optString("kind"),
+                    value = item.optString("value"),
+                    display = item.optString("display"),
+                    detail = item.optString("detail"),
+                    category = item.optString("category"),
+                    time = item.optLong("time"),
+                    imageUri = item.optString("imageUri"),
+                    sourceApp = item.optString("sourceApp"),
+                    name = item.optString("name"),
+                    note = item.optString("note"),
+                    tags = item.optString("tags"),
+                    vault = vault,
+                    reminder = item.optLong("reminder")
                 )
-                if (ok) added++
+                if (record.value.isBlank() || record.kind.isBlank()) continue
+                if (record.value in existing) continue
+                val plainValue = record.value
+                if (vault && !record.value.startsWith("vault1:")) {
+                    // پشتیبان تازه خواناست؛ دوباره با کلید همین گوشی رمز می‌شود.
+                    // پشتیبان قدیمیِ رمز‌شده همان‌طور می‌ماند تا روی همان
+                    // گوشی قبلی هنوز خوانا باشد.
+                    record = try {
+                        record.copy(
+                            value = VaultCrypto.encrypt(record.value),
+                            display = VaultCrypto.encrypt(record.display),
+                            detail = VaultCrypto.encrypt(record.detail),
+                            name = VaultCrypto.encrypt(record.name),
+                            note = VaultCrypto.encrypt(record.note),
+                            tags = VaultCrypto.encrypt(record.tags),
+                            reminder = 0L
+                        )
+                    } catch (e: Exception) {
+                        continue
+                    }
+                }
+                if (db.insert(record)) {
+                    added++
+                    existing.add(plainValue)
+                    // یادآور آینده دوباره گذاشته می‌شود؛ قبلاً فقط عددش
+                    // در دیتابیس می‌ماند و هیچ‌وقت زنگ نمی‌خورد.
+                    if (!vault && record.reminder > System.currentTimeMillis()) {
+                        scheduleReminder(context, record, record.reminder)
+                    }
+                }
             }
-            ProState.prefs(context).edit()
-                .putBoolean("pro_autodelete", root.optBoolean("autoDelete"))
-                .putInt("pro_autodelete_hours", root.optInt("autoDeleteHours", 1))
-                .apply()
-            added
+            // فقط اگر پشتیبان این تنظیم را دارد بازنویسی می‌شود.
+            val editor = ProState.prefs(context).edit()
+            if (root.has("autoDelete")) {
+                editor.putBoolean("pro_autodelete", root.optBoolean("autoDelete"))
+            }
+            if (root.has("autoDeleteHours")) {
+                editor.putInt(
+                    "pro_autodelete_hours",
+                    root.optInt("autoDeleteHours", 1).coerceIn(1, 168)
+                )
+            }
+            editor.apply()
         } catch (e: Exception) {
-            0
+            // تعداد واقعیِ برگشته گزارش می‌شود، نه صفرِ دروغین.
         }
+        return added
     }
 
     fun scheduleReminder(context: Context, record: RecordsDb.Record, atMillis: Long) {
+        val plain = if (record.vault) decrypted(record) else record
         val intent = Intent(context, ReminderReceiver::class.java).apply {
-            putExtra("title", record.kind +
-                if (record.detail.isNotBlank()) " · " + record.detail else "")
-            putExtra("text", record.display)
+            putExtra("title", plain.kind +
+                if (plain.detail.isNotBlank()) " · " + plain.detail else "")
+            putExtra("text", plain.display)
+            // شناسهٔ ثابت اعلان، تا یادآورها روی هم نیفتند و همدیگر را پاک نکنند.
+            putExtra("id", record.value.hashCode())
         }
         val pending = PendingIntent.getBroadcast(
             context, record.value.hashCode(), intent,
@@ -570,6 +687,7 @@ object ProEngine {
         )
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarm.cancel(pending)
+        pending.cancel()
         RecordsDb(context).setReminder(record.value, 0L)
     }
 
@@ -579,26 +697,39 @@ object ProEngine {
         val canvas = Canvas(result)
         val paint = Paint().apply { isFilterBitmap = false }
         boxes.forEach { box ->
-            val left = (box.left * result.width).toInt().coerceIn(0, result.width - 1)
-            val top = (box.top * result.height).toInt().coerceIn(0, result.height - 1)
-            val right = (box.right * result.width).toInt().coerceIn(left + 1, result.width)
-            val bottom = (box.bottom * result.height).toInt().coerceIn(top + 1, result.height)
+            // کادر وارونه (کشیدن از راست به چپ یا پایین به بالا) هم درست می‌شود.
+            val left = (minOf(box.left, box.right) * result.width).toInt()
+                .coerceIn(0, result.width - 1)
+            val top = (minOf(box.top, box.bottom) * result.height).toInt()
+                .coerceIn(0, result.height - 1)
+            val right = (maxOf(box.left, box.right) * result.width).toInt()
+                .coerceIn(left + 1, result.width)
+            val bottom = (maxOf(box.top, box.bottom) * result.height).toInt()
+                .coerceIn(top + 1, result.height)
             val w = right - left
             val h = bottom - top
             if (w > 4 && h > 4) {
+                val cropped = Bitmap.createBitmap(result, left, top, w, h)
                 val small = Bitmap.createScaledBitmap(
-                    Bitmap.createBitmap(result, left, top, w, h),
-                    maxOf(1, w / 18), maxOf(1, h / 18), false
+                    cropped, maxOf(1, w / 18), maxOf(1, h / 18), false
                 )
                 canvas.drawBitmap(
                     small, null,
                     RectF(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat()),
                     paint
                 )
+                if (small !== cropped) small.recycle()
+                cropped.recycle()
                 // یک لایه تیره هم رویش می‌نشیند تا خواندنش سخت‌تر شود.
                 canvas.drawRect(
                     left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(),
                     Paint().apply { color = Color.argb(70, 0, 0, 0) }
+                )
+            } else {
+                // کادر خیلی کوچک قبلاً اصلاً محو نمی‌شد و خوانا می‌ماند.
+                canvas.drawRect(
+                    left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(),
+                    Paint().apply { color = Color.BLACK }
                 )
             }
         }
@@ -607,22 +738,33 @@ object ProEngine {
 
     fun saveBitmap(context: Context, bitmap: Bitmap): Uri? {
         val out = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)) return null
         return saveBytes(context, "snapcopy-clean-" + stamp() + ".jpg", "image/jpeg", out.toByteArray())
     }
 
     // بردن رکورد به خزانه: متن‌های حساس رمز می‌شوند و از لیست اصلی پنهان می‌مانند.
     fun moveToVault(context: Context, record: RecordsDb.Record): Boolean {
-        val encrypted = record.copy(
-            value = VaultCrypto.encrypt(record.value),
-            display = VaultCrypto.encrypt(record.display),
-            detail = VaultCrypto.encrypt(record.detail),
-            name = VaultCrypto.encrypt(record.name),
-            note = VaultCrypto.encrypt(record.note),
-            tags = VaultCrypto.encrypt(record.tags),
-            vault = true
-        )
-        return RecordsDb(context).replaceRecord(record.value, encrypted)
+        // رکورد خزانه دوباره رمز نمی‌شود؛ وگرنه با یک بار باز کردن،
+        // متن هنوز رمز‌شده می‌ماند و رکورد خراب می‌شود.
+        if (record.vault) return false
+        val encrypted = try {
+            record.copy(
+                value = VaultCrypto.encrypt(record.value),
+                display = VaultCrypto.encrypt(record.display),
+                detail = VaultCrypto.encrypt(record.detail),
+                name = VaultCrypto.encrypt(record.name),
+                note = VaultCrypto.encrypt(record.note),
+                tags = VaultCrypto.encrypt(record.tags),
+                vault = true,
+                // یادآور رکورد خزانه نباید متن خوانا را در اعلان نشان بدهد.
+                reminder = 0L
+            )
+        } catch (e: Exception) {
+            return false
+        }
+        val ok = RecordsDb(context).replaceRecord(record.value, encrypted)
+        if (ok && record.reminder > 0L) cancelReminder(context, record)
+        return ok
     }
 
     fun decrypted(record: RecordsDb.Record): RecordsDb.Record = record.copy(
@@ -635,7 +777,18 @@ object ProEngine {
     )
 
     fun removeFromVault(context: Context, record: RecordsDb.Record): Boolean {
-        val plain = decrypted(record).copy(vault = false)
+        // اگر کلید نباشد یا متن خراب باشد، رکورد رمز‌شده دست‌نخورده
+        // می‌ماند؛ قبلاً با «•••» جایگزین و برای همیشه نابود می‌شد.
+        val value = VaultCrypto.decryptOrNull(record.value) ?: return false
+        val display = VaultCrypto.decryptOrNull(record.display) ?: return false
+        val detail = VaultCrypto.decryptOrNull(record.detail) ?: return false
+        val name = VaultCrypto.decryptOrNull(record.name) ?: return false
+        val note = VaultCrypto.decryptOrNull(record.note) ?: return false
+        val tags = VaultCrypto.decryptOrNull(record.tags) ?: return false
+        val plain = record.copy(
+            value = value, display = display, detail = detail,
+            name = name, note = note, tags = tags, vault = false
+        )
         return RecordsDb(context).replaceRecord(record.value, plain)
     }
 }

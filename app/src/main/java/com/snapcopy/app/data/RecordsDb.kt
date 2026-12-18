@@ -59,16 +59,31 @@ class RecordsDb(context: Context) :
         )
     }
 
+    // ستون فقط وقتی اضافه می‌شود که نباشد؛ اگر اضافه‌کردنش واقعاً خطا بدهد،
+    // خطا پنهان نمی‌شود تا نسخهٔ دیتابیس جلو نرود و دفعهٔ بعد دوباره تلاش شود.
+    private fun addColumnIfMissing(db: SQLiteDatabase, column: String, type: String) {
+        val exists = db.rawQuery("PRAGMA table_info(records)", null).use { cursor ->
+            var found = false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(1) == column) found = true
+            }
+            found
+        }
+        if (!exists) {
+            db.execSQL("ALTER TABLE records ADD COLUMN $column $type")
+        }
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
-            db.execSQL("ALTER TABLE records ADD COLUMN name TEXT")
-            db.execSQL("ALTER TABLE records ADD COLUMN note TEXT")
+            addColumnIfMissing(db, "name", "TEXT")
+            addColumnIfMissing(db, "note", "TEXT")
         }
         if (oldVersion < 4) {
             // فاز هفتم: برچسب، خزانه و یادآور.
-            try { db.execSQL("ALTER TABLE records ADD COLUMN tags TEXT") } catch (e: Exception) {}
-            try { db.execSQL("ALTER TABLE records ADD COLUMN vault INTEGER") } catch (e: Exception) {}
-            try { db.execSQL("ALTER TABLE records ADD COLUMN reminder INTEGER") } catch (e: Exception) {}
+            addColumnIfMissing(db, "tags", "TEXT")
+            addColumnIfMissing(db, "vault", "INTEGER")
+            addColumnIfMissing(db, "reminder", "INTEGER")
         }
         if (oldVersion < 3) {
             // شماره‌های موبایل قدیمی که در متفرقه بودند به دستهٔ خودشان می‌روند.
@@ -77,6 +92,11 @@ class RecordsDb(context: Context) :
                     "WHERE kind = 'شماره موبایل' AND category = 'متفرقه'"
             )
         }
+    }
+
+    // ستون‌های تازه فقط اضافه شده‌اند و ستون‌های قدیمی سر جایشان‌اند؛
+    // برگشتن به نسخهٔ قبلی برنامه نباید دیتابیس را خراب یا برنامه را متوقف کند.
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
     }
 
     fun delete(value: String) {
@@ -165,22 +185,32 @@ class RecordsDb(context: Context) :
         readableDatabase.query(
             "records", null, null, null, null, null, "time DESC"
         ).use { cursor ->
+            // ستون‌ها با اسم خوانده می‌شوند، نه با شماره؛ تا اگر ترتیب ستون‌ها
+            // در یک نسخهٔ میانی فرق کرده باشد، مقدارها جابه‌جا خوانده نشوند.
+            fun text(column: String): String {
+                val index = cursor.getColumnIndex(column)
+                return if (index >= 0) cursor.getString(index) ?: "" else ""
+            }
+            fun number(column: String): Long {
+                val index = cursor.getColumnIndex(column)
+                return if (index >= 0) cursor.getLong(index) else 0L
+            }
             while (cursor.moveToNext()) {
                 result.add(
                     Record(
-                        kind = cursor.getString(1) ?: "",
-                        value = cursor.getString(2) ?: "",
-                        display = cursor.getString(3) ?: "",
-                        detail = cursor.getString(4) ?: "",
-                        category = cursor.getString(5) ?: "",
-                        time = cursor.getLong(6),
-                        imageUri = cursor.getString(7) ?: "",
-                        sourceApp = cursor.getString(8) ?: "",
-                        name = if (cursor.columnCount > 9) cursor.getString(9) ?: "" else "",
-                        note = if (cursor.columnCount > 10) cursor.getString(10) ?: "" else "",
-                        tags = if (cursor.columnCount > 11) cursor.getString(11) ?: "" else "",
-                        vault = cursor.columnCount > 12 && cursor.getInt(12) == 1,
-                        reminder = if (cursor.columnCount > 13) cursor.getLong(13) else 0L
+                        kind = text("kind"),
+                        value = text("value"),
+                        display = text("display"),
+                        detail = text("detail"),
+                        category = text("category"),
+                        time = number("time"),
+                        imageUri = text("image_uri"),
+                        sourceApp = text("source_app"),
+                        name = text("name"),
+                        note = text("note"),
+                        tags = text("tags"),
+                        vault = number("vault") == 1L,
+                        reminder = number("reminder")
                     )
                 )
             }
