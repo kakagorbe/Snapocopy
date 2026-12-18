@@ -1401,9 +1401,32 @@ private fun HomeScreen(
     var drawerOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var proOpen by remember { mutableStateOf(false) }
+    // هر قابلیت پرو در جای درست خودش دیده می‌شود؛ اگر پرو فعال نباشد
+    // قفل است و ضربه رویش صفحهٔ معرفی و فعال‌سازی پرو را باز می‌کند.
+    // محو اطلاعات استثناست: روزی ۲ بار رایگان است.
+    var proActive by remember {
+        mutableStateOf(com.snapcopy.app.pro.ProState.isPro(context))
+    }
+    var proFeatureOpen by remember { mutableStateOf<String?>(null) }
+    var proFocusValue by remember { mutableStateOf<String?>(null) }
+    var proImageUri by remember { mutableStateOf<String?>(null) }
+    fun openProFeature(
+        featureId: String,
+        record: CatchRecord? = null
+    ) {
+        proActive = com.snapcopy.app.pro.ProState.isPro(context)
+        if (proActive || featureId == "redact") {
+            proFocusValue = record?.value
+            proImageUri = record?.imageUri?.ifBlank { null }
+            proFeatureOpen = featureId
+        } else {
+            proOpen = true
+        }
+    }
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
     BackHandler(enabled = proOpen) { proOpen = false }
+    BackHandler(enabled = proFeatureOpen != null) { proFeatureOpen = null }
     deleting?.let { record ->
         Dialog(
             onDismissRequest = { deleting = null },
@@ -1664,7 +1687,27 @@ private fun HomeScreen(
                                 .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(18.dp))
                                 .padding(horizontal = 14.dp, vertical = 13.dp)
                         )
-                        if (com.snapcopy.app.pro.ProState.isPro(context)) {
+                        if (!proActive) {
+                            Spacer(modifier = Modifier.height(18.dp))
+                            Box(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(Color(0xFF0B1220), RoundedCornerShape(18.dp))
+                                    .border(1.dp, Color(0x66FACC15), RoundedCornerShape(18.dp))
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable {
+                                        editing = null
+                                        openProFeature("tags", record)
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 13.dp)
+                            ) {
+                                Text(
+                                    text = "🔒 برچسب‌ها · قابلیت پرو",
+                                    fontFamily = Estedad, fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold, color = Color(0xFFFACC15)
+                                )
+                            }
+                        }
+                        if (proActive) {
                             Spacer(modifier = Modifier.height(18.dp))
                             Text(
                                 text = "برچسب‌ها ◆", fontFamily = Estedad, fontSize = 13.sp,
@@ -1699,7 +1742,7 @@ private fun HomeScreen(
                                 .clickable {
                                     val editDb = com.snapcopy.app.data.RecordsDb(context)
                                     editDb.updateNameNote(record.value, nameText.trim(), noteText.trim())
-                                    if (com.snapcopy.app.pro.ProState.isPro(context)) {
+                                    if (proActive) {
                                         editDb.updateTags(record.value, tagsText.trim())
                                     }
                                     localRecords = localRecords.map {
@@ -2030,6 +2073,23 @@ private fun HomeScreen(
             }
         }
 
+        Spacer(modifier = Modifier.height(10.dp))
+        // قابلیت‌های پرو صفحهٔ اصلی؛ قفل‌دار دیده می‌شوند و با پرو فعال
+        // همان‌جا باز می‌شوند، بدون رفتن به صفحهٔ اشتراک پرو.
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                "search" to "⌕ جستجوی پیشرفته",
+                "folders" to "🗂️ پوشه هوشمند",
+                "onthisday" to "🗓️ خاطره امروز",
+                "stats" to "📊 آمار خرج‌ها",
+                "monthly" to "📈 گزارش ماهانه"
+            ).forEach { (featureId, label) ->
+                ProPlaceChip(label, proActive) { openProFeature(featureId) }
+            }
+        }
         Spacer(modifier = Modifier.height(14.dp))
         // Compact category tiles (approved design): full-width همه, then 3 columns.
         val tileCategories = listOf(
@@ -2133,12 +2193,21 @@ private fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "آخرین شکارها",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "آخرین شکارها",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            ProPlaceChip("📄 اکسل و پی‌دی‌اف", proActive) {
+                openProFeature("export")
+            }
+        }
         Spacer(modifier = Modifier.height(10.dp))
 
         if (visibleRecords.isEmpty()) {
@@ -2327,7 +2396,12 @@ private fun HomeScreen(
                             }
                         }
                     ) {
-                    RecordRow(record, onEdit = { editing = record }) {
+                    RecordRow(
+                        record,
+                        proActive = proActive,
+                        onEdit = { editing = record },
+                        onProAction = { featureId -> openProFeature(featureId, record) }
+                    ) {
                         val clipboard = context.getSystemService(
                             Context.CLIPBOARD_SERVICE
                         ) as android.content.ClipboardManager
@@ -2392,7 +2466,7 @@ private fun HomeScreen(
                     Text(text = "منوی اسنپ‌کپی", fontFamily = Estedad, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Text(text = "✦", fontSize = 14.sp, color = Color(0xFF67E8F9))
                 }
-                DrawerItem("gear", "تنظیمات", "فقط گزارش زنده") {
+                DrawerItem("gear", "تنظیمات", "گزارش زنده و امکانات") {
                     drawerOpen = false
                     settingsOpen = true
                 }
@@ -2436,7 +2510,10 @@ private fun HomeScreen(
                     record.name, record.note, record.tags, record.vault, record.reminder
                 )
             },
-            onClose = { proOpen = false },
+            onClose = {
+                proOpen = false
+                proActive = com.snapcopy.app.pro.ProState.isPro(context)
+            },
             onChanged = {
                 localRecords = com.snapcopy.app.data.RecordsDb(context).all().map { record ->
                     CatchRecord(
@@ -2452,6 +2529,95 @@ private fun HomeScreen(
                 proOpen = false
             }
         )
+        }
+    }
+
+    proFeatureOpen?.let { featureId ->
+        // پنل قابلیت در جای درست خودش باز می‌شود و لمسش به زیر آن نمی‌رسد.
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) { proFeatureOpen = null }
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
+                    .heightIn(max = 720.dp)
+                    .shadow(28.dp, RoundedCornerShape(28.dp),
+                        ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xF712263F), Color(0xF70B1220))),
+                        RoundedCornerShape(28.dp)
+                    )
+                    .border(1.dp, Color(0x7367E8F9), RoundedCornerShape(28.dp))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { }
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp)
+            ) {
+                com.snapcopy.app.pro.ProFeaturePanel(
+                    featureId = featureId,
+                    records = localRecords.map { record ->
+                        com.snapcopy.app.data.RecordsDb.Record(
+                            record.kind, record.value, record.display, record.detail,
+                            record.category, record.time, record.imageUri,
+                            record.sourceApp, record.name, record.note, record.tags,
+                            record.vault, record.reminder
+                        )
+                    },
+                    pro = proActive,
+                    focusValue = proFocusValue,
+                    initialImageUri = proImageUri,
+                    onChanged = {
+                        localRecords = com.snapcopy.app.data.RecordsDb(context).all()
+                            .map { record ->
+                                CatchRecord(
+                                    record.kind, record.value, record.display,
+                                    record.detail, record.category, record.time,
+                                    record.imageUri, record.sourceApp, record.name,
+                                    record.note, record.tags, record.vault,
+                                    record.reminder
+                                )
+                            }
+                    },
+                    onApplyFilter = { query, category ->
+                        searchQuery = query
+                        selectedCategory = category
+                        proFeatureOpen = null
+                    }
+                )
+                if (!proActive) {
+                    TextButton(
+                        onClick = {
+                            proFeatureOpen = null
+                            proOpen = true
+                        },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                            .padding(top = 10.dp)
+                    ) {
+                        Text(
+                            text = "◆ فعال کردن پرو برای نامحدود",
+                            fontFamily = Estedad, fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFACC15)
+                        )
+                    }
+                }
+                TextButton(
+                    onClick = { proFeatureOpen = null },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                        .padding(top = 10.dp)
+                ) {
+                    Text(text = "بستن", fontFamily = Estedad, color = Color(0xFF94A3B8))
+                }
+            }
         }
     }
 
@@ -2473,7 +2639,7 @@ private fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = "تنظیمات", fontFamily = Estedad, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text(text = "فقط گزارش زنده، تمیز و مرتب", fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFF94A3B8))
+                        Text(text = "گزارش زنده و امکانات برنامه", fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFF94A3B8))
                     }
                     Box(modifier = Modifier.size(52.dp), contentAlignment = Alignment.Center) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -2524,6 +2690,50 @@ private fun HomeScreen(
                         Text(text = if (settingsRecording) "در حال ثبت… ذخیره کن" else "شروع گزارش", fontFamily = Estedad, fontWeight = FontWeight.Bold, color = if (settingsRecording) Color(0xFFFCA5A5) else Color(0xFF67E8F9))
                     }
                 }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Color(0xFF12263F), RoundedCornerShape(22.dp))
+                        .border(1.dp, Color(0x4067E8F9), RoundedCornerShape(22.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "امکانات پرو ◆", fontFamily = Estedad, fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold, color = Color(0xFFFACC15)
+                    )
+                    listOf(
+                        "lock" to "🔒 قفل برنامه",
+                        "autodelete" to "🧹 حذف خودکار",
+                        "backup" to "💾 پشتیبان‌گیری"
+                    ).forEach { (featureId, label) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(Color(0x1422D3EE), RoundedCornerShape(16.dp))
+                                .border(1.dp, Color(0x4067E8F9), RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable {
+                                    settingsOpen = false
+                                    openProFeature(featureId)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = label, fontFamily = Estedad, fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold, color = Color.White
+                            )
+                            Text(
+                                text = if (proActive) "◆" else "🔒",
+                                fontSize = 14.sp,
+                                color = if (proActive) Color(0xFFFACC15)
+                                else Color(0xFF94A3B8)
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = "اسنپ‌کپی · حافظه بصری شما",
                     fontFamily = Estedad,
@@ -2539,6 +2749,27 @@ private fun HomeScreen(
     }
 }
 
+}
+
+
+@Composable
+private fun ProPlaceChip(label: String, proActive: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label + if (proActive) " ◆" else " 🔒",
+        fontFamily = Estedad, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
+        color = if (proActive) Color(0xFFFACC15) else Color(0xFFCBD5E1),
+        maxLines = 1,
+        modifier = Modifier
+            .background(Color(0xFF12263F), RoundedCornerShape(99.dp))
+            .border(
+                1.dp,
+                if (proActive) Color(0x66FACC15) else Color(0x4067E8F9),
+                RoundedCornerShape(99.dp)
+            )
+            .clip(RoundedCornerShape(99.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    )
 }
 
 @Composable
@@ -2788,7 +3019,13 @@ private fun MenuLineIcon(kind: String, color: Color) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -> Unit) {
+private fun RecordRow(
+    record: CatchRecord,
+    proActive: Boolean = false,
+    onEdit: () -> Unit = {},
+    onProAction: (String) -> Unit = {},
+    onCopy: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
@@ -2797,6 +3034,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
+        Column {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -2829,6 +3067,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                         .height(64.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF164E63), RoundedCornerShape(12.dp))
+                        .clickable { onProAction("redact") }
                 )
             } else {
                 Box(
@@ -2947,6 +3186,40 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                     color = Color.White
                 )
             }
+        }
+        // قابلیت‌های پرو روی خود رکورد؛ قفل‌دار دیده می‌شوند و با پرو فعال
+        // همان‌جا برای همین رکورد باز می‌شوند. محو عکس روزی ۲ بار رایگان است.
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            listOf(
+                "vault" to "🔐 خزانه",
+                "reminder" to "◷ یادآور",
+                "tags" to "🏷️ برچسب",
+                "share" to "✦ اشتراک تمیز",
+                "contact" to "👤 کپی مخاطب"
+            ).forEach { (featureId, label) ->
+                ProPlaceChip(label, proActive) { onProAction(featureId) }
+            }
+            if (record.imageUri.isNotBlank()) {
+                Text(
+                    text = "🫥 محو عکس" + if (proActive) " ◆" else " · رایگان",
+                    fontFamily = Estedad, fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .background(Color(0xFF0B1220), RoundedCornerShape(99.dp))
+                        .border(1.dp, Color(0x4067E8F9), RoundedCornerShape(99.dp))
+                        .clip(RoundedCornerShape(99.dp))
+                        .clickable { onProAction("redact") }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
         }
     }
 }

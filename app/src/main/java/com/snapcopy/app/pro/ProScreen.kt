@@ -58,8 +58,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -79,26 +77,27 @@ private data class ProFeature(
     val id: String,
     val icon: String,
     val title: String,
-    val subtitle: String
+    val subtitle: String,
+    val location: String
 )
 
 // ظاهر تأییدشده: جمع‌وجور، آیکون ترکیبی خطی و ایموجی، زیرمتن برای هر قابلیت.
 private val proFeatures = listOf(
-    ProFeature("vault", "🔐", "خزانه امن", "قفل و رمزنگاری"),
-    ProFeature("export", "📄", "اکسل و پی‌دی‌اف", "خروجی مرتب"),
-    ProFeature("redact", "🫥", "محو اطلاعات", "حریم خصوصی"),
-    ProFeature("reminder", "◷", "یادآور", "سر وقت"),
-    ProFeature("tags", "🏷️", "یادداشت و برچسب", "مرتب و سریع"),
-    ProFeature("search", "⌕", "جستجوی پیشرفته", "همه‌چیز"),
-    ProFeature("folders", "🗂️", "پوشه هوشمند", "خودکار"),
-    ProFeature("stats", "📊", "آمار خرج‌ها", "گزارش روشن"),
-    ProFeature("backup", "💾", "پشتیبان‌گیری", "امن و کامل"),
-    ProFeature("autodelete", "🧹", "حذف خودکار", "گالری تمیز"),
-    ProFeature("share", "✦", "اشتراک تمیز", "بدون اضافه"),
-    ProFeature("contact", "👤", "کپی مخاطب", "سریع"),
-    ProFeature("onthisday", "🗓️", "خاطره امروز", "یادآوری"),
-    ProFeature("lock", "🔒", "قفل برنامه", "اثر انگشت"),
-    ProFeature("monthly", "📈", "گزارش ماهانه", "خلاصه کامل")
+    ProFeature("vault", "🔐", "خزانه امن", "قفل و رمزنگاری", "روی هر رکورد"),
+    ProFeature("export", "📄", "اکسل و پی‌دی‌اف", "خروجی مرتب", "بالای لیست"),
+    ProFeature("redact", "🫥", "محو اطلاعات", "حریم خصوصی", "روی عکس رکورد"),
+    ProFeature("reminder", "◷", "یادآور", "سر وقت", "روی هر رکورد"),
+    ProFeature("tags", "🏷️", "یادداشت و برچسب", "مرتب و سریع", "روی هر رکورد"),
+    ProFeature("search", "⌕", "جستجوی پیشرفته", "همه‌چیز", "صفحه اصلی"),
+    ProFeature("folders", "🗂️", "پوشه هوشمند", "خودکار", "صفحه اصلی"),
+    ProFeature("stats", "📊", "آمار خرج‌ها", "گزارش روشن", "صفحه اصلی"),
+    ProFeature("backup", "💾", "پشتیبان‌گیری", "امن و کامل", "تنظیمات"),
+    ProFeature("autodelete", "🧹", "حذف خودکار", "گالری تمیز", "تنظیمات"),
+    ProFeature("share", "✦", "اشتراک تمیز", "بدون اضافه", "روی هر رکورد"),
+    ProFeature("contact", "👤", "کپی مخاطب", "سریع", "روی هر رکورد"),
+    ProFeature("onthisday", "🗓️", "خاطره امروز", "یادآوری", "صفحه اصلی"),
+    ProFeature("lock", "🔒", "قفل برنامه", "اثر انگشت", "تنظیمات"),
+    ProFeature("monthly", "📈", "گزارش ماهانه", "خلاصه کامل", "صفحه اصلی")
 )
 
 @Composable
@@ -230,16 +229,7 @@ fun ProScreen(
 ) {
     val context = LocalContext.current
     var pro by remember { mutableStateOf(ProState.isPro(context)) }
-    var selected by remember { mutableStateOf<String?>(null) }
-    val visible = records.filter { !it.vault }
     val scrollState = rememberScrollState()
-    var panelTop by remember { mutableStateOf(0f) }
-    // پنل زیر شبکهٔ قابلیت‌هاست؛ با باز شدنش صفحه خودش تا پنل اسکرول می‌شود.
-    LaunchedEffect(selected, panelTop) {
-        if (selected != null && panelTop > 0f) {
-            scrollState.animateScrollTo((panelTop - 12f).toInt().coerceAtLeast(0))
-        }
-    }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -298,6 +288,11 @@ fun ProScreen(
                 fontFamily = Estedad, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                 color = if (pro) Color(0xFF4ADE80) else Color(0xFFFBBF24)
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "هر قابلیت تو جای درست خودش تو برنامه‌ست؛ اینجا فقط معرفی و فعال‌سازیه.",
+                fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8)
+            )
             Spacer(modifier = Modifier.height(14.dp))
 
             proFeatures.chunked(2).forEach { rowFeatures ->
@@ -306,7 +301,6 @@ fun ProScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     rowFeatures.forEach { feature ->
-                        val isSelected = selected == feature.id
                         Column(
                             modifier = Modifier.weight(1f)
                                 .background(
@@ -315,15 +309,8 @@ fun ProScreen(
                                     ),
                                     RoundedCornerShape(17.dp)
                                 )
-                                .border(
-                                    if (isSelected) 2.dp else 1.dp,
-                                    if (isSelected) Color(0xFF22D3EE) else Color(0xFF0E7490),
-                                    RoundedCornerShape(17.dp)
-                                )
+                                .border(1.dp, Color(0xFF0E7490), RoundedCornerShape(17.dp))
                                 .clip(RoundedCornerShape(17.dp))
-                                .clickable {
-                                    selected = if (isSelected) null else feature.id
-                                }
                                 .padding(12.dp)
                         ) {
                             Text(
@@ -337,53 +324,21 @@ fun ProScreen(
                                 fontSize = 12.sp, color = Color(0xFFCBD5E1), maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            Text(
+                                text = (if (pro || feature.id == "redact") "◆ " else "🔒 ") +
+                                    feature.location,
+                                fontFamily = Estedad, fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (pro || feature.id == "redact") {
+                                    Color(0xFFFACC15)
+                                } else Color(0xFF94A3B8),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                     if (rowFeatures.size == 1) Spacer(modifier = Modifier.weight(1f))
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-            }
-
-            selected?.let { featureId ->
-                Spacer(modifier = Modifier.height(4.dp))
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .onGloballyPositioned { panelTop = it.positionInParent().y }
-                        .shadow(22.dp, RoundedCornerShape(24.dp),
-                            ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
-                        .background(
-                            Brush.linearGradient(listOf(Color(0xF712263F), Color(0xF70B1220))),
-                            RoundedCornerShape(24.dp)
-                        )
-                        .border(1.dp, Color(0x7367E8F9), RoundedCornerShape(24.dp))
-                        .padding(18.dp)
-                ) {
-                    if (!pro && featureId != "redact") {
-                        PanelTitle("این قابلیت پروئه ◆")
-                        Text(
-                            text = "برای استفاده، پرو رو فعال کن. قابلیت‌های اصلی اسنپ‌کپی رایگان می‌مونن.",
-                            fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
-                        )
-                    } else {
-                        when (featureId) {
-                            "vault" -> VaultPanel(records, onChanged)
-                            "export" -> ExportPanel(visible)
-                            "redact" -> RedactPanel(pro)
-                            "reminder" -> ReminderPanel(visible, onChanged)
-                            "tags" -> TagsPanel(visible, onChanged)
-                            "search" -> AdvancedSearchPanel(visible, onApplyFilter)
-                            "folders" -> FoldersPanel(records, onApplyFilter)
-                            "stats" -> StatsPanel(records, monthly = false)
-                            "backup" -> BackupPanel(records, onChanged)
-                            "autodelete" -> AutoDeletePanel()
-                            "share" -> SharePanel(visible)
-                            "contact" -> ContactPanel(visible)
-                            "onthisday" -> OnThisDayPanel(records)
-                            "lock" -> LockPanel()
-                            "monthly" -> StatsPanel(records, monthly = true)
-                        }
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -414,8 +369,51 @@ fun ProScreen(
     }
 }
 
+
+/**
+ * پنل هر قابلیت برای جای درست خودش در برنامه؛ صفحهٔ پرو فقط معرفی و فعال‌سازی است.
+ * رکوردهای خزانه فقط داخل پنل خزانه دیده می‌شوند و بقیهٔ پنل‌ها آن‌ها را نمی‌گیرند.
+ */
 @Composable
-private fun VaultPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
+fun ProFeaturePanel(
+    featureId: String,
+    records: List<RecordsDb.Record>,
+    pro: Boolean,
+    focusValue: String? = null,
+    initialImageUri: String? = null,
+    onChanged: () -> Unit,
+    onApplyFilter: (String, String) -> Unit
+) {
+    val visible = records.filter { !it.vault }
+    if (!pro && featureId != "redact") {
+        PanelTitle("این قابلیت پروئه ◆")
+        Text(
+            text = "برای استفاده، پرو رو فعال کن. قابلیت‌های اصلی اسنپ‌کپی رایگان می‌مونن.",
+            fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+        )
+        return
+    }
+    when (featureId) {
+        "vault" -> VaultPanel(records, onChanged, focusValue)
+        "export" -> ExportPanel(visible)
+        "redact" -> RedactPanel(pro, initialImageUri)
+        "reminder" -> ReminderPanel(visible, onChanged, focusValue)
+        "tags" -> TagsPanel(visible, onChanged, focusValue)
+        "search" -> AdvancedSearchPanel(visible, onApplyFilter)
+        "folders" -> FoldersPanel(records, onApplyFilter)
+        "stats" -> StatsPanel(records, monthly = false)
+        "backup" -> BackupPanel(records, onChanged)
+        "autodelete" -> AutoDeletePanel()
+        "share" -> SharePanel(visible, focusValue)
+        "contact" -> ContactPanel(visible, focusValue)
+        "onthisday" -> OnThisDayPanel(records)
+        "lock" -> LockPanel()
+        "monthly" -> StatsPanel(records, monthly = true)
+    }
+}
+
+@Composable
+private fun VaultPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit, focusValue: String? = null) {
     val context = LocalContext.current
     val prefs = remember { ProState.prefs(context) }
     var pin by remember { mutableStateOf("") }
@@ -474,7 +472,7 @@ private fun VaultPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
     }
     Spacer(modifier = Modifier.height(14.dp))
     PanelTitle("بردن به خزانه")
-    records.filter { !it.vault }.take(8).forEach { record ->
+    records.filter { !it.vault && (focusValue == null || it.value == focusValue) }.take(8).forEach { record ->
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -539,7 +537,7 @@ private fun ExportPanel(records: List<RecordsDb.Record>) {
 }
 
 @Composable
-private fun RedactPanel(pro: Boolean) {
+private fun RedactPanel(pro: Boolean, initialImageUri: String? = null) {
     val context = LocalContext.current
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var boxes by remember { mutableStateOf<List<RectF>>(emptyList()) }
@@ -581,6 +579,35 @@ private fun RedactPanel(pro: Boolean) {
                 }
             } catch (e: Exception) {
                 toast(context, "عکس خوانده نشد")
+            }
+        }
+    }
+    LaunchedEffect(initialImageUri) {
+        if (!initialImageUri.isNullOrBlank() && bitmap == null) {
+            try {
+                val uri = Uri.parse(initialImageUri)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                }
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= 1600 ||
+                    bounds.outHeight / (sample * 2) >= 1600
+                ) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                val loaded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, options)
+                }
+                if (loaded != null) {
+                    val scale = maxOf(loaded.width, loaded.height).toFloat() / 1600f
+                    bitmap = if (scale > 1f) Bitmap.createScaledBitmap(
+                        loaded, (loaded.width / scale).toInt(),
+                        (loaded.height / scale).toInt(), true
+                    ) else loaded
+                    boxes = emptyList()
+                }
+            } catch (e: Exception) {
+                toast(context, "عکس رکورد خوانده نشد؛ خودت انتخابش کن")
             }
         }
     }
@@ -700,13 +727,13 @@ private fun RedactPanel(pro: Boolean) {
 }
 
 @Composable
-private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
+private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit, focusValue: String? = null) {
     val context = LocalContext.current
     PanelTitle("◷ یادآور")
     if (records.isEmpty()) {
         Text(text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1))
     }
-    records.take(8).forEach { record ->
+    records.filter { focusValue == null || it.value == focusValue }.take(8).forEach { record ->
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             RecordLine(record)
             if (record.reminder > System.currentTimeMillis()) {
@@ -746,7 +773,7 @@ private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit
 }
 
 @Composable
-private fun TagsPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
+private fun TagsPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit, focusValue: String? = null) {
     val context = LocalContext.current
     PanelTitle("🏷️ یادداشت و برچسب")
     Text(
@@ -757,7 +784,7 @@ private fun TagsPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
     if (records.isEmpty()) {
         Text(text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1))
     }
-    records.take(8).forEach { record ->
+    records.filter { focusValue == null || it.value == focusValue }.take(8).forEach { record ->
       key(record.value) {
         var tags by remember(record.value) { mutableStateOf(record.tags) }
         var note by remember(record.value) { mutableStateOf(record.note) }
@@ -1059,7 +1086,7 @@ private fun AutoDeletePanel() {
 }
 
 @Composable
-private fun SharePanel(records: List<RecordsDb.Record>) {
+private fun SharePanel(records: List<RecordsDb.Record>, focusValue: String? = null) {
     val context = LocalContext.current
     PanelTitle("✦ اشتراک تمیز")
     Text(
@@ -1070,7 +1097,7 @@ private fun SharePanel(records: List<RecordsDb.Record>) {
     if (records.isEmpty()) {
         Text(text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1))
     }
-    records.take(8).forEach { record ->
+    records.filter { focusValue == null || it.value == focusValue }.take(8).forEach { record ->
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -1084,10 +1111,10 @@ private fun SharePanel(records: List<RecordsDb.Record>) {
 }
 
 @Composable
-private fun ContactPanel(records: List<RecordsDb.Record>) {
+private fun ContactPanel(records: List<RecordsDb.Record>, focusValue: String? = null) {
     val context = LocalContext.current
     val contacts = records.filter {
-        it.kind == "شماره موبایل" || it.category == "چت‌ها"
+        focusValue != null || it.kind == "شماره موبایل" || it.category == "چت‌ها"
     }
     PanelTitle("👤 کپی مخاطب")
     if (contacts.isEmpty()) {
@@ -1096,7 +1123,7 @@ private fun ContactPanel(records: List<RecordsDb.Record>) {
             fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
         )
     }
-    contacts.take(8).forEach { record ->
+    contacts.filter { focusValue == null || it.value == focusValue }.take(8).forEach { record ->
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             RecordLine(record)
             Row(
