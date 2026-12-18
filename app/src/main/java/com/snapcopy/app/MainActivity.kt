@@ -1708,42 +1708,62 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                 }
             }
             Spacer(modifier = Modifier.width(11.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = buildString {
-                        append(
-                            if (record.detail.isNotEmpty() && (record.kind == "شماره کارت" || record.kind == "شماره شبا" || record.kind == "چت")) {
-                                "${record.kind} · ${record.detail}"
-                            } else {
-                                record.kind
-                            }
-                        )
-                        if (record.name.isNotEmpty()) append(" · " + record.name)
-                    },
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = buildString {
+                            append(
+                                if (record.detail.isNotEmpty() && (record.kind == "شماره کارت" || record.kind == "شماره شبا" || record.kind == "چت")) {
+                                    "${record.kind} · ${record.detail}"
+                                } else {
+                                    record.kind
+                                }
+                            )
+                            if (record.name.isNotEmpty()) append(" · " + record.name)
+                        },
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = formatRecordTime(record.time),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    )
+                }
                 Text(
                     text = record.display,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Start,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     style = androidx.compose.ui.text.TextStyle(
                         textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
                     ),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = (if (record.note.isNotEmpty()) record.note + " · " else "") +
-                        formatRecordTime(record.time) +
-                        if (record.sourceApp.isNotEmpty()) " · " + record.sourceApp else "",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
+                val meta = listOf(record.note, record.sourceApp).filter { it.isNotEmpty() }.joinToString(" · ")
+                if (meta.isNotEmpty()) {
+                    Text(
+                        text = meta,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                }
             }
             Box(
                 modifier = Modifier
