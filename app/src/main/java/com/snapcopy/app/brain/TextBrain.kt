@@ -403,7 +403,7 @@ object TextBrain {
                         digitCount in 5..12 &&
                             (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
                     }
-                .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
+                .maxWithOrNull(compareBy({ candidate: String -> candidate.any { it in '۰'..'۹' } }, { candidate: String -> candidate.count { it.isDigit() || it in '۰'..'۹' } }))
                 ?: amountLines
                     .filter { it.contains("تومان") || it.contains("ریال") }
                     .flatMap { line ->
@@ -415,7 +415,15 @@ object TextBrain {
                         digitCount in 5..12 &&
                             (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
                     }
-                .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
+                .maxWithOrNull(compareBy({ candidate: String -> candidate.any { it in '۰'..'۹' } }, { candidate: String -> candidate.count { it.isDigit() || it in '۰'..'۹' } }))
+                // اگر مبلغ فارسی خوانده نشد، مبلغ انگلیسیِ تمیز و کاملِ همان رسید
+                // (مثل 2,750,000) گرفته می‌شود؛ خوشهٔ حرف‌دار حدس زده نمی‌شود.
+                ?: amountLines
+                    .flatMap { line ->
+                        Regex("(?<![0-9A-Za-z])[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])")
+                            .findAll(line).map { it.value }
+                    }
+                    .firstOrNull { it.filter { ch -> ch.isDigit() }.length in 5..10 }
             // بانک رسید همان است که زودتر (بالای رسید) آمده؛
             // اسم بانک رسید بعدی که پایین صفحه نصفه دیده می‌شود نباید برنده شود.
             val bank = (bankNames.values + shabaBankNames.values)

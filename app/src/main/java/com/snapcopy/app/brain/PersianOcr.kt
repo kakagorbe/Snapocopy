@@ -75,10 +75,24 @@ object PersianOcr {
             }
             ready = true
             api.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
-            api.setImage(invertIfDark(bitmap))
+            val prepared = invertIfDark(bitmap)
+            api.setImage(prepared)
             val text = api.utF8Text ?: ""
+            // خواندن دوم با عکس بزرگ‌تر و سیاه‌وسفید؛ عددهای فارسیِ مبلغ
+            // در خواندن اول گاهی گم می‌شوند، این پاس دوم همان‌ها را می‌گیرد.
+            val scaledWidth = (prepared.width * 3) / 2
+            val scaledHeight = (prepared.height * 3) / 2
+            val scaled = Bitmap.createScaledBitmap(prepared, scaledWidth, scaledHeight, true)
+            val gray = Bitmap.createBitmap(scaledWidth, scaledHeight, Bitmap.Config.ARGB_8888)
+            val paint = android.graphics.Paint()
+            paint.colorFilter = android.graphics.ColorMatrixColorFilter(
+                android.graphics.ColorMatrix().apply { setSaturation(0f) }
+            )
+            android.graphics.Canvas(gray).drawBitmap(scaled, 0f, 0f, paint)
+            api.setImage(gray)
+            val secondText = api.utF8Text ?: ""
             api.recycle()
-            text
+            if (secondText.isBlank() || secondText == text) text else text + "\n" + secondText
         } catch (e: Exception) {
             ""
         }
