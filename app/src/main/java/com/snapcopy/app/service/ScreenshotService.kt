@@ -336,6 +336,7 @@ class ScreenshotService : Service() {
             }
         )
         if (foundList.isNotEmpty()) {
+            scheduleAutoDelete(image)
             copyToClipboard(foundList.first())
             notifyCaught(image, foundList.first())
             foundList.forEachIndexed { index, found ->
@@ -353,6 +354,25 @@ class ScreenshotService : Service() {
             // چیزی پیدا نشد؛ اعلان ثابت زودتر به حالت نگهبان برمی‌گردد.
             scheduleWatcherRestore(4000L)
         }
+    }
+
+    // حذف خودکار پرو: اسکرین‌شات اصلی بعد از مدت انتخاب‌شده از گالری پاک می‌شود.
+    private fun scheduleAutoDelete(image: LatestImage) {
+        val prefs = getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("pro_enabled", false)) return
+        if (!prefs.getBoolean("pro_autodelete", false)) return
+        val hours = prefs.getInt("pro_autodelete_hours", 1).coerceIn(1, 168)
+        val uri = ContentUris.withAppendedId(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, image.id
+        )
+        mainHandler.postDelayed({
+            try {
+                contentResolver.delete(uri, null, null)
+                DebugLog.log(this, "اسکرین‌شات اصلی خودکار حذف شد")
+            } catch (e: Exception) {
+                DebugLog.log(this, "حذف خودکار اسکرین‌شات نشد")
+            }
+        }, hours * 3600_000L)
     }
 
     // عکس با کیفیت کافی خوانده می‌شود تا عددهای ریز هم دیده شوند، ولی آن‌قدر بزرگ نیست که کند شود.

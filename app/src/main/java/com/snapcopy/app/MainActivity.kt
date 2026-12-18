@@ -419,11 +419,16 @@ private fun SnapCopyApp(
                     CatchRecord(
                         record.kind, record.value, record.display, record.detail,
                         record.category, record.time, record.imageUri, record.sourceApp,
-                        record.name, record.note
+                        record.name, record.note, record.tags, record.vault, record.reminder
                     )
                 }
             }
-            HomeScreen(
+            var appUnlocked by remember { mutableStateOf(false) }
+            if (prefs.getBoolean("app_lock", false) &&
+                com.snapcopy.app.pro.ProState.isPro(context) && !appUnlocked
+            ) {
+                com.snapcopy.app.pro.AppLockScreen { appUnlocked = true }
+            } else HomeScreen(
                 watcherActive = essentialGranted && watcherEnabled,
                 watcherEnabled = watcherEnabled,
                 watcherPaused = watcherPaused,
@@ -1114,7 +1119,10 @@ private data class CatchRecord(
     val imageUri: String = "",
     val sourceApp: String = "",
     val name: String = "",
-    val note: String = ""
+    val note: String = "",
+    val tags: String = "",
+    val vault: Boolean = false,
+    val reminder: Long = 0L
 )
 
 private fun parseRecords(json: String?): List<CatchRecord> {
@@ -1359,7 +1367,8 @@ private fun HomeScreen(
         }
     }.joinToString("").replace(" ", "")
     val visibleRecords = localRecords.filter { record ->
-        (selectedCategory == "همه" || record.category == selectedCategory) &&
+        !record.vault &&
+            (selectedCategory == "همه" || record.category == selectedCategory) &&
             (debouncedQuery.isBlank() ||
                 record.kind.contains(debouncedQuery) ||
                 record.detail.contains(debouncedQuery) ||
@@ -1367,13 +1376,16 @@ private fun HomeScreen(
                 record.value.contains(digitQuery) ||
                 record.sourceApp.contains(debouncedQuery) ||
                 record.name.contains(debouncedQuery) ||
+                record.tags.contains(debouncedQuery) ||
                 record.note.contains(debouncedQuery))
     }
     val context = LocalContext.current
     var drawerOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var proOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
+    BackHandler(enabled = proOpen) { proOpen = false }
     deleting?.let { record ->
         Dialog(
             onDismissRequest = { deleting = null },
@@ -1486,6 +1498,7 @@ private fun HomeScreen(
     editing?.let { record ->
         var nameText by remember(record.value) { mutableStateOf(record.name) }
         var noteText by remember(record.value) { mutableStateOf(record.note) }
+        var tagsText by remember(record.value) { mutableStateOf(record.tags) }
         Dialog(
             onDismissRequest = { editing = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1633,6 +1646,28 @@ private fun HomeScreen(
                                 .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(18.dp))
                                 .padding(horizontal = 14.dp, vertical = 13.dp)
                         )
+                        if (com.snapcopy.app.pro.ProState.isPro(context)) {
+                            Spacer(modifier = Modifier.height(18.dp))
+                            Text(
+                                text = "برچسب‌ها ◆", fontFamily = Estedad, fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold, color = Color(0xFFFACC15)
+                            )
+                            BasicTextField(
+                                value = tagsText,
+                                onValueChange = { tagsText = it },
+                                singleLine = true,
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    fontSize = 14.sp, fontFamily = Estedad,
+                                    fontWeight = FontWeight.Bold, color = Color.White
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                                    .padding(top = 9.dp)
+                                    .background(Color(0xFF0B1220), RoundedCornerShape(18.dp))
+                                    .border(1.dp, Color(0x66FACC15), RoundedCornerShape(18.dp))
+                                    .padding(horizontal = 14.dp, vertical = 13.dp)
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1644,11 +1679,17 @@ private fun HomeScreen(
                                     RoundedCornerShape(99.dp)
                                 )
                                 .clickable {
-                                    com.snapcopy.app.data.RecordsDb(context)
-                                        .updateNameNote(record.value, nameText.trim(), noteText.trim())
+                                    val editDb = com.snapcopy.app.data.RecordsDb(context)
+                                    editDb.updateNameNote(record.value, nameText.trim(), noteText.trim())
+                                    if (com.snapcopy.app.pro.ProState.isPro(context)) {
+                                        editDb.updateTags(record.value, tagsText.trim())
+                                    }
                                     localRecords = localRecords.map {
                                         if (it.value == record.value) {
-                                            it.copy(name = nameText.trim(), note = noteText.trim())
+                                            it.copy(
+                                                name = nameText.trim(), note = noteText.trim(),
+                                                tags = tagsText.trim()
+                                            )
                                         } else it
                                     }
                                     editing = null
@@ -2342,7 +2383,7 @@ private fun HomeScreen(
                 }
                 DrawerItem("diamond", "اشتراک پرو", "امکانات کامل اسنپ‌کپی", highlighted = true) {
                     drawerOpen = false
-                    Toast.makeText(context, "اسنپ‌کپی پرو به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
+                    proOpen = true
                 }
                 DrawerItem("info", "درباره", "نسخه و معرفی برنامه") {
                     drawerOpen = false
@@ -2356,6 +2397,33 @@ private fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (proOpen) {
+        com.snapcopy.app.pro.ProScreen(
+            records = localRecords.map { record ->
+                com.snapcopy.app.data.RecordsDb.Record(
+                    record.kind, record.value, record.display, record.detail,
+                    record.category, record.time, record.imageUri, record.sourceApp,
+                    record.name, record.note, record.tags, record.vault, record.reminder
+                )
+            },
+            onClose = { proOpen = false },
+            onChanged = {
+                localRecords = com.snapcopy.app.data.RecordsDb(context).all().map { record ->
+                    CatchRecord(
+                        record.kind, record.value, record.display, record.detail,
+                        record.category, record.time, record.imageUri, record.sourceApp,
+                        record.name, record.note, record.tags, record.vault, record.reminder
+                    )
+                }
+            },
+            onApplyFilter = { query, category ->
+                searchQuery = query
+                selectedCategory = category
+                proOpen = false
+            }
+        )
     }
 
     if (settingsOpen) {
@@ -2805,7 +2873,11 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                     ),
                     color = Color.White
                 )
-                val meta = listOf(record.note, record.sourceApp).filter { it.isNotEmpty() }.joinToString(" · ")
+                val meta = listOf(
+                    record.note,
+                    if (record.tags.isNotEmpty()) "🏷️ " + record.tags else "",
+                    record.sourceApp
+                ).filter { it.isNotEmpty() }.joinToString(" · ")
                 if (meta.isNotEmpty()) {
                     Text(
                         text = meta,

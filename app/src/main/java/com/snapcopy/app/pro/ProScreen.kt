@@ -1,0 +1,1191 @@
+package com.snapcopy.app.pro
+
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.RectF
+import android.net.Uri
+import android.provider.ContactsContract
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.snapcopy.app.data.RecordsDb
+import com.snapcopy.app.ui.theme.Estedad
+import java.util.Calendar
+
+private data class ProFeature(
+    val id: String,
+    val icon: String,
+    val title: String,
+    val subtitle: String
+)
+
+// ظاهر تأییدشده: جمع‌وجور، آیکون ترکیبی خطی و ایموجی، زیرمتن برای هر قابلیت.
+private val proFeatures = listOf(
+    ProFeature("vault", "🔐", "خزانه امن", "قفل و رمزنگاری"),
+    ProFeature("export", "📄", "اکسل و پی‌دی‌اف", "خروجی مرتب"),
+    ProFeature("redact", "🫥", "محو اطلاعات", "حریم خصوصی"),
+    ProFeature("reminder", "◷", "یادآور", "سر وقت"),
+    ProFeature("tags", "🏷️", "یادداشت و برچسب", "مرتب و سریع"),
+    ProFeature("search", "⌕", "جستجوی پیشرفته", "همه‌چیز"),
+    ProFeature("folders", "🗂️", "پوشه هوشمند", "خودکار"),
+    ProFeature("stats", "📊", "آمار خرج‌ها", "گزارش روشن"),
+    ProFeature("backup", "💾", "پشتیبان‌گیری", "امن و کامل"),
+    ProFeature("autodelete", "🧹", "حذف خودکار", "گالری تمیز"),
+    ProFeature("share", "✦", "اشتراک تمیز", "بدون اضافه"),
+    ProFeature("contact", "👤", "کپی مخاطب", "سریع"),
+    ProFeature("onthisday", "🗓️", "خاطره امروز", "یادآوری"),
+    ProFeature("lock", "🔒", "قفل برنامه", "اثر انگشت"),
+    ProFeature("monthly", "📈", "گزارش ماهانه", "خلاصه کامل")
+)
+
+@Composable
+private fun ProButton(text: String, primary: Boolean = true, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .then(
+                if (primary) Modifier.background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF0891B2), Color(0xFF22D3EE), Color(0xFF22C55E))
+                    ),
+                    RoundedCornerShape(99.dp)
+                ) else Modifier.border(1.dp, Color(0xFF475569), RoundedCornerShape(99.dp))
+            )
+            .clip(RoundedCornerShape(99.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text, fontFamily = Estedad, fontSize = 14.sp,
+            fontWeight = FontWeight.Bold, color = Color.White
+        )
+    }
+}
+
+@Composable
+private fun ProField(
+    value: String,
+    hint: String,
+    numeric: Boolean = false,
+    onChange: (String) -> Unit
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text
+        ),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
+        textStyle = TextStyle(
+            fontSize = 14.sp, fontFamily = Estedad,
+            fontWeight = FontWeight.Bold, color = Color.White
+        ),
+        modifier = Modifier.fillMaxWidth()
+            .background(Color(0xFF0B1220), RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        decorationBox = { inner ->
+            if (value.isEmpty()) {
+                Text(text = hint, fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFF94A3B8))
+            }
+            inner()
+        }
+    )
+}
+
+@Composable
+private fun ProChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text = text, fontFamily = Estedad, fontSize = 12.5.sp,
+        fontWeight = FontWeight.Bold,
+        color = if (selected) Color.White else Color(0xFFCBD5E1),
+        modifier = Modifier
+            .background(
+                if (selected) Color(0xFF0891B2) else Color(0x1F94A3B8),
+                RoundedCornerShape(99.dp)
+            )
+            .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(99.dp))
+            .clip(RoundedCornerShape(99.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    )
+}
+
+@Composable
+private fun PanelTitle(text: String) {
+    Text(
+        text = text, fontFamily = Estedad, fontSize = 16.sp,
+        fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9)
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+}
+
+@Composable
+private fun RecordLine(record: RecordsDb.Record) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Text(
+            text = record.kind +
+                if (record.detail.isNotBlank()) " · " + record.detail else "",
+            fontFamily = Estedad, fontSize = 13.sp,
+            fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1
+        )
+        Text(
+            text = record.display, fontFamily = Estedad, fontSize = 12.5.sp,
+            color = Color(0xFFCBD5E1), maxLines = 1
+        )
+    }
+}
+
+private fun toast(context: Context, text: String) {
+    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+}
+
+@Composable
+fun ProScreen(
+    records: List<RecordsDb.Record>,
+    onClose: () -> Unit,
+    onChanged: () -> Unit,
+    onApplyFilter: (String, String) -> Unit
+) {
+    val context = LocalContext.current
+    var pro by remember { mutableStateOf(ProState.isPro(context)) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    val visible = records.filter { !it.vault }
+
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFF164E63), Color(0xFF0B1220)),
+                    center = Offset(900f, 0f), radius = 1400f
+                )
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .widthIn(max = 560.dp)
+                .align(Alignment.TopCenter)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "اشتراک پرو", fontFamily = Estedad, fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold, color = Color.White
+                    )
+                    Text(
+                        text = "همه امکانات کامل اسنپ‌کپی", fontFamily = Estedad,
+                        fontSize = 13.sp, color = Color(0xFFCBD5E1)
+                    )
+                }
+                Box(
+                    modifier = Modifier.size(54.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(
+                            color = Color(0xFFFACC15),
+                            radius = size.minDimension / 2f - 2.dp.toPx(),
+                            style = Stroke(
+                                width = 1.8.dp.toPx(),
+                                pathEffect = androidx.compose.ui.graphics.PathEffect
+                                    .dashPathEffect(floatArrayOf(8f, 7f))
+                            )
+                        )
+                    }
+                    Text(text = "◆", fontSize = 28.sp, color = Color(0xFFFACC15))
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (pro) "● پرو فعاله" else "○ پرو فعال نیست؛ محو اطلاعات روزی ۲ بار رایگانه",
+                fontFamily = Estedad, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                color = if (pro) Color(0xFF4ADE80) else Color(0xFFFBBF24)
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+
+            proFeatures.chunked(2).forEach { rowFeatures ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowFeatures.forEach { feature ->
+                        val isSelected = selected == feature.id
+                        Column(
+                            modifier = Modifier.weight(1f)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0x3322D3EE), Color(0x1F22C55E))
+                                    ),
+                                    RoundedCornerShape(17.dp)
+                                )
+                                .border(
+                                    if (isSelected) 2.dp else 1.dp,
+                                    if (isSelected) Color(0xFF22D3EE) else Color(0xFF0E7490),
+                                    RoundedCornerShape(17.dp)
+                                )
+                                .clip(RoundedCornerShape(17.dp))
+                                .clickable {
+                                    selected = if (isSelected) null else feature.id
+                                }
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = feature.icon + " " + feature.title,
+                                fontFamily = Estedad, fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold, color = Color.White,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = feature.subtitle, fontFamily = Estedad,
+                                fontSize = 12.sp, color = Color(0xFFCBD5E1), maxLines = 1
+                            )
+                        }
+                    }
+                    if (rowFeatures.size == 1) Spacer(modifier = Modifier.weight(1f))
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            selected?.let { featureId ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .shadow(22.dp, RoundedCornerShape(24.dp),
+                            ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
+                        .background(
+                            Brush.linearGradient(listOf(Color(0xF712263F), Color(0xF70B1220))),
+                            RoundedCornerShape(24.dp)
+                        )
+                        .border(1.dp, Color(0x7367E8F9), RoundedCornerShape(24.dp))
+                        .padding(18.dp)
+                ) {
+                    if (!pro && featureId != "redact") {
+                        PanelTitle("این قابلیت پروئه ◆")
+                        Text(
+                            text = "برای استفاده، پرو رو فعال کن. قابلیت‌های اصلی اسنپ‌کپی رایگان می‌مونن.",
+                            fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+                        )
+                    } else {
+                        when (featureId) {
+                            "vault" -> VaultPanel(records, onChanged)
+                            "export" -> ExportPanel(visible)
+                            "redact" -> RedactPanel(pro)
+                            "reminder" -> ReminderPanel(visible, onChanged)
+                            "tags" -> TagsPanel(visible, onChanged)
+                            "search" -> AdvancedSearchPanel(visible, onApplyFilter)
+                            "folders" -> FoldersPanel(records, onApplyFilter)
+                            "stats" -> StatsPanel(records, monthly = false)
+                            "backup" -> BackupPanel(records, onChanged)
+                            "autodelete" -> AutoDeletePanel()
+                            "share" -> SharePanel(visible)
+                            "contact" -> ContactPanel(visible)
+                            "onthisday" -> OnThisDayPanel(records)
+                            "lock" -> LockPanel()
+                            "monthly" -> StatsPanel(records, monthly = true)
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            if (!pro) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ProButton("فعال کردن پرو") {
+                        // فعال‌سازی آزمایشی تا فاز هشتم و لایسنس واقعی؛
+                        // قیمت: ماهانه ۴۹٬۰۰۰ تومان، مادام‌العمر ۱۹۹٬۰۰۰ تومان.
+                        ProState.setPro(context, true)
+                        pro = true
+                        toast(context, "پرو فعال شد ◆")
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "ماهانه ۴۹٬۰۰۰ تومان · مادام‌العمر ۱۹۹٬۰۰۰ تومان",
+                    fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8),
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                )
+            }
+            TextButton(
+                onClick = onClose,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)
+            ) {
+                Text(text = "بستن", fontFamily = Estedad, color = Color(0xFF94A3B8))
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { ProState.prefs(context) }
+    var pin by remember { mutableStateOf("") }
+    var unlocked by remember { mutableStateOf(false) }
+    val hasPin = prefs.getString("vault_pin_hash", null) != null
+    PanelTitle("🔐 خزانه امن")
+    if (!unlocked) {
+        Text(
+            text = if (hasPin) "رمز خزانه رو بزن" else "یه رمز برای خزانه انتخاب کن",
+            fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        ProField(pin, "رمز عددی", numeric = true) { pin = it.filter { ch -> ch.isDigit() }.take(8) }
+        Spacer(modifier = Modifier.height(12.dp))
+        ProButton(if (hasPin) "باز کردن خزانه" else "ساختن خزانه") {
+            if (pin.length < 4) {
+                toast(context, "رمز حداقل ۴ رقم باشه")
+            } else if (!hasPin) {
+                prefs.edit().putString("vault_pin_hash", VaultCrypto.hashPin(pin)).apply()
+                unlocked = true
+                toast(context, "خزانه ساخته شد")
+            } else if (prefs.getString("vault_pin_hash", "") == VaultCrypto.hashPin(pin)) {
+                unlocked = true
+            } else {
+                toast(context, "رمز اشتباهه")
+            }
+            pin = ""
+        }
+        return
+    }
+    val vaultRecords = records.filter { it.vault }
+    Text(
+        text = "رکوردهای خزانه رمزنگاری شدن و تو لیست اصلی دیده نمی‌شن.",
+        fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8)
+    )
+    Spacer(modifier = Modifier.height(10.dp))
+    if (vaultRecords.isEmpty()) {
+        Text(text = "خزانه خالیه", fontFamily = Estedad, color = Color(0xFFCBD5E1))
+    }
+    vaultRecords.take(10).forEach { record ->
+        val plain = remember(record.value) { ProEngine.decrypted(record) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) { RecordLine(plain) }
+            ProButton("بیرون بیار", primary = false) {
+                if (ProEngine.removeFromVault(context, record)) {
+                    toast(context, "از خزانه بیرون اومد")
+                    onChanged()
+                }
+            }
+        }
+    }
+    Spacer(modifier = Modifier.height(14.dp))
+    PanelTitle("بردن به خزانه")
+    records.filter { !it.vault }.take(8).forEach { record ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) { RecordLine(record) }
+            ProButton("خزانه") {
+                if (ProEngine.moveToVault(context, record)) {
+                    toast(context, "رفت تو خزانه 🔐")
+                    onChanged()
+                } else {
+                    toast(context, "نشد، دوباره تلاش کن")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExportPanel(records: List<RecordsDb.Record>) {
+    val context = LocalContext.current
+    PanelTitle("📄 اکسل و پی‌دی‌اف")
+    Text(
+        text = "همه رکوردها مرتب خروجی گرفته و تو دانلودها ذخیره می‌شن.",
+        fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+    )
+    Spacer(modifier = Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ProButton("خروجی اکسل") {
+            val uri = ProEngine.exportExcel(context, records)
+            if (uri != null) {
+                toast(context, "اکسل ذخیره شد")
+                ProEngine.shareFile(
+                    context, uri,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                )
+            } else toast(context, "خروجی اکسل نشد")
+        }
+        ProButton("خروجی پی‌دی‌اف") {
+            val uri = ProEngine.exportPdf(context, records)
+            if (uri != null) {
+                toast(context, "پی‌دی‌اف ذخیره شد")
+                ProEngine.shareFile(context, uri, "application/pdf")
+            } else toast(context, "خروجی پی‌دی‌اف نشد")
+        }
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+    ProButton("فقط رسیدها", primary = false) {
+        val receipts = records.filter { it.category == "رسید بانکی" }
+        val uri = ProEngine.exportExcel(context, receipts)
+        if (uri != null) {
+            toast(context, "اکسل رسیدها ذخیره شد")
+            ProEngine.shareFile(
+                context, uri,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            )
+        } else toast(context, "خروجی نشد")
+    }
+}
+
+@Composable
+private fun RedactPanel(pro: Boolean) {
+    val context = LocalContext.current
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var boxes by remember { mutableStateOf<List<RectF>>(emptyList()) }
+    var current by remember { mutableStateOf<RectF?>(null) }
+    var imageSize by remember { mutableStateOf(IntSize.Zero) }
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val loaded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+                if (loaded != null) {
+                    val maxSide = 1600
+                    val scale = maxOf(loaded.width, loaded.height).toFloat() / maxSide
+                    bitmap = if (scale > 1f) {
+                        Bitmap.createScaledBitmap(
+                            loaded,
+                            (loaded.width / scale).toInt(),
+                            (loaded.height / scale).toInt(),
+                            true
+                        )
+                    } else loaded
+                    boxes = emptyList()
+                }
+            } catch (e: Exception) {
+                toast(context, "عکس خوانده نشد")
+            }
+        }
+    }
+    PanelTitle("🫥 محو اطلاعات")
+    Text(
+        text = if (pro) "عکس رو انتخاب کن و روی بخش حساس بکش تا محو بشه."
+        else "رایگان روزی ۲ بار؛ پرو نامحدود. عکس رو انتخاب کن و روی بخش حساس بکش.",
+        fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+    )
+    Spacer(modifier = Modifier.height(12.dp))
+    ProButton("انتخاب عکس") { picker.launch("image/*") }
+    val bmp = bitmap
+    if (bmp != null) {
+        Spacer(modifier = Modifier.height(14.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(max = 420.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(18.dp))
+                .onSizeChanged { imageSize = it }
+                .pointerInput(bmp) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            val x = offset.x / size.width
+                            val y = offset.y / size.height
+                            current = RectF(x, y, x, y)
+                        },
+                        onDrag = { change, _ ->
+                            val start = current ?: return@detectDragGestures
+                            val x = (change.position.x / size.width).coerceIn(0f, 1f)
+                            val y = (change.position.y / size.height).coerceIn(0f, 1f)
+                            current = RectF(start.left, start.top, x, y)
+                        },
+                        onDragEnd = {
+                            current?.let { box ->
+                                val normalized = RectF(
+                                    minOf(box.left, box.right), minOf(box.top, box.bottom),
+                                    maxOf(box.left, box.right), maxOf(box.top, box.bottom)
+                                )
+                                if (normalized.width() > 0.02f && normalized.height() > 0.01f) {
+                                    boxes = boxes + normalized
+                                }
+                            }
+                            current = null
+                        },
+                        onDragCancel = { current = null }
+                    )
+                }
+        ) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxWidth().height(360.dp)
+            )
+            Canvas(modifier = Modifier.fillMaxWidth().height(360.dp)) {
+                val all = boxes + listOfNotNull(current)
+                all.forEach { box ->
+                    drawRect(
+                        color = Color(0x6622D3EE),
+                        topLeft = Offset(
+                            minOf(box.left, box.right) * size.width,
+                            minOf(box.top, box.bottom) * size.height
+                        ),
+                        size = Size(
+                            kotlin.math.abs(box.right - box.left) * size.width,
+                            kotlin.math.abs(box.bottom - box.top) * size.height
+                        )
+                    )
+                    drawRect(
+                        color = Color(0xFF22D3EE),
+                        topLeft = Offset(
+                            minOf(box.left, box.right) * size.width,
+                            minOf(box.top, box.bottom) * size.height
+                        ),
+                        size = Size(
+                            kotlin.math.abs(box.right - box.left) * size.width,
+                            kotlin.math.abs(box.bottom - box.top) * size.height
+                        ),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProButton("محو و ذخیره") {
+                if (boxes.isEmpty()) {
+                    toast(context, "اول روی بخش حساس بکش")
+                    return@ProButton
+                }
+                val prefs = ProState.prefs(context)
+                val today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+                val usedDay = prefs.getInt("redact_day", -1)
+                val used = if (usedDay == today) prefs.getInt("redact_count", 0) else 0
+                if (!pro && used >= 2) {
+                    toast(context, "سهم رایگان امروز تموم شد؛ پرو نامحدوده ◆")
+                    return@ProButton
+                }
+                val cleaned = ProEngine.redactBitmap(bmp, boxes)
+                val uri = ProEngine.saveBitmap(context, cleaned)
+                if (uri != null) {
+                    prefs.edit().putInt("redact_day", today)
+                        .putInt("redact_count", used + 1).apply()
+                    toast(context, "عکس تمیز ذخیره شد")
+                    ProEngine.shareFile(context, uri, "image/jpeg")
+                } else toast(context, "ذخیره نشد")
+            }
+            ProButton("پاک کردن انتخاب", primary = false) { boxes = emptyList() }
+        }
+    }
+}
+
+@Composable
+private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    PanelTitle("◷ یادآور")
+    if (records.isEmpty()) {
+        Text(text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1))
+    }
+    records.take(8).forEach { record ->
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            RecordLine(record)
+            if (record.reminder > System.currentTimeMillis()) {
+                Text(
+                    text = "⏰ یادآور فعاله",
+                    fontFamily = Estedad, fontSize = 12.sp, color = Color(0xFF4ADE80)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProChip("۱ ساعت دیگه", false) {
+                    ProEngine.scheduleReminder(
+                        context, record, System.currentTimeMillis() + 3600_000L
+                    )
+                    toast(context, "یادآور گذاشته شد ⏰")
+                    onChanged()
+                }
+                ProChip("فردا همین وقت", false) {
+                    ProEngine.scheduleReminder(
+                        context, record, System.currentTimeMillis() + 24 * 3600_000L
+                    )
+                    toast(context, "یادآور گذاشته شد ⏰")
+                    onChanged()
+                }
+                if (record.reminder > 0) {
+                    ProChip("لغو", false) {
+                        ProEngine.cancelReminder(context, record)
+                        toast(context, "یادآور لغو شد")
+                        onChanged()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TagsPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    PanelTitle("🏷️ یادداشت و برچسب")
+    Text(
+        text = "برچسب‌ها با ویرگول جدا بشن؛ تو جستجو و پوشه هوشمند هم میان.",
+        fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8)
+    )
+    Spacer(modifier = Modifier.height(10.dp))
+    if (records.isEmpty()) {
+        Text(text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1))
+    }
+    records.take(8).forEach { record ->
+        var tags by remember(record.value) { mutableStateOf(record.tags) }
+        var note by remember(record.value) { mutableStateOf(record.note) }
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+            RecordLine(record)
+            ProField(note, "یادداشت") { note = it }
+            Spacer(modifier = Modifier.height(7.dp))
+            ProField(tags, "برچسب‌ها؛ مثلاً: مهم، کاری") { tags = it }
+            Spacer(modifier = Modifier.height(8.dp))
+            ProButton("ذخیره") {
+                val db = RecordsDb(context)
+                db.updateNameNote(record.value, record.name, note.trim())
+                db.updateTags(record.value, tags.trim())
+                toast(context, "ذخیره شد")
+                onChanged()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdvancedSearchPanel(
+    records: List<RecordsDb.Record>,
+    onApplyFilter: (String, String) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("همه") }
+    var period by remember { mutableStateOf("همه") }
+    var minAmount by remember { mutableStateOf("") }
+    var maxAmount by remember { mutableStateOf("") }
+    val categories = listOf("همه", "رسید بانکی", "شماره کارت", "چت‌ها", "کد رهگیری", "شماره موبایل", "متفرقه")
+    val periods = listOf("همه", "امروز", "این هفته", "این ماه")
+    val now = System.currentTimeMillis()
+    val results = records.filter { record ->
+        val periodOk = when (period) {
+            "امروز" -> now - record.time < 24 * 3600_000L
+            "این هفته" -> now - record.time < 7 * 24 * 3600_000L
+            "این ماه" -> now - record.time < 30L * 24 * 3600_000L
+            else -> true
+        }
+        val amount = ProEngine.amountOf(record)
+        val min = minAmount.filter { it.isDigit() }.toLongOrNull()
+        val max = maxAmount.filter { it.isDigit() }.toLongOrNull()
+        val amountOk = (min == null || (amount != null && amount >= min)) &&
+            (max == null || (amount != null && amount <= max))
+        (category == "همه" || record.category == category) && periodOk && amountOk &&
+            (query.isBlank() ||
+                record.kind.contains(query) || record.detail.contains(query) ||
+                record.display.contains(query) || record.value.contains(query) ||
+                record.name.contains(query) || record.note.contains(query) ||
+                record.tags.contains(query) || record.sourceApp.contains(query))
+    }
+    PanelTitle("⌕ جستجوی پیشرفته")
+    ProField(query, "نام، مبلغ، شماره، برچسب…") { query = it }
+    Spacer(modifier = Modifier.height(10.dp))
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState())
+    ) {
+        categories.take(4).forEach { item ->
+            ProChip(item, category == item) { category = item }
+        }
+    }
+    Spacer(modifier = Modifier.height(7.dp))
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState())
+    ) {
+        categories.drop(4).forEach { item ->
+            ProChip(item, category == item) { category = item }
+        }
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState())
+    ) {
+        periods.forEach { item -> ProChip(item, period == item) { period = item } }
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
+            ProField(minAmount, "حداقل مبلغ", numeric = true) { minAmount = it }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            ProField(maxAmount, "حداکثر مبلغ", numeric = true) { maxAmount = it }
+        }
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+    Text(
+        text = "${ProEngine.faDigits(results.size.toString())} نتیجه پیدا شد",
+        fontFamily = Estedad, fontWeight = FontWeight.Bold, color = Color(0xFF4ADE80)
+    )
+    results.take(6).forEach { RecordLine(it) }
+    Spacer(modifier = Modifier.height(10.dp))
+    ProButton("نمایش تو لیست اصلی") { onApplyFilter(query, category) }
+}
+
+@Composable
+private fun FoldersPanel(
+    records: List<RecordsDb.Record>,
+    onApplyFilter: (String, String) -> Unit
+) {
+    val folders = remember(records) { ProEngine.smartFolders(records) }
+    PanelTitle("🗂️ پوشه هوشمند")
+    if (folders.isEmpty()) {
+        Text(
+            text = "هنوز پوشه‌ای ساخته نشده؛ چند اسکرین‌شات بگیر تا خودکار دسته‌بندی بشن.",
+            fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+        )
+    }
+    folders.forEach { folder ->
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .padding(vertical = 5.dp)
+                .background(Color(0x1F22D3EE), RoundedCornerShape(16.dp))
+                .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { onApplyFilter(folder.query, folder.category) }
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = folder.title, fontFamily = Estedad, fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1
+                )
+                Text(
+                    text = folder.subtitle, fontFamily = Estedad, fontSize = 12.sp,
+                    color = Color(0xFF94A3B8)
+                )
+            }
+            Text(
+                text = ProEngine.faDigits(folder.count.toString()) + " مورد",
+                fontFamily = Estedad, fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatsPanel(records: List<RecordsDb.Record>, monthly: Boolean) {
+    val context = LocalContext.current
+    val stats = remember(records) { ProEngine.stats(records) }
+    PanelTitle(if (monthly) "📈 گزارش ماهانه" else "📊 آمار خرج‌ها")
+    val rows = listOf(
+        "جمع خرج این ماه" to ProEngine.faNumber(stats.monthTotal) + " تومان",
+        "رسیدهای این ماه" to ProEngine.faDigits(stats.monthCount.toString()) + " مورد",
+        "جمع همه رسیدها" to ProEngine.faNumber(stats.total) + " تومان",
+        "میانگین هر رسید" to ProEngine.faNumber(stats.average) + " تومان",
+        "بیشترین بانک" to stats.topBank
+    )
+    rows.forEach { (label, value) ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = label, fontFamily = Estedad, fontSize = 13.5.sp, color = Color(0xFFCBD5E1))
+            Text(
+                text = value, fontFamily = Estedad, fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold, color = Color.White
+            )
+        }
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+    val maxMonth = stats.byMonth.maxOfOrNull { it.second }?.coerceAtLeast(1L) ?: 1L
+    stats.byMonth.forEach { (label, sum) ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label, fontFamily = Estedad, fontSize = 11.5.sp,
+                color = Color(0xFF94A3B8), modifier = Modifier.width(64.dp)
+            )
+            Box(
+                modifier = Modifier.weight(1f).height(14.dp)
+                    .background(Color(0x1F94A3B8), RoundedCornerShape(99.dp))
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(
+                        (sum.toFloat() / maxMonth.toFloat()).coerceIn(0.02f, 1f)
+                    ).height(14.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF0891B2), Color(0xFF22C55E))
+                            ),
+                            RoundedCornerShape(99.dp)
+                        )
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = ProEngine.faNumber(sum), fontFamily = Estedad, fontSize = 11.5.sp,
+                color = Color(0xFFCBD5E1)
+            )
+        }
+    }
+    if (monthly) {
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProButton("اشتراک گزارش") {
+                ProEngine.shareText(context, ProEngine.monthlySummary(records))
+            }
+            ProButton("پی‌دی‌اف گزارش", primary = false) {
+                val uri = ProEngine.exportPdf(context, records, "گزارش ماهانه اسنپ‌کپی")
+                if (uri != null) {
+                    toast(context, "گزارش ذخیره شد")
+                    ProEngine.shareFile(context, uri, "application/pdf")
+                } else toast(context, "گزارش نشد")
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val importer = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()
+                    ?.use { it.readText() } ?: ""
+                val added = ProEngine.restoreBackup(context, text)
+                toast(
+                    context,
+                    if (added > 0) "${ProEngine.faDigits(added.toString())} رکورد برگشت"
+                    else "رکورد تازه‌ای برنگشت"
+                )
+                onChanged()
+            } catch (e: Exception) {
+                toast(context, "فایل پشتیبان خوانده نشد")
+            }
+        }
+    }
+    PanelTitle("💾 پشتیبان‌گیری")
+    Text(
+        text = "از همه رکوردها و تنظیمات پرو یه فایل امن ساخته می‌شه؛ هر وقت خواستی برگردونش.",
+        fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+    )
+    Spacer(modifier = Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ProButton("ساختن پشتیبان") {
+            val uri = ProEngine.saveBackup(context, records)
+            if (uri != null) {
+                toast(context, "پشتیبان ذخیره شد")
+                ProEngine.shareFile(context, uri, "application/json")
+            } else toast(context, "پشتیبان نشد")
+        }
+        ProButton("برگرداندن", primary = false) {
+            importer.launch(arrayOf("application/json", "text/plain", "*/*"))
+        }
+    }
+}
+
+@Composable
+private fun AutoDeletePanel() {
+    val context = LocalContext.current
+    val prefs = remember { ProState.prefs(context) }
+    var enabled by remember { mutableStateOf(prefs.getBoolean("pro_autodelete", false)) }
+    var hours by remember { mutableStateOf(prefs.getInt("pro_autodelete_hours", 1)) }
+    PanelTitle("🧹 حذف خودکار")
+    Text(
+        text = "اسکرین‌شات اصلی بعد از شکار، خودکار از گالری پاک می‌شه تا گالری تمیز بمونه. رکوردش تو اسنپ‌کپی می‌مونه.",
+        fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+    )
+    Spacer(modifier = Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ProChip(if (enabled) "● روشنه" else "○ خاموشه", enabled) {
+            enabled = !enabled
+            prefs.edit().putBoolean("pro_autodelete", enabled).apply()
+            toast(context, if (enabled) "حذف خودکار روشن شد" else "حذف خودکار خاموش شد")
+        }
+        listOf(1, 6, 24).forEach { value ->
+            ProChip(
+                ProEngine.faDigits(value.toString()) + " ساعت",
+                hours == value
+            ) {
+                hours = value
+                prefs.edit().putInt("pro_autodelete_hours", value).apply()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharePanel(records: List<RecordsDb.Record>) {
+    val context = LocalContext.current
+    PanelTitle("✦ اشتراک تمیز")
+    Text(
+        text = "وسط شماره‌های بلند پوشیده می‌شه تا با خیال راحت بفرستی.",
+        fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8)
+    )
+    Spacer(modifier = Modifier.height(10.dp))
+    if (records.isEmpty()) {
+        Text(text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1))
+    }
+    records.take(8).forEach { record ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) { RecordLine(record) }
+            ProButton("اشتراک") {
+                ProEngine.shareText(context, ProEngine.cleanShareText(record))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContactPanel(records: List<RecordsDb.Record>) {
+    val context = LocalContext.current
+    val contacts = records.filter {
+        it.kind == "شماره موبایل" || it.category == "چت‌ها"
+    }
+    PanelTitle("👤 کپی مخاطب")
+    if (contacts.isEmpty()) {
+        Text(
+            text = "هنوز شماره موبایل یا چتی شکار نشده.",
+            fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+        )
+    }
+    contacts.take(8).forEach { record ->
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            RecordLine(record)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProChip("کپی مخاطب", false) {
+                    ProEngine.copyText(context, "مخاطب", ProEngine.contactText(record))
+                    toast(context, "مخاطب کپی شد")
+                }
+                if (record.kind == "شماره موبایل") {
+                    ProChip("افزودن به مخاطب‌ها", false) {
+                        try {
+                            val intent = Intent(
+                                Intent.ACTION_INSERT,
+                                ContactsContract.Contacts.CONTENT_URI
+                            ).apply {
+                                putExtra(
+                                    ContactsContract.Intents.Insert.NAME,
+                                    record.name.ifBlank { record.detail }
+                                )
+                                putExtra(
+                                    ContactsContract.Intents.Insert.PHONE,
+                                    record.value
+                                )
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            toast(context, "مخاطب‌ها باز نشد")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnThisDayPanel(records: List<RecordsDb.Record>) {
+    val context = LocalContext.current
+    val memories = remember(records) { ProEngine.onThisDay(records) }
+    PanelTitle("🗓️ خاطره امروز")
+    if (memories.isEmpty()) {
+        Text(
+            text = "امروز خاطره‌ای از سال‌های قبل نیست؛ اسنپ‌کپی هر روز حواسش هست ✦",
+            fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+        )
+    }
+    memories.take(8).forEach { record ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) { RecordLine(record) }
+            ProButton("اشتراک", primary = false) {
+                ProEngine.shareText(context, ProEngine.cleanShareText(record))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LockPanel() {
+    val context = LocalContext.current
+    val prefs = remember { ProState.prefs(context) }
+    var enabled by remember { mutableStateOf(prefs.getBoolean("app_lock", false)) }
+    var pin by remember { mutableStateOf("") }
+    PanelTitle("🔒 قفل برنامه")
+    Text(
+        text = "با رمز یا قفل خود گوشی (اثر انگشت و چهره) برنامه باز می‌شه.",
+        fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+    )
+    Spacer(modifier = Modifier.height(12.dp))
+    ProField(pin, "رمز عددی قفل", numeric = true) {
+        pin = it.filter { ch -> ch.isDigit() }.take(8)
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ProButton("ذخیره رمز") {
+            if (pin.length < 4) {
+                toast(context, "رمز حداقل ۴ رقم باشه")
+            } else {
+                prefs.edit().putString("vault_pin_hash", VaultCrypto.hashPin(pin)).apply()
+                pin = ""
+                toast(context, "رمز ذخیره شد")
+            }
+        }
+        ProChip(if (enabled) "● قفل روشنه" else "○ قفل خاموشه", enabled) {
+            if (!enabled && prefs.getString("vault_pin_hash", null) == null) {
+                toast(context, "اول رمز رو ذخیره کن")
+            } else {
+                enabled = !enabled
+                prefs.edit().putBoolean("app_lock", enabled).apply()
+                toast(context, if (enabled) "قفل برنامه روشن شد" else "قفل برنامه خاموش شد")
+            }
+        }
+    }
+}
+
+// صفحه قفل برنامه؛ رمز یا قفل خود گوشی.
+@Composable
+fun AppLockScreen(onUnlock: () -> Unit) {
+    val context = LocalContext.current
+    var pin by remember { mutableStateOf("") }
+    val deviceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) onUnlock()
+    }
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFF164E63), Color(0xFF0B1220)),
+                    center = Offset(900f, 0f), radius = 1400f
+                )
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(text = "🔒", fontSize = 44.sp)
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "اسنپ‌کپی قفله", fontFamily = Estedad, fontSize = 22.sp,
+                fontWeight = FontWeight.Bold, color = Color.White
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            ProField(pin, "رمز رو بزن", numeric = true) {
+                pin = it.filter { ch -> ch.isDigit() }.take(8)
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            ProButton("باز کردن") {
+                val saved = ProState.prefs(context).getString("vault_pin_hash", "")
+                if (saved == VaultCrypto.hashPin(pin)) {
+                    onUnlock()
+                } else {
+                    toast(context, "رمز اشتباهه")
+                    pin = ""
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            ProButton("اثر انگشت / قفل گوشی", primary = false) {
+                try {
+                    val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE)
+                        as KeyguardManager
+                    val intent = keyguard.createConfirmDeviceCredentialIntent(
+                        "باز کردن اسنپ‌کپی", "با قفل گوشی بازش کن"
+                    )
+                    if (intent != null) {
+                        deviceLauncher.launch(intent)
+                    } else {
+                        toast(context, "قفل گوشی فعال نیست")
+                    }
+                } catch (e: Exception) {
+                    toast(context, "قفل گوشی باز نشد")
+                }
+            }
+        }
+    }
+}

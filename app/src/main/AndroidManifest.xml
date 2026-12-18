@@ -72,6 +72,23 @@
             </intent-filter>
         </receiver>
 
+        <!-- اشتراک‌گذاری فایل‌های خروجی پرو -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- یادآور پرو -->
+        <receiver
+            android:name=".pro.ReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
     </application>
 
 </manifest>
