@@ -100,6 +100,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -115,6 +117,7 @@ import com.snapcopy.app.debug.DebugLog
 import com.snapcopy.app.ui.theme.Estedad
 import com.snapcopy.app.service.ScreenshotService
 import com.snapcopy.app.ui.theme.SnapCopyTheme
+import com.snapcopy.app.widget.SnapCopyWidget
 import kotlinx.coroutines.launch
 
 /**
@@ -129,6 +132,9 @@ class MainActivity : ComponentActivity() {
 
     // برگشت به برنامه یا گرفتن فوکوس، لیست رکوردها را دوباره از دیتابیس می‌خواند.
     private var recordsRefreshTick by mutableIntStateOf(0)
+
+    // جستجو از ویجت، منوی لبه یا اعلان ثابت مستقیم روی کادر جستجو می‌نشیند.
+    private var searchRequestTick by mutableIntStateOf(0)
 
     @Volatile
     private var activityResumed = false
@@ -175,6 +181,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleSearchIntent(intent)
         setContent {
             SnapCopyTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -182,10 +189,23 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        SnapCopyApp(resumeTick, recordsRefreshTick)
+                        SnapCopyApp(resumeTick, recordsRefreshTick, searchRequestTick)
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleSearchIntent(intent)
+    }
+
+    private fun handleSearchIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_SEARCH, false) == true) {
+            searchRequestTick++
+            intent.removeExtra(EXTRA_OPEN_SEARCH)
         }
     }
 
@@ -207,6 +227,10 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) recordsRefreshTick++
     }
+
+    companion object {
+        const val EXTRA_OPEN_SEARCH = "com.snapcopy.app.OPEN_SEARCH"
+    }
 }
 
 private enum class PermissionKind { GALLERY, OVERLAY, NOTIFICATIONS, BATTERY }
@@ -220,7 +244,11 @@ private data class PermissionItem(
 )
 
 @Composable
-private fun SnapCopyApp(resumeTick: Int, recordsRefreshTick: Int) {
+private fun SnapCopyApp(
+    resumeTick: Int,
+    recordsRefreshTick: Int,
+    searchRequestTick: Int
+) {
     val context = LocalContext.current
     var localTick by remember { mutableIntStateOf(0) }
     // خواندن این مقدار باعث می‌شود وضعیت مجوزها بعد از هر درخواست یا برگشت به برنامه تازه شود.
@@ -237,7 +265,11 @@ private fun SnapCopyApp(resumeTick: Int, recordsRefreshTick: Int) {
         mutableStateOf(prefs.getBoolean("watcher_enabled", true))
     }
     LaunchedEffect(resumeTick) {
-        if (resumeTick > 0) watchdogDismissed = false
+        if (resumeTick > 0) {
+            watchdogDismissed = false
+            // خاموش کردن نگهبان از منوی لبه یا اعلان هم روی سوییچ دیده می‌شود.
+            watcherEnabled = prefs.getBoolean("watcher_enabled", true)
+        }
     }
 
     // شکار ممکن است چند لحظه بعد از ورود به برنامه در دیتابیس ثبت شود؛
@@ -378,9 +410,11 @@ private fun SnapCopyApp(resumeTick: Int, recordsRefreshTick: Int) {
                 watcherEnabled = watcherEnabled,
                 essentialGranted = essentialGranted,
                 records = records,
+                searchRequestTick = searchRequestTick,
                 onToggleWatcher = { enabled ->
                     watcherEnabled = enabled
                     prefs.edit().putBoolean("watcher_enabled", enabled).apply()
+                    SnapCopyWidget.updateAll(context)
                 },
                 onWatcherPermissionMissing = { watchdogDismissed = false }
             )
@@ -1269,11 +1303,23 @@ private fun HomeScreen(
     watcherEnabled: Boolean,
     essentialGranted: Boolean,
     records: List<CatchRecord>,
+    searchRequestTick: Int,
     onToggleWatcher: (Boolean) -> Unit,
     onWatcherPermissionMissing: () -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("همه") }
     var searchQuery by remember { mutableStateOf("") }
+    val searchFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(searchRequestTick) {
+        if (searchRequestTick > 0) {
+            selectedCategory = "همه"
+            try {
+                searchFocusRequester.requestFocus()
+            } catch (e: Exception) {
+                // اگر کادر جستجو هنوز آماده نباشد، کاربر خودش رویش می‌زند.
+            }
+        }
+    }
     var debouncedQuery by remember { mutableStateOf("") }
     LaunchedEffect(searchQuery) {
         kotlinx.coroutines.delay(250L)
@@ -1871,7 +1917,7 @@ private fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 ),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusRequester(searchFocusRequester),
                 decorationBox = { inner ->
                     if (searchQuery.isEmpty()) {
                         Text(

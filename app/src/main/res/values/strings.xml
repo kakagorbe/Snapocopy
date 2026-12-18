@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SnapCopy</string>
+    <string name="widget_name">اسنپ‌کپی</string>
+    <string name="widget_description">وضعیت نگهبان و آخرین شکار اسنپ‌کپی</string>
 </resources>

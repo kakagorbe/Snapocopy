@@ -28,6 +28,7 @@ import com.snapcopy.app.MainActivity
 import com.snapcopy.app.brain.TextBrain
 import com.snapcopy.app.debug.DebugLog
 import com.snapcopy.app.R
+import com.snapcopy.app.widget.SnapCopyWidget
 
 // نگهبان اسکرین‌شات: در پس‌زمینه می‌ماند و هر اسکرین‌شات جدیدی را همان لحظه شکار می‌کند.
 class ScreenshotService : Service() {
@@ -65,16 +66,41 @@ class ScreenshotService : Service() {
         // نگهبان واقعاً آماده است؛ درصد روی سوییچ فقط حالا صد می‌شود.
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_ready", true).apply()
+        // دکمهٔ لبهٔ صفحه و ویجت هم‌زمان با نگهبان زنده می‌شوند.
+        EdgeHandle.show(this) { stopWatcher() }
+        SnapCopyWidget.updateAll(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_WATCHER) {
+            stopWatcher()
+            return START_NOT_STICKY
+        }
+        // اگر دسترسی نمایش تازه داده شده باشد، دکمهٔ لبه همین‌جا برمی‌گردد.
+        EdgeHandle.show(this) { stopWatcher() }
+        SnapCopyWidget.updateAll(this)
         checkLatestImage()
         return START_STICKY
+    }
+
+    // خاموش کردن نگهبان از منوی لبه یا اعلان ثابت؛ انتخاب کاربر ذخیره می‌شود
+    // تا بعد از روشن شدن گوشی هم خودش روشن نشود.
+    private fun stopWatcher() {
+        getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
+            .putBoolean("watcher_enabled", false)
+            .putBoolean("watcher_ready", false)
+            .apply()
+        EdgeHandle.hide(this)
+        SnapCopyWidget.updateAll(this)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_ready", false).apply()
+        EdgeHandle.hide(this)
+        SnapCopyWidget.updateAll(this)
         mainHandler.removeCallbacks(pollRunnable)
         contentResolver.unregisterContentObserver(observer)
         super.onDestroy()
@@ -83,13 +109,29 @@ class ScreenshotService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startAsForeground() {
+        // اعلان ثابت نگهبان: همیشه دیده می‌شود و راه سریع باز کردن،
+        // جستجو و خاموش کردن نگهبان را دارد.
         val notification = NotificationCompat.Builder(this, CHANNEL_WATCHER)
             .setSmallIcon(R.drawable.ic_stat_snapcopy)
-            .setContentTitle("اسنپ‌کپی آماده است")
-            .setContentText("اسکرین‌شات‌های جدید خودکار شکار و مرتب می‌شوند")
+            .setContentTitle("● نگهبان روشنه")
+            .setContentText("آماده شکارم · اسکرین‌شات‌های جدید خودکار مرتب می‌شوند")
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openAppIntent())
+            .addAction(R.drawable.ic_stat_snapcopy, "باز کردن", openAppIntent())
+            .addAction(
+                R.drawable.ic_stat_snapcopy,
+                "جستجو",
+                openAppIntent(search = true)
+            )
+            .addAction(
+                R.drawable.ic_stat_snapcopy,
+                "خاموش کردن",
+                stopWatcherIntent()
+            )
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
@@ -275,7 +317,10 @@ class ScreenshotService : Service() {
         }
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putString("last_result", "${found.kind} · ${found.detail}\n${found.display}")
+            .putString("last_copy_text", found.copyText)
             .apply()
+        SnapCopyWidget.updateAll(this)
+        EdgeHandle.refresh(this)
         return !inserted
     }
 
@@ -335,13 +380,28 @@ class ScreenshotService : Service() {
         )
     }
 
-    private fun openAppIntent(): PendingIntent {
+    private fun openAppIntent(search: Boolean = false): PendingIntent {
         val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (search) putExtra(MainActivity.EXTRA_OPEN_SEARCH, true)
         }
         return PendingIntent.getActivity(
             this,
-            0,
+            if (search) 2 else 0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun stopWatcherIntent(): PendingIntent {
+        val intent = Intent(this, ScreenshotService::class.java).apply {
+            action = ACTION_STOP_WATCHER
+        }
+        return PendingIntent.getService(
+            this,
+            3,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -405,6 +465,7 @@ class ScreenshotService : Service() {
     }
 
     companion object {
+        private const val ACTION_STOP_WATCHER = "com.snapcopy.app.STOP_WATCHER"
         private const val CHANNEL_WATCHER = "screenshot_watcher"
         private const val CHANNEL_CAUGHT = "screenshot_caught"
         private const val NOTIFICATION_WATCHER = 1001
