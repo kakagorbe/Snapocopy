@@ -115,7 +115,14 @@ object TextBrain {
         val normalized = fixOcrConfusions(normalizeDigits(rawText))
         val compact = normalized.replace(Regex("(?<=\\d)[\\s\\-](?=\\d)"), "")
         val results = linkedMapOf<String, Found>()
-        for (found in findCards(normalized)) results.putIfAbsent(found.value, found)
+        val cards = findCards(normalized)
+        for (found in cards) {
+            val reversed = found.value.reversed()
+            val isReverseOfKnown = cards.any {
+                it.value == reversed && bankNames.containsKey(it.value.substring(0, 6))
+            }
+            if (!isReverseOfKnown) results.putIfAbsent(found.value, found)
+        }
         val shabas = findShabas(compact)
         for (found in shabas) results.putIfAbsent(found.value, found)
         for (found in findMobiles(compact)) results.putIfAbsent(found.value, found)
@@ -127,6 +134,18 @@ object TextBrain {
                 digits.length >= 11 && found.value.contains(digits)
             }
             if (!glued) results.putIfAbsent(found.value, found)
+        }
+        for (line in normalized.lines()) {
+            if (line.contains("پیگیری") || line.contains("رهگیری")) {
+                for (match in Regex("(?<!\\d)\\d{8,12}(?!\\d)").findAll(line)) {
+                    results.putIfAbsent(match.value, Found(
+                        kind = "کد رهگیری",
+                        value = match.value,
+                        display = match.value,
+                        detail = "کد پیگیری"
+                    ))
+                }
+            }
         }
         return results.values.toList()
     }
@@ -294,18 +313,24 @@ object TextBrain {
 
         val receiptWords = listOf(
             "رسید", "مبلغ", "انتقال", "واریز", "برداشت", "تراکنش",
-            "موجودی", "تومان", "ریال", "بانک", "پیگیری", "مرجع"
+            "موجودی", "تومان", "ریال", "بانک", "پیگیری", "مرجع",
+            "خرید", "پرداخت", "حساب", "مانده", "فروشگاه"
         )
         val receiptScore = receiptWords.count { whole.contains(it) }
         val chatApps = listOf("تلگرام", "واتساپ", "اینستاگرام", "پیامک")
         // چتی که فقط چند کلمه بانکی دارد رسید نیست؛ رسید واقعی نشانه محکم دارد.
         val strongReceipt = whole.contains("رسید") ||
             (whole.contains("تراکنش") && whole.contains("مبلغ")) ||
-            (whole.contains("پیگیری") && whole.contains("مبلغ"))
-        if (receiptScore >= 4 && (sourceApp !in chatApps || strongReceipt)) {
+            (whole.contains("پیگیری") && whole.contains("مبلغ")) ||
+            ((whole.contains("تومان") || whole.contains("ریال")) &&
+                listOf("حساب", "پرداخت", "خرید", "واریز", "برداشت", "مانده")
+                    .any { whole.contains(it) })
+        if ((receiptScore >= 4 || strongReceipt) && (sourceApp !in chatApps || strongReceipt)) {
             val amountLines = lines.filter { line ->
                 !line.contains("پیگیری") && !line.contains("مرجع") &&
-                    !line.contains("موجودی") && !line.contains("تاریخ")
+                    !line.contains("موجودی") && !line.contains("تاریخ") &&
+                    !line.contains("سند") && !line.contains("مانده") &&
+                    !line.contains("رمز")
             }
             val amount = amountLines
                 .filter { it.contains("مبلغ") || it.contains("تومان") || it.contains("ریال") }
@@ -375,8 +400,11 @@ object TextBrain {
             )
         }
 
-        if (sourceApp in chatApps && (receiptScore < 3 || !strongReceipt)) {
+        val chatUi = listOf("آنلاین", "عضو", "subscribers", "Broadcast", "پیام...", "پیام…")
+            .any { whole.contains(it, ignoreCase = true) }
+        if ((sourceApp in chatApps || chatUi) && (receiptScore < 3 || !strongReceipt)) {
             val headerLines = headerText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                .ifEmpty { lines.take(12) }
             val nameLine = headerLines.firstOrNull { line ->
                 line.any { it in '\u0600'..'\u06FF' || it.isLetter() } &&
                     line.length in 2..40 &&
