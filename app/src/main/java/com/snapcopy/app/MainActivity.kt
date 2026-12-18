@@ -879,30 +879,113 @@ private fun HomeScreen(
     }
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
     deleting?.let { record ->
-        AlertDialog(
+        Dialog(
             onDismissRequest = { deleting = null },
-            title = { Text(text = "پاک کردن شکار", fontFamily = Estedad, fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    text = "می‌خوای حذفش کنی؟",
-                    fontFamily = Estedad
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    com.snapcopy.app.data.RecordsDb(context).delete(record.value)
-                    localRecords = localRecords.filter { it.value != record.value }
-                    deleting = null
-                }) {
-                    Text(text = "حذف کردن", fontFamily = Estedad, color = Color(0xFFFB7185))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleting = null }) {
-                    Text(text = "انصراف", fontFamily = Estedad)
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize()
+                    .clickable { deleting = null }
+                    .padding(horizontal = 22.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp)
+                        .shadow(28.dp, RoundedCornerShape(26.dp), ambientColor = Color(0xFFF87171), spotColor = Color(0xFFF87171))
+                        .background(
+                            Brush.linearGradient(listOf(Color(0xF712263F), Color(0xF70B1220))),
+                            RoundedCornerShape(26.dp)
+                        )
+                        .border(1.dp, Color(0x8CF87171), RoundedCornerShape(26.dp))
+                        .clickable { }
+                        .padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier.size(64.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(
+                                color = Color(0x80F87171),
+                                radius = size.minDimension / 2f,
+                                style = Stroke(
+                                    width = 1.dp.toPx(),
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                        floatArrayOf(6f, 6f)
+                                    )
+                                )
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.size(48.dp)
+                                .shadow(14.dp, RoundedCornerShape(99.dp), ambientColor = Color(0xFFF87171), spotColor = Color(0xFFF87171))
+                                .background(Color(0x24F87171), RoundedCornerShape(99.dp))
+                                .border(1.5.dp, Color(0x99F87171), RoundedCornerShape(99.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            TrashLineIcon(Color(0xFFFCA5A5))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "می‌خوای حذفش کنی؟",
+                        fontFamily = Estedad,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.height(7.dp))
+                    Text(
+                        text = "این رکورد از لیست پاک می‌شه",
+                        fontFamily = Estedad,
+                        fontSize = 13.sp,
+                        color = Color(0xFFA8BDD3)
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.weight(1f)
+                                .shadow(14.dp, RoundedCornerShape(99.dp), ambientColor = Color(0xFFDC2626), spotColor = Color(0xFFDC2626))
+                                .background(
+                                    Brush.horizontalGradient(listOf(Color(0xFFDC2626), Color(0xFFF87171))),
+                                    RoundedCornerShape(99.dp)
+                                )
+                                .clickable {
+                                    com.snapcopy.app.data.RecordsDb(context).delete(record.value)
+                                    localRecords = localRecords.filter { it.value != record.value }
+                                    deleting = null
+                                }
+                                .padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "حذف کردن",
+                                fontFamily = Estedad,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.weight(1f)
+                                .border(1.dp, Color(0x6694A3B8), RoundedCornerShape(99.dp))
+                                .clickable { deleting = null }
+                                .padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "انصراف",
+                                fontFamily = Estedad,
+                                color = Color(0xFFCBD5E1)
+                            )
+                        }
+                    }
                 }
             }
-        )
+        }
     }
     editing?.let { record ->
         var nameText by remember(record.value) { mutableStateOf(record.name) }
@@ -1542,14 +1625,26 @@ private fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(Color(0xFF9F1239)),
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFFB91C1C), Color(0xFF7F1D1D))
+                                        )
+                                    ),
                                 contentAlignment = Alignment.CenterStart
                             ) {
-                                Text(
-                                    text = "🗑",
-                                    fontSize = 18.sp,
-                                    modifier = Modifier.padding(start = 18.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(start = 18.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    TrashLineIcon(Color(0xFFFEE2E2))
+                                    Text(
+                                        text = "حذف",
+                                        fontFamily = Estedad,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFFEE2E2)
+                                    )
+                                }
                             }
                         }
                     ) {
@@ -1822,6 +1917,30 @@ private fun DrawerItem(
                 color = Color.White.copy(alpha = 0.6f)
             )
         }
+    }
+}
+
+@Composable
+private fun TrashLineIcon(color: Color) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        drawLine(color, Offset(w * 0.14f, h * 0.24f), Offset(w * 0.86f, h * 0.24f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.38f, h * 0.24f), Offset(w * 0.42f, h * 0.12f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.62f, h * 0.24f), Offset(w * 0.58f, h * 0.12f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.42f, h * 0.12f), Offset(w * 0.58f, h * 0.12f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        val body = Path().apply {
+            moveTo(w * 0.24f, h * 0.32f)
+            lineTo(w * 0.30f, h * 0.86f)
+            quadraticTo(w * 0.31f, h * 0.92f, w * 0.38f, h * 0.92f)
+            lineTo(w * 0.62f, h * 0.92f)
+            quadraticTo(w * 0.69f, h * 0.92f, w * 0.70f, h * 0.86f)
+            lineTo(w * 0.76f, h * 0.32f)
+        }
+        drawPath(body, color, style = stroke)
+        drawLine(color, Offset(w * 0.43f, h * 0.46f), Offset(w * 0.45f, h * 0.76f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.57f, h * 0.46f), Offset(w * 0.55f, h * 0.76f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
     }
 }
 
