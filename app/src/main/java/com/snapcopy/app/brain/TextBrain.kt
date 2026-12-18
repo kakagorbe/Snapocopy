@@ -136,7 +136,11 @@ object TextBrain {
             if (!glued) results.putIfAbsent(found.value, found)
         }
         for (line in normalized.lines()) {
-            if (line.contains("پیگیری") || line.contains("رهگیری")) {
+            // کد پیگیری داخل رسید بانکی، رکورد جدا نیست؛ فقط کد تنها ثبت می‌شود.
+            if ((line.contains("پیگیری") || line.contains("رهگیری")) &&
+                !line.contains("پرداخت") && !line.contains("رسید") &&
+                !line.contains("مبلغ") && !line.contains("بانک") &&
+                !line.contains("انتقال")) {
                 for (match in Regex("(?<!\\d)\\d{8,12}(?!\\d)").findAll(line)) {
                     results.putIfAbsent(match.value, Found(
                         kind = "کد رهگیری",
@@ -306,7 +310,9 @@ object TextBrain {
 
     // رسید بانکی و چت از متن فارسی فهمیده می‌شود.
     fun analyzePersian(rawText: String, sourceApp: String, headerText: String = ""): List<Found> {
-        val lines = rawText.lines().map { it.trim() }.filter { it.length >= 2 }
+        val lines = rawText.lines()
+            .map { it.replace(Regex("[\u200e\u200f\u202a-\u202e]"), "").trim() }
+            .filter { it.length >= 2 }
         if (lines.isEmpty()) return emptyList()
         val whole = lines.joinToString(" ")
         val results = mutableListOf<Found>()
@@ -318,32 +324,59 @@ object TextBrain {
         )
         val receiptScore = receiptWords.count { whole.contains(it) }
         val chatApps = listOf("تلگرام", "واتساپ", "اینستاگرام", "پیامک")
+        // نشانهٔ چت: عضو/آنلاین/مشترک، یا چند ساعت پیام، یا جداکنندهٔ «امروز» با ساعت پیام.
+        // اسکرین‌شات از داخل مرورگر اسم برنامه ندارد، پس خود صفحه باید چت بودنش را بگوید.
+        val timeLines = lines.count { line ->
+            Regex("^\\D{0,3}\\d{1,2}[:：]\\d{2}\\D{0,3}$")
+                .matches(normalizeDigits(line))
+        }
+        val chatUi = listOf("آنلاین", "عضو", "subscribers", "Broadcast", "پیام...", "پیام…")
+            .any { whole.contains(it, ignoreCase = true) } ||
+            timeLines >= 2 || (whole.contains("امروز") && timeLines >= 1)
+        // «رسیدی» فعل است، رسید بانکی نیست. کارت به کارت و فروشگاه هم نشانهٔ محکم رسیدند.
+        val hardReceipt = Regex("رسید(?![یمن])").containsMatchIn(whole) ||
+            whole.contains("کارت به کارت") || whole.contains("مبلغ انتقال") ||
+            whole.contains("فروشگاه")
         // چتی که فقط چند کلمه بانکی دارد رسید نیست؛ رسید واقعی نشانه محکم دارد.
-        val strongReceipt = whole.contains("رسید") ||
+        val strongReceipt = hardReceipt ||
             (whole.contains("تراکنش") && whole.contains("مبلغ")) ||
             (whole.contains("پیگیری") && whole.contains("مبلغ")) ||
             ((whole.contains("تومان") || whole.contains("ریال")) &&
-                listOf("حساب", "پرداخت", "خرید", "واریز", "برداشت", "مانده")
+                listOf("حساب", "پرداخت", "خرید", "واریز", "برداشت", "مانده", "فروشگاه")
                     .any { whole.contains(it) })
-        if ((receiptScore >= 4 || strongReceipt) && (sourceApp !in chatApps || strongReceipt)) {
+        val isReceipt = (receiptScore >= 4 || strongReceipt) &&
+            !(chatUi && !hardReceipt) &&
+            (sourceApp !in chatApps || hardReceipt)
+        if (isReceipt) {
             val amountLines = lines.filter { line ->
                 !line.contains("پیگیری") && !line.contains("مرجع") &&
                     !line.contains("موجودی") && !line.contains("تاریخ") &&
                     !line.contains("سند") && !line.contains("مانده") &&
-                    !line.contains("رمز")
+                    !line.contains("رمز") && !line.contains("رهگیری") &&
+                    !line.contains("**")
             }
             val amount = amountLines
                 .filter { it.contains("مبلغ") || it.contains("تومان") || it.contains("ریال") }
                 .flatMap { line ->
                     Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                 }
-                .filter { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length in 5..12 }
+                .filter { candidate ->
+                        val digitCount = candidate.count { ch -> ch.isDigit() || ch in '۰'..'۹' }
+                        // مبلغ یا جداکننده دارد یا کوتاه است؛ رشتهٔ بلند بی‌جداکننده کد رهگیری است.
+                        digitCount in 5..12 &&
+                            (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
+                    }
                 .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
                 ?: amountLines
                     .flatMap { line ->
                         Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                     }
-                    .filter { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length in 5..12 }
+                    .filter { candidate ->
+                        val digitCount = candidate.count { ch -> ch.isDigit() || ch in '۰'..'۹' }
+                        // مبلغ یا جداکننده دارد یا کوتاه است؛ رشتهٔ بلند بی‌جداکننده کد رهگیری است.
+                        digitCount in 5..12 &&
+                            (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
+                    }
                 .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
             // بانک رسید همان است که زودتر (بالای رسید) آمده؛
             // اسم بانک رسید بعدی که پایین صفحه نصفه دیده می‌شود نباید برنده شود.
@@ -400,12 +433,47 @@ object TextBrain {
             )
         }
 
-        val chatUi = listOf("آنلاین", "عضو", "subscribers", "Broadcast", "پیام...", "پیام…")
-            .any { whole.contains(it, ignoreCase = true) }
-        if ((sourceApp in chatApps || chatUi) && (receiptScore < 3 || !strongReceipt)) {
-            val headerLines = headerText.lines().map { it.trim() }.filter { it.isNotEmpty() }
-                .ifEmpty { lines.take(12) }
-            val nameLine = headerLines.firstOrNull { line ->
+        if ((sourceApp in chatApps || chatUi) && !isReceipt) {
+            val headerLines = headerText.lines()
+                .map { it.replace(Regex("[\u200e\u200f\u202a-\u202e]"), "").trim() }
+                .filter { it.isNotEmpty() }
+            // اول اسم از بالای صفحه؛ اگر خوانده نشد، خط قبل از «عضو/آنلاین/subscribers» اسم چت است،
+            // نه اولین خط خراب ساعت و وضعیت گوشی.
+            var nameLine: String? = null
+            val statusIndex = lines.indexOfFirst { line ->
+                line.contains("عضو") || line.contains("آنلاین") ||
+                    line.contains("subscribers", ignoreCase = true)
+            }
+            if (headerLines.isEmpty() && statusIndex > 0) {
+                for (index in statusIndex - 1 downTo 0) {
+                    val candidate = lines[index]
+                    if (candidate.length >= 2 &&
+                        !Regex("\\d{1,2}[:：]\\d{2}").containsMatchIn(normalizeDigits(candidate)) &&
+                        !candidate.contains("نمونه‌های تست")) {
+                        val previous = lines.getOrNull(index - 1)
+                        nameLine = if (Regex("^[A-Za-z ]{2,15}$").matches(candidate) &&
+                            previous != null && Regex("^[A-Za-z ]{2,15}$").matches(previous)) {
+                            previous.trim() + " | " + candidate.trim()
+                        } else {
+                            candidate
+                        }
+                        break
+                    }
+                }
+            }
+            if (nameLine == null && headerLines.isEmpty()) {
+                nameLine = lines.firstOrNull { line ->
+                    line.count { it in '\u0600'..'\u06FF' } >= 3 &&
+                        line.length in 2..18 &&
+                        normalizeDigits(line).count { it.isDigit() } < 2 &&
+                        !line.contains("نمونه‌های تست") && !line.contains("بستن") &&
+                        !line.contains("قبلی") && !line.contains("بعدی") &&
+                        !line.contains("حالا اسکرین") && !line.contains("امروز") &&
+                        !line.contains("پیام")
+                }
+            }
+            if (nameLine == null) {
+                nameLine = headerLines.firstOrNull { line ->
                 line.any { it in '\u0600'..'\u06FF' || it.isLetter() } &&
                     line.length in 2..40 &&
                     !line.contains("پیام") &&
@@ -429,10 +497,13 @@ object TextBrain {
                     !line.contains("typing", ignoreCase = true) &&
                     !line.contains("Connecting", ignoreCase = true) &&
                     !line.contains("Message", ignoreCase = true) &&
-                    !Regex("^\\d{1,2}:\\d{2}").containsMatchIn(line) &&
-                    line.count { it.isDigit() } < 4
+                    !Regex("\\d{1,2}[:：]\\d{2}").containsMatchIn(normalizeDigits(line)) &&
+                    normalizeDigits(line).count { it.isDigit() } < 2
+                }
             }
             val cleanName = nameLine
+                ?.replace(Regex("^[A-Z]{1,3}\\s+(?=[\u0600-\u06FF])"), "")
+                ?.replace(Regex("(?<=[\u0600-\u06FF])\\s+[A-Z]{1,3}$"), "")
                 ?.replace(Regex("(?i)\\bonline\\b"), "")
                 ?.replace(Regex("\\s[1I|]\\s"), " | ")
                 ?.replace(Regex("[\\s_\\-–—]+[0-9۰-۹]+$"), "")
@@ -453,7 +524,9 @@ object TextBrain {
                         "Message", "online", "Pinned", "last seen", "October",
                         "December", "Forwarded", "typing", "Connecting",
                         "Broadcast", "subscribers", "members",
-                        "دوباره بزن تا ذخیره شود", "ثبت گزارش"
+                        "دوباره بزن تا ذخیره شود", "ثبت گزارش",
+                        "نمونه‌های تست", "حالا اسکرین‌شات بگیر",
+                        "Share to", "Muse has detected"
                     )
                     val clean = cleaned.length >= 12 && letters >= 8 && nonSpace > 0 &&
                         letters.toFloat() / nonSpace >= 0.6f &&
