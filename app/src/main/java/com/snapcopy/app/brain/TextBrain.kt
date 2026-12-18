@@ -1214,6 +1214,53 @@ object TextBrain {
                         }
                     }
 
+                    // متن ریپلای تکرار پیام قبلی همان صفحه است، ولی خواندن
+                    // دو بار یک متن دقیقاً یکی نمی‌شود و سه‌نقطه‌اش هم گاهی
+                    // اول خط می‌افتد یا گم می‌شود. پس تکرار با شباهت ترتیبی
+                    // واژه‌ها سنجیده می‌شود: بیشتر واژه‌های این خط، به همان
+                    // ترتیب، داخل یک پیام قبلی (یک خط یا دو خط پشت سر هم)
+                    // آمده باشد. پیام تازه‌ای که فقط چند واژهٔ رایج مشترک
+                    // دارد چنین شباهتی ندارد.
+                    fun fuzzyDuplicated(index: Int, cleaned: String): Boolean {
+                        fun wordsOf(text: String): List<String> =
+                            text.replace("\u200c", "")
+                                .split(Regex("\\s+"))
+                                .map { word ->
+                                    word.trim { ch -> !ch.isLetterOrDigit() }
+                                        .lowercase()
+                                }
+                                .filter { it.isNotEmpty() }
+                        val words = wordsOf(cleaned)
+                        if (words.size < 4) return false
+                        val earlier = candidates
+                            .subList(0, maxOf(0, index - 1))
+                            .map { wordsOf(cleanedOf(it)) }
+                            .filter { it.isNotEmpty() }
+                        val sequences = earlier +
+                            earlier.zipWithNext { first, second -> first + second }
+                        for (sequence in sequences) {
+                            // بلندترین زیرترتیب مشترک واژه‌ها بین این خط و
+                            // پیام قبلی؛ ترتیب واژه‌ها باید حفظ شده باشد.
+                            val table = Array(words.size + 1) {
+                                IntArray(sequence.size + 1)
+                            }
+                            for (i in 1..words.size) {
+                                for (j in 1..sequence.size) {
+                                    table[i][j] = if (words[i - 1] == sequence[j - 1]) {
+                                        table[i - 1][j - 1] + 1
+                                    } else {
+                                        maxOf(table[i - 1][j], table[i][j - 1])
+                                    }
+                                }
+                            }
+                            val matched = table[words.size][sequence.size]
+                            if (matched >= 4 &&
+                                matched.toFloat() / words.size >= 0.55f
+                            ) return true
+                        }
+                        return false
+                    }
+
                     // متن ریپلای زیر اسم صاحبش می‌آید و جزو پیام آخر نیست:
                     // یا بالای اسمش اسم فرستندهٔ پیام هست، یا اسمش همان اسم
                     // چت است، یا متنش جای دیگری از صفحه تکرار شده، یا با
@@ -1234,10 +1281,13 @@ object TextBrain {
                                 .any { cleanName.contains(it) }
                             val duplicated = candidates
                                 .subList(0, maxOf(0, index - 1))
-                                .any { cleanedOf(it) == cleaned }
+                                .any { cleanedOf(it) == cleaned } ||
+                                fuzzyDuplicated(index, cleaned)
+                            // سه‌نقطهٔ بریده‌شدن متن ریپلای در خواندن راست‌به‌چپ
+                            // گاهی اول خط می‌افتد، نه آخرش؛ هر جایش باشد نشانه است.
                             if (isSenderLike(aboveAbove) || nameOverlap ||
-                                duplicated || cleaned.endsWith("...") ||
-                                cleaned.endsWith("…")
+                                duplicated || cleaned.contains("...") ||
+                                cleaned.contains("…")
                             ) return true
                         }
                         // ریپلای گاهی دو یا سه خط می‌شود؛ خط دومش زیر اسم صاحبش
@@ -1273,10 +1323,13 @@ object TextBrain {
                                 candidates.subList(0, ownerIndex).any {
                                     cleanedOf(it) == cleanedOf(candidates[replyIndex])
                                 }
-                            }
+                            } || fuzzyDuplicated(index, cleaned) ||
+                                fuzzyDuplicated(
+                                    ownerIndex + 1, between.first()
+                                )
                             if (!duplicated && cleaned.length > 20 &&
-                                !cleaned.endsWith("...") &&
-                                !cleaned.endsWith("…")
+                                !cleaned.contains("...") &&
+                                !cleaned.contains("…")
                             ) continue
                             val aboveOwner = candidates.getOrNull(ownerIndex - 1)
                                 ?.let { cleanedOf(it) }.orEmpty()
@@ -1293,8 +1346,8 @@ object TextBrain {
                                 .filter { it.length >= 3 }
                                 .any { cleanName.contains(it) }
                             if (senderAboveOwner || nameOverlap || duplicated ||
-                                cleaned.endsWith("...") ||
-                                cleaned.endsWith("…")
+                                cleaned.contains("...") ||
+                                cleaned.contains("…")
                             ) return true
                         }
                         return false
@@ -1346,6 +1399,10 @@ object TextBrain {
                             if (above in uiLabels || above == cleanName) break
                             if (isSenderLike(above)) break
                             if (isQuoteText(aboveIndex, above)) break
+                            // اسم صاحب ریپلای گاهی خوانده نمی‌شود یا به متن
+                            // ریپلای می‌چسبد؛ خود متن ریپلای تکرار پیام قبلی
+                            // است و نباید به پیام کوتاه زیرش بچسبد.
+                            if (fuzzyDuplicated(aboveIndex, above)) break
                             if (!isLongClean(above) && !isShortClean(above)) break
                             // ساعت حباب قبلی گاهی خوانده نمی‌شود؛ دو جملهٔ کاملِ
                             // پشت سر هم دو پیام جدا هستند و نباید به هم بچسبند.
