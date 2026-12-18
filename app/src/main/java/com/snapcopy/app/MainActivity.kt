@@ -327,7 +327,8 @@ private fun SnapCopyApp(resumeTick: Int, recordsRefreshTick: Int) {
                 onToggleWatcher = { enabled ->
                     watcherEnabled = enabled
                     prefs.edit().putBoolean("watcher_enabled", enabled).apply()
-                }
+                },
+                onWatcherPermissionMissing = { watchdogDismissed = false }
             )
             if (missingItems.isNotEmpty() && !watchdogDismissed) {
                 WatchdogDialog(
@@ -1214,7 +1215,8 @@ private fun HomeScreen(
     watcherEnabled: Boolean,
     essentialGranted: Boolean,
     records: List<CatchRecord>,
-    onToggleWatcher: (Boolean) -> Unit
+    onToggleWatcher: (Boolean) -> Unit,
+    onWatcherPermissionMissing: () -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("همه") }
     var searchQuery by remember { mutableStateOf("") }
@@ -1746,8 +1748,11 @@ private fun HomeScreen(
                     enabled = watcherEnabled,
                     essentialGranted = essentialGranted,
                     onToggle = { want ->
-                        if (want && !essentialGranted) {
+                        if (!essentialGranted) {
+                            // دسترسی ناقص است؛ سوییچ تاگل نمی‌شود، اعلان داده
+                            // می‌شود و کادر دسترسی‌ها هم دوباره نشان داده می‌شود.
                             Toast.makeText(context, "اول دسترسی‌های اصلی رو بده", Toast.LENGTH_LONG).show()
+                            onWatcherPermissionMissing()
                         } else {
                             onToggleWatcher(want)
                         }
