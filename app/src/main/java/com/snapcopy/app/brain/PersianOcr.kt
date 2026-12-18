@@ -89,6 +89,7 @@ object PersianOcr {
                 android.graphics.ColorMatrix().apply { setSaturation(0f) }
             )
             android.graphics.Canvas(gray).drawBitmap(scaled, 0f, 0f, paint)
+            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT
             api.setImage(gray)
             val secondText = api.utF8Text ?: ""
             api.recycle()
