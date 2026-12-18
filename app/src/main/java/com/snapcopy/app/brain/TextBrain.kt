@@ -971,7 +971,8 @@ object TextBrain {
                     // ساعت پیام گاهی با رقم فارسی یا عربی به ته خط چسبیده؛
                     // مثل ساعت لاتین از ته خط پاک می‌شود تا داخل متن پیام ثبت نشود.
                     fun cleanedOf(line: String): String =
-                        line.replace(Regex("\\b\\d{1,2}:\\d{2}\\b"), "")
+                        line.replace(Regex("^0[0-9۰-۹](?=[\u0600-\u06FF])"), "")
+                            .replace(Regex("\\b\\d{1,2}:\\d{2}\\b"), "")
                             .replace(
                                 Regex("[\\s✓✔]*[۰-۹٠-٩]{1,2}[:：][۰-۹٠-٩]{2}[\\s✓✔]*$"),
                                 ""
@@ -1013,6 +1014,54 @@ object TextBrain {
                                         0x2764, 0x2665, 0x2B50, 0x263A, 0x2639
                                     )
                             }
+                    }
+
+                    // خطی که با فعل تمام می‌شود جملهٔ کامل است؛ اگر خط آخر و
+                    // خط بالای آن هر دو جملهٔ کامل باشند و خط آخر با واژهٔ
+                    // ادامه شروع نشود، دو حباب جدا هستند، حتی اگر ساعت
+                    // حباب قبلی خوانده نشده باشد. خط پیچیدهٔ یک حباب معمولاً
+                    // وسط جمله تمام می‌شود یا خط بعدی‌اش با «رو/و/که» ادامه دارد.
+                    fun endsCompleteClause(cleaned: String): Boolean {
+                        val last = cleaned.split(Regex("\\s+"))
+                            .map { it.trim { ch -> !ch.isLetter() }.replace("\u200c", "") }
+                            .lastOrNull { it.isNotEmpty() } ?: return false
+                        if (last in setOf(
+                                "است", "هست", "نیست", "بود", "شد", "باشه",
+                                "میشه", "نمیشه", "داره", "نداره", "دارم",
+                                "ندارم", "داری", "نداری", "داریم", "دارید",
+                                "دارند", "خودشه", "خودشم", "خودش", "تمومه",
+                                "درسته", "غلطه", "خوبه", "بده", "نیس", "هس",
+                                "میام", "میای", "میاد", "میرم", "میری", "میره",
+                                "خوبم", "عالیم", "خستم", "گشنمه", "تشنمه",
+                                "خوبی", "خوبین", "چطوری", "کجایی", "کجایین"
+                            )
+                        ) return true
+                        if ((last.startsWith("می") || last.startsWith("نمی")) &&
+                            last.length >= 5 &&
+                            last !in setOf("میوه", "میدان", "میزان", "میلیون", "میان")
+                        ) return true
+                        if (last.length >= 4 &&
+                            (last.endsWith("ته") || last.endsWith("ده") ||
+                                last.endsWith("شه") || last.endsWith("یم") ||
+                                last.endsWith("ید") || last.endsWith("ند"))
+                        ) return true
+                        return last.length >= 4 &&
+                            (last.endsWith("خوام") || last.endsWith("تونم") ||
+                                last.endsWith("دونم") || last.endsWith("کنم") ||
+                                last.endsWith("رفتم") || last.endsWith("گفتم") ||
+                                last.endsWith("دیدم") || last.endsWith("اومدم") ||
+                                last.endsWith("خوابیدم") || last.endsWith("رسیدم"))
+                    }
+
+                    fun startsContinuation(cleaned: String): Boolean {
+                        val first = cleaned.split(Regex("\\s+"))
+                            .map { it.trim { ch -> !ch.isLetter() } }
+                            .firstOrNull { it.isNotEmpty() } ?: return false
+                        return first in setOf(
+                            "رو", "را", "و", "که", "به", "از", "با", "برای",
+                            "چون", "ولی", "اما", "یا", "تا", "هم", "اگر",
+                            "وقتی", "بعدش", "بعد", "پس", "دیگه"
+                        )
                     }
 
                     fun isTimeOnly(cleaned: String): Boolean =
@@ -1298,6 +1347,14 @@ object TextBrain {
                             if (isSenderLike(above)) break
                             if (isQuoteText(aboveIndex, above)) break
                             if (!isLongClean(above) && !isShortClean(above)) break
+                            // ساعت حباب قبلی گاهی خوانده نمی‌شود؛ دو جملهٔ کاملِ
+                            // پشت سر هم دو پیام جدا هستند و نباید به هم بچسبند.
+                            val topCollected = collected.first()
+                            if (above.length <= 38 && topCollected.length <= 38 &&
+                                endsCompleteClause(above) &&
+                                endsCompleteClause(topCollected) &&
+                                !startsContinuation(topCollected)
+                            ) break
                             if (collected.contains(above)) break
                             collected.add(0, above)
                             aboveIndex--
