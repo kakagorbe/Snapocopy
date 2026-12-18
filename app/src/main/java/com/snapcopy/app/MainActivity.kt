@@ -12,13 +12,16 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1730,9 +1733,13 @@ private fun HomeScreen(
                         1f to fillColor
                     )
                 )
+                // عرض قاب بر اساس متن وضعیت است: «روشنه/خاموشه» جمع‌وجورتر و
+                // «درحال روشن/خاموش شدن» پهن‌تر؛ تغییر عرض نرم انیمیشن دارد.
+                // سقف ۹۶ همان عرض ثابت قبلی است تا عنوان برنامه له نشود.
                 Column(
                     modifier = Modifier
-                        .requiredWidth(96.dp)
+                        .widthIn(min = 64.dp, max = 96.dp)
+                        .animateContentSize(animationSpec = tween(380))
                         .background(
                             Brush.linearGradient(
                                 colors = if (watcherPercent > 0) {
@@ -1770,29 +1777,39 @@ private fun HomeScreen(
                         softWrap = false,
                         style = androidx.compose.ui.text.TextStyle(brush = watcherBrush)
                     )
-                    Text(
-                        text = when {
-                            !essentialGranted -> "دسترسی ناقصه"
-                            watcherPhase == WatcherPhase.INCOMPLETE -> "دسترسی ناقصه"
-                            watcherPhase == WatcherPhase.TURNING_ON -> "● درحال روشن شدن"
-                            watcherPhase == WatcherPhase.ON -> "● روشنه"
-                            watcherPhase == WatcherPhase.TURNING_OFF -> "● درحال خاموش شدن"
-                            else -> "○ خاموشه"
+                    val watcherStatusText = when {
+                        !essentialGranted -> "دسترسی ناقصه"
+                        watcherPhase == WatcherPhase.INCOMPLETE -> "دسترسی ناقصه"
+                        watcherPhase == WatcherPhase.TURNING_ON -> "● درحال روشن شدن"
+                        watcherPhase == WatcherPhase.ON -> "● روشنه"
+                        watcherPhase == WatcherPhase.TURNING_OFF -> "● درحال خاموش شدن"
+                        else -> "○ خاموشه"
+                    }
+                    AnimatedContent(
+                        targetState = watcherStatusText,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(240)) togetherWith
+                                fadeOut(animationSpec = tween(160))
                         },
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        style = androidx.compose.ui.text.TextStyle(
-                            brush = if (!essentialGranted) {
-                                Brush.horizontalGradient(
-                                    colors = listOf(Color(0xFFF59E0B), Color(0xFFF59E0B))
-                                )
-                            } else {
-                                watcherBrush
-                            }
+                        label = "watcherStatus"
+                    ) { statusText ->
+                        Text(
+                            text = statusText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = androidx.compose.ui.text.TextStyle(
+                                brush = if (!essentialGranted) {
+                                    Brush.horizontalGradient(
+                                        colors = listOf(Color(0xFFF59E0B), Color(0xFFF59E0B))
+                                    )
+                                } else {
+                                    watcherBrush
+                                }
+                            )
                         )
-                    )
+                    }
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 WatcherSwitch(
