@@ -404,7 +404,7 @@ object TextBrain {
                         digitCount in 5..12 &&
                             (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
                     }
-                .maxWithOrNull(compareBy({ candidate: String -> candidate.any { it in '۰'..'۹' } }, { candidate: String -> candidate.count { it.isDigit() || it in '۰'..'۹' } }))
+                .groupBy { candidate: String -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<String> -> group.size }, { group: List<String> -> group.first().count { it.isDigit() || it in '۰'..'۹' } }))?.first()
                 ?: amountLines
                     .filter { it.contains("تومان") || it.contains("ریال") }
                     .flatMap { line ->
@@ -416,7 +416,7 @@ object TextBrain {
                         digitCount in 5..12 &&
                             (candidate.any { it == ',' || it == '٬' || it == '،' } || digitCount <= 8)
                     }
-                .maxWithOrNull(compareBy({ candidate: String -> candidate.any { it in '۰'..'۹' } }, { candidate: String -> candidate.count { it.isDigit() || it in '۰'..'۹' } }))
+                .groupBy { candidate: String -> normalizeDigits(candidate).filter { it.isDigit() } }.values.maxWithOrNull(compareBy({ group: List<String> -> group.size }, { group: List<String> -> group.first().count { it.isDigit() || it in '۰'..'۹' } }))?.first()
                 // اگر مبلغ فارسی خوانده نشد، مبلغ انگلیسیِ تمیز و کاملِ همان رسید
                 // (مثل 2,750,000) گرفته می‌شود؛ خوشهٔ حرف‌دار حدس زده نمی‌شود.
                 ?: amountLines
