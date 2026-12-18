@@ -99,6 +99,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -906,68 +907,192 @@ private fun HomeScreen(
     editing?.let { record ->
         var nameText by remember(record.value) { mutableStateOf(record.name) }
         var noteText by remember(record.value) { mutableStateOf(record.note) }
-        AlertDialog(
+        Dialog(
             onDismissRequest = { editing = null },
-            title = { Text("ویرایش شکار", fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text(
-                        text = record.kind + " · " + record.display,
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize()
+                    .clickable { editing = null }
+                    .padding(horizontal = 14.dp)
+                    .navigationBarsPadding(),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
+                        .padding(bottom = 14.dp)
+                        .shadow(28.dp, RoundedCornerShape(32.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
+                        .background(
+                            Brush.linearGradient(listOf(Color(0xF712263F), Color(0xF70B1220))),
+                            RoundedCornerShape(32.dp)
+                        )
+                        .border(1.dp, Color(0x7367E8F9), RoundedCornerShape(32.dp))
+                        .clickable { }
+                        .padding(horizontal = 22.dp, vertical = 18.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.width(54.dp).height(5.dp)
+                            .align(Alignment.CenterHorizontally)
+                            .background(Color(0xFF334155), RoundedCornerShape(99.dp))
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("اسم شخص یا عنوان", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9))
-                    BasicTextField(
-                        value = nameText,
-                        onValueChange = { nameText = it },
-                        singleLine = true,
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            fontSize = 13.sp, fontFamily = Estedad, fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Row(
                         modifier = Modifier.fillMaxWidth()
-                            .padding(top = 6.dp)
-                            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp))
-                            .border(1.5.dp, Color(0x7367E8F9), RoundedCornerShape(13.dp))
-                            .padding(horizontal = 13.dp, vertical = 11.dp)
-                    )
-                    Spacer(modifier = Modifier.height(11.dp))
-                    Text("یادداشت", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9))
-                    BasicTextField(
-                        value = noteText,
-                        onValueChange = { noteText = it },
-                        singleLine = true,
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            fontSize = 13.sp, fontFamily = Estedad, fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(top = 6.dp)
-                            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp))
-                            .border(1.5.dp, Color(0x7367E8F9), RoundedCornerShape(13.dp))
-                            .padding(horizontal = 13.dp, vertical = 11.dp)
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    com.snapcopy.app.data.RecordsDb(context)
-                        .updateNameNote(record.value, nameText.trim(), noteText.trim())
-                    localRecords = localRecords.map {
-                        if (it.value == record.value) {
-                            it.copy(name = nameText.trim(), note = noteText.trim())
-                        } else it
+                            .background(Color(0xFF12263F), RoundedCornerShape(24.dp))
+                            .border(1.dp, Color(0x6667E8F9), RoundedCornerShape(24.dp))
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val thumbnail = remember(record.imageUri) {
+                            if (record.imageUri.isEmpty() || android.os.Build.VERSION.SDK_INT < 29) {
+                                null
+                            } else {
+                                try {
+                                    context.contentResolver.loadThumbnail(
+                                        Uri.parse(record.imageUri),
+                                        android.util.Size(140, 180),
+                                        null
+                                    )
+                                } catch (e: Exception) {
+                                    null
+                                }
+                            }
+                        }
+                        if (thumbnail != null) {
+                            Image(
+                                bitmap = thumbnail.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.width(58.dp).height(76.dp)
+                                    .graphicsLayer { rotationZ = -3f }
+                                    .shadow(12.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
+                                    .background(Color(0xFF164E63), RoundedCornerShape(16.dp))
+                                    .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(16.dp))
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier.width(58.dp).height(76.dp)
+                                    .graphicsLayer { rotationZ = -3f }
+                                    .background(
+                                        Brush.linearGradient(listOf(Color(0xFF155E75), Color(0xFF0B1220))),
+                                        RoundedCornerShape(16.dp)
+                                    )
+                                    .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(16.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(text = "▣", fontSize = 28.sp, color = Color(0xFF67E8F9))
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = record.category,
+                                fontFamily = Estedad, fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1
+                            )
+                            Text(
+                                text = record.display,
+                                fontFamily = Estedad, fontSize = 15.sp,
+                                color = Color(0xFFA8BDD3), maxLines = 1
+                            )
+                            if (record.detail.isNotBlank()) {
+                                Text(
+                                    text = record.detail,
+                                    fontFamily = Estedad, fontSize = 13.sp,
+                                    color = Color(0xFF67E8F9), maxLines = 1
+                                )
+                            }
+                        }
                     }
-                    editing = null
-                }) { Text("ذخیره", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { editing = null }) { Text("انصراف") }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xFF12263F), RoundedCornerShape(24.dp))
+                            .border(1.dp, Color(0x4067E8F9), RoundedCornerShape(24.dp))
+                            .padding(18.dp)
+                    ) {
+                        Text(
+                            text = "عنوان", fontFamily = Estedad, fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9)
+                        )
+                        BasicTextField(
+                            value = nameText,
+                            onValueChange = { nameText = it },
+                            singleLine = true,
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                fontSize = 14.sp, fontFamily = Estedad,
+                                fontWeight = FontWeight.Bold, color = Color.White
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(top = 9.dp)
+                                .background(Color(0x1422D3EE), RoundedCornerShape(18.dp))
+                                .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(18.dp))
+                                .padding(horizontal = 14.dp, vertical = 13.dp)
+                        )
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Text(
+                            text = "یادداشت", fontFamily = Estedad, fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9)
+                        )
+                        BasicTextField(
+                            value = noteText,
+                            onValueChange = { noteText = it },
+                            singleLine = true,
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF4ADE80)),
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                fontSize = 14.sp, fontFamily = Estedad,
+                                fontWeight = FontWeight.Bold, color = Color.White
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(top = 9.dp)
+                                .background(Color(0xFF0B1220), RoundedCornerShape(18.dp))
+                                .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(18.dp))
+                                .padding(horizontal = 14.dp, vertical = 13.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier.weight(1f)
+                                .shadow(14.dp, RoundedCornerShape(99.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
+                                .background(
+                                    Brush.horizontalGradient(listOf(Color(0xFF0891B2), Color(0xFF22D3EE))),
+                                    RoundedCornerShape(99.dp)
+                                )
+                                .clickable {
+                                    com.snapcopy.app.data.RecordsDb(context)
+                                        .updateNameNote(record.value, nameText.trim(), noteText.trim())
+                                    localRecords = localRecords.map {
+                                        if (it.value == record.value) {
+                                            it.copy(name = nameText.trim(), note = noteText.trim())
+                                        } else it
+                                    }
+                                    editing = null
+                                }
+                                .padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "ذخیره", fontFamily = Estedad,
+                                fontWeight = FontWeight.Bold, color = Color.White
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.weight(1f)
+                                .border(1.dp, Color(0x6694A3B8), RoundedCornerShape(99.dp))
+                                .clickable { editing = null }
+                                .padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "انصراف", fontFamily = Estedad, color = Color(0xFFCBD5E1)
+                            )
+                        }
+                    }
+                }
             }
-        )
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
