@@ -22,6 +22,10 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        // موتور هوش مصنوعی فقط برای گوشی‌های واقعی لازم است؛ حجم برنامه بی‌خود زیاد نمی‌شود.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -114,6 +118,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // خواندن متن فارسی روی خود گوشی
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    // اجرای مدل هوش مصنوعی فارسی PaddleOCR روی خود گوشی، بدون اینترنت
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.21.1")
 }
 
 // دادهٔ زبان فارسی هنگام بیلد دانلود و داخل برنامه گذاشته می‌شود.
@@ -146,6 +152,69 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(
             downloadTessdata,
             DownloadTessdataTask::outputDir
+        )
+    }
+}
+
+// مدل‌های هوش مصنوعی فارسی PaddleOCR هنگام بیلد دانلود و داخل برنامه گذاشته می‌شوند،
+// چون باینری‌اند و در ریپو نگه داشته نمی‌شوند. هش هر فایل بررسی می‌شود تا مدل خراب وارد نشود.
+abstract class DownloadPaddleTask : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun download() {
+        val dir = File(outputDir.get().asFile, "paddle")
+        dir.mkdirs()
+        val base = "https://huggingface.co/vladadu/pp-ocrv5-arabic-mobile-onnx/resolve/main/"
+        val files = listOf(
+            Triple(
+                "PP-OCRv5_mobile_det.onnx", "det.onnx",
+                "c8d9b07063420ce5365c74e42532de48238feeeedcdb7a330b195708bc38a93f"
+            ),
+            Triple(
+                "arabic_PP-OCRv5_mobile_rec.onnx", "rec.onnx",
+                "4e2f4ae42104e1b272463966c56ddafa3c6ad98ce9d8c7ed765ce66666ea13e1"
+            ),
+            Triple(
+                "arabic_PP-OCRv5_mobile_rec_dict.txt", "dict.txt",
+                "7f92f7dbb9b75a4787a83bfb4f6d14a8ab515525130c9d40a9036f61cf6999e9"
+            )
+        )
+        files.forEach { (remote, local, sha) ->
+            val target = File(dir, local)
+            if (!target.exists() || target.length() == 0L) {
+                URI(base + remote).toURL().openStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            target.inputStream().use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (actual != sha) {
+                target.delete()
+                throw org.gradle.api.GradleException("Paddle model hash mismatch: " + local)
+            }
+        }
+    }
+}
+
+val downloadPaddle by tasks.registering(DownloadPaddleTask::class) {
+    outputDir.set(layout.buildDirectory.dir("generated/assets/paddle"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            downloadPaddle,
+            DownloadPaddleTask::outputDir
         )
     }
 }

@@ -23,7 +23,10 @@ object PersianOcr {
         )
         // اسم بالای چت با یک خواندن درمی‌آید؛ سه خواندن فقط وقتی لازم است
         // که خواندن اول تقریباً هیچ حرفی نداده باشد.
-        return readInternal(context, scaled, header = true)
+        val tessText = readInternal(context, scaled, header = true)
+        val paddleText = PaddleOcr.read(context, scaled)
+        return listOf(paddleText, tessText).filter { it.isNotBlank() }
+            .distinct().joinToString("\n")
     }
 
     private fun invertIfDark(bitmap: Bitmap): Bitmap {
@@ -59,7 +62,11 @@ object PersianOcr {
 
     @Synchronized
     fun read(context: Context, bitmap: Bitmap): String {
-        return readInternal(context, bitmap, header = false)
+        val tessText = readInternal(context, bitmap, header = false)
+        // خواندن هوش مصنوعی فارسی کنار Tesseract؛ عددهای درشت مبلغ را این می‌گیرد.
+        val paddleText = PaddleOcr.read(context, bitmap)
+        return listOf(paddleText, tessText).filter { it.isNotBlank() }
+            .distinct().joinToString("\n")
     }
 
     private fun readInternal(context: Context, bitmap: Bitmap, header: Boolean): String {
