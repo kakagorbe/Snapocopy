@@ -340,6 +340,55 @@ object TextBrain {
             .map { ch -> if (ch in '٠'..'٩') '۰' + (ch - '٠') else ch }
             .joinToString("")
 
+
+    // موتور فارسی مبلغ را راست‌به‌چپ می‌خواند: گروه‌های سه‌رقمی برعکس می‌شوند،
+    // گروه تمام‌صفر گاهی «۰» یا «۵» یا خالی می‌شود و صفر پایانی گروه گاهی «۵».
+    // این بازسازی عمومی است و به نمونهٔ خاصی وابسته نیست.
+    private fun reconstructPaddleAmount(lines: List<String>, start: Int, end: Int): String? {
+        if (start < 0 || end <= start) return null
+        for (index in start + 1 until end) {
+            val line = lines[index]
+            val nearUnit = listOf("تومان", "تومن", "توان", "توم", "توا", "ریال")
+                .any { line.contains(it) } ||
+                lines.getOrNull(index - 1)?.contains("مبلغ") == true ||
+                lines.getOrNull(index + 1)?.contains("مبلغ") == true
+            if (!nearUnit) continue
+            if (listOf("پیگیری", "مرجع", "تاریخ", "ساعت", "کارت").any { line.contains(it) }) continue
+            val token = Regex("[0-9۰-۹,٬،]+").find(line)?.value ?: continue
+            if (!token.any { it == ',' || it == '٬' || it == '،' }) continue
+            val groups = normalizeDigits(token).split(',', '٬', '،')
+            if (groups.size !in 2..4) continue
+            val reversed = groups.reversed()
+            if (reversed.first().isEmpty() || reversed.first() == "0" ||
+                reversed.first().length > 3) continue
+            val parts = mutableListOf<String>()
+            var valid = true
+            for ((position, group) in reversed.withIndex()) {
+                if (position == 0) {
+                    parts.add(
+                        if (group.length == 3 && group.endsWith("5")) {
+                            group.dropLast(1) + "0"
+                        } else group
+                    )
+                } else if (group in listOf("", "0", "5", "00", "000")) {
+                    parts.add("000")
+                } else if (group.length <= 3) {
+                    val padded = group.padStart(3, '0')
+                    parts.add(
+                        if (padded.endsWith("5")) padded.dropLast(1) + "0" else padded
+                    )
+                } else {
+                    valid = false
+                    break
+                }
+            }
+            if (!valid) continue
+            val digits = parts.joinToString("").trimStart('0')
+            if (digits.length in 4..12) return digits
+        }
+        return null
+    }
+
     // رسید بانکی و چت از متن فارسی فهمیده می‌شود.
     fun analyzePersian(rawText: String, sourceApp: String, headerText: String = ""): List<Found> {
         val rawLines = rawText.lines()
@@ -413,7 +462,8 @@ object TextBrain {
                         !line.contains("کارمزد") &&
                         !line.contains("**")
                 }
-            val amount = amountLines
+            val amount = reconstructPaddleAmount(rawLines, paddleStart, paddleEnd)
+                ?: amountLines
                 .filter { (_, line) -> line.contains("مبلغ") }
                 .flatMap { (index, line) ->
                     Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { index to it.value }
@@ -593,7 +643,8 @@ object TextBrain {
                         "Broadcast", "subscribers", "members",
                         "دوباره بزن تا ذخیره شود", "ثبت گزارش",
                         "نمونه‌های تست", "حالا اسکرین‌شات بگیر",
-                        "Share to", "Muse has detected"
+                        "Share to", "Muse has detected", "Translate",
+                        "to English", "English to"
                     )
                     val clean = cleaned.length >= 12 && letters >= 8 && nonSpace > 0 &&
                         letters.toFloat() / nonSpace >= 0.6f &&
