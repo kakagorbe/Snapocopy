@@ -839,7 +839,6 @@ private fun HomeScreen(
     records: List<CatchRecord>,
     onToggleWatcher: (Boolean) -> Unit
 ) {
-    val categories = listOf("همه", "رسید بانکی", "شماره کارت", "کد رهگیری", "چت‌ها", "متفرقه")
     var selectedCategory by remember { mutableStateOf("همه") }
     var searchQuery by remember { mutableStateOf("") }
     var debouncedQuery by remember { mutableStateOf("") }
@@ -1166,51 +1165,92 @@ private fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Compact category tiles (approved design): full-width همه, then 2x2.
+        val tileCategories = listOf(
+            Triple("رسید بانکی", Color(0xFF4ADE80), "رسید بانکی"),
+            Triple("شماره کارت", Color(0xFF67E8F9), "شماره کارت"),
+            Triple("چت‌ها", Color(0xFFC084FC), "چت‌ها"),
+            Triple("کد رهگیری", Color(0xFFFBBF24), "کد رهگیری")
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0xFF0891B2), Color(0xFF164E63))
+                    ),
+                    RoundedCornerShape(16.dp)
+                )
+                .then(
+                    if (selectedCategory == "همه") {
+                        Modifier.border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(16.dp))
+                    } else Modifier
+                )
+                .clickable { selectedCategory = "همه" }
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            contentAlignment = Alignment.Center
         ) {
-            categories.forEach { category ->
-                Box(
-                    modifier = Modifier
-                        .then(
-                            if (category == selectedCategory) {
-                                Modifier.background(
-                                    Brush.linearGradient(
-                                        colors = listOf(
-                                            Color(0xFF0E7490),
-                                            Color(0xFF06B6D4)
-                                        )
-                                    ),
-                                    RoundedCornerShape(50)
-                                )
-                            } else {
-                                Modifier.background(
-                                    MaterialTheme.colorScheme.surface,
-                                    RoundedCornerShape(50)
-                                )
-                            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "همه",
+                    fontFamily = Estedad,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Text(
+                    text = "${localRecords.size.toPersian()} مورد",
+                    fontFamily = Estedad,
+                    fontSize = 12.sp,
+                    color = Color(0xFFCFFAFE)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(9.dp))
+        tileCategories.chunked(2).forEach { rowTiles ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                rowTiles.forEach { (label, accent, category) ->
+                    val count = localRecords.count { it.category == category }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(Color(0xFF12263F), RoundedCornerShape(16.dp))
+                            .then(
+                                if (selectedCategory == category) {
+                                    Modifier.border(1.5.dp, accent, RoundedCornerShape(16.dp))
+                                } else Modifier
+                            )
+                            .clickable { selectedCategory = category }
+                            .padding(horizontal = 12.dp, vertical = 11.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            fontFamily = Estedad,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accent
                         )
-                        .clickable { selectedCategory = category }
-                        .padding(horizontal = 13.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = category,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (category == selectedCategory) {
-                            Color.White
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
-                        }
-                    )
+                        Text(
+                            text = "${count.toPersian()} مورد",
+                            fontFamily = Estedad,
+                            fontSize = 12.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+                    }
                 }
             }
+            Spacer(modifier = Modifier.height(9.dp))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "شکارهای ثبت‌شده",
+            text = "آخرین شکارها",
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
