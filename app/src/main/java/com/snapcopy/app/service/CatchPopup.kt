@@ -48,7 +48,7 @@ object CatchPopup {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             ).apply {
-                gravity = Gravity.BOTTOM
+                gravity = Gravity.BOTTOM or Gravity.RIGHT
                 x = dp(context, 16)
                 y = dp(context, 76)
                 width = context.resources.displayMetrics.widthPixels - dp(context, 80)

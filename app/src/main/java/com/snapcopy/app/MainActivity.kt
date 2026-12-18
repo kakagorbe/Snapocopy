@@ -1196,6 +1196,7 @@ private fun HomeScreen(
                                 modifier = Modifier.width(58.dp).height(76.dp)
                                     .graphicsLayer { rotationZ = -3f }
                                     .shadow(12.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
+                                    .clip(RoundedCornerShape(16.dp))
                                     .background(Color(0xFF164E63), RoundedCornerShape(16.dp))
                                     .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(16.dp))
                             )
@@ -1478,7 +1479,7 @@ private fun HomeScreen(
                 .padding(horizontal = 15.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "🔎", fontSize = 13.sp)
+            Text(text = "⌕", fontSize = 16.sp, color = Color(0xFF67E8F9))
             Spacer(modifier = Modifier.width(9.dp))
             BasicTextField(
                 value = searchQuery,
@@ -1709,7 +1710,7 @@ private fun HomeScreen(
                         fontFamily = Estedad,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -1722,7 +1723,7 @@ private fun HomeScreen(
                         fontSize = 13.sp,
                         lineHeight = 22.sp,
                         textAlign = TextAlign.Center,
-                        color = Color(0xFFA8BDD3)
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
                     )
                     if (records.isEmpty()) {
                         Spacer(modifier = Modifier.height(20.dp))
@@ -2197,12 +2198,14 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                     modifier = Modifier
                         .width(52.dp)
                         .height(64.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF164E63), RoundedCornerShape(12.dp))
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .width(52.dp)
+                        .height(64.dp)
                         .background(
                             when (record.kind) {
                                 "شماره موبایل" -> Color(0xFF052E16)
@@ -2247,7 +2250,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = Color.White
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -2255,7 +2258,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                        color = Color.White.copy(alpha = 0.65f)
                     )
                 }
                 Text(
@@ -2268,7 +2271,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                     style = androidx.compose.ui.text.TextStyle(
                         textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = Color.White
                 )
                 val meta = listOf(record.note, record.sourceApp).filter { it.isNotEmpty() }.joinToString(" · ")
                 if (meta.isNotEmpty()) {
@@ -2276,7 +2279,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                         text = meta,
                         fontSize = 11.sp,
                         maxLines = 1,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                        color = Color.White.copy(alpha = 0.5f)
                     )
                 }
             }
