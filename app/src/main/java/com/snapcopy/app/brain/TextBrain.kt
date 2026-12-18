@@ -372,7 +372,8 @@ object TextBrain {
         "دید", "اومدم", "اومدی", "اومد", "اومدیم", "رفتم", "رفتی", "رفت",
         "رفتیم", "خوردم", "خوردی", "خورد", "خوابم", "خوابیدی", "خوابید",
         "بیدارم", "بیداری", "باشی", "باشم", "باش", "بشه", "بشم", "بگیر",
-        "بگیرم", "گرفتم", "بده", "بدم", "دادم", "بزن", "بزنم", "زدم",
+        "بگیرم", "بگیرید", "بگیره", "می‌گیرم", "می‌گیری", "می‌گیره",
+        "گرفتم", "گرفتی", "گرفت", "دیگه", "بده", "بدم", "دادم", "بزن", "بزنم", "زدم",
         "بفرست", "فرستادم", "بخون", "خوندم", "بنویس", "نوشتم", "بتونم",
         "بتونی", "بتونه", "حرف", "صحبت", "اسکرین‌شات", "صفحات", "اسکرولی", "برات", "برام",
         "بهت", "بهش", "ازت", "ازش", "باهات", "باهام", "کردم", "کردی", "کرد",
@@ -382,6 +383,58 @@ object TextBrain {
     private val commonPersianByPlain =
         commonPersianWords.associateBy { it.replace("\u200c", "") }
 
+    // صورت شناخته‌شدهٔ یک واژه: خودش در فهرست رایج باشد، یا با پیشوند
+    // می/نمی و پسوندهای صرفی از واژهٔ رایج ساخته شده باشد.
+    private fun knownPersianForm(plain: String): String? {
+        commonPersianByPlain[plain]?.let { return it }
+        for (prefix in listOf("نمی", "می")) {
+            if (plain.startsWith(prefix) && plain.length > prefix.length + 1) {
+                commonPersianByPlain[plain.substring(prefix.length)]?.let {
+                    return prefix + "\u200c" + it
+                }
+            }
+        }
+        val suffixes = listOf(
+            "هایی", "های", "ترین", "مان", "تان", "شان", "مون", "تون",
+            "شون", "ایم", "اید", "اند", "ید", "یم", "ند", "ها", "تر",
+            "ام", "ای", "است", "م", "ت", "ش", "ی"
+        )
+        for (suffix in suffixes) {
+            if (plain.endsWith(suffix) && plain.length > suffix.length + 1) {
+                val stem = plain.dropLast(suffix.length)
+                if (commonPersianByPlain.containsKey(stem)) return plain
+            }
+        }
+        return null
+    }
+
+    // سرکش «گ» در خواندن متن گاهی گم می‌شود و «بگیرید» می‌شود «بکیرید».
+    // فقط وقتی اصلاح می‌شود که خود واژه ناشناخته باشد و با عوض کردن
+    // یک «ک» و «گ» دقیقاً یک صورت شناخته‌شده دربیاید؛ واژهٔ درست و
+    // واژه‌ای که چند امکان دارد دست نمی‌خورد تا اسم و کلمهٔ واقعی خراب نشود.
+    private fun fixGafKafToken(
+        token: String,
+        contextWords: Map<String, String>
+    ): String {
+        val plain = token.replace("\u200c", "")
+        if (plain.length < 3) return token
+        if (knownPersianForm(plain) != null) return token
+        val candidates = mutableSetOf<String>()
+        for (index in plain.indices) {
+            val swapped = when (plain[index]) {
+                'ک' -> 'گ'
+                'گ' -> 'ک'
+                else -> continue
+            }
+            val variant = plain.substring(0, index) + swapped +
+                plain.substring(index + 1)
+            val form = knownPersianForm(variant)
+                ?: contextWords[variant]?.takeIf { variant != plain }
+            if (form != null) candidates.add(form)
+        }
+        return if (candidates.size == 1) candidates.single() else token
+    }
+
     // پیام کوتاه گاهی با فاصلهٔ گمشده خوانده می‌شود. هر نشانهٔ فارسی فقط
     // وقتی جدا می‌شود که همهٔ بخش‌هایش واژهٔ رایج، صورت صرفی شناخته‌شده،
     // یا واژه‌ای باشد که در بخش دیگری از همان اسکرین‌شات جدا آمده است.
@@ -390,7 +443,6 @@ object TextBrain {
         message: String,
         contextLines: List<String>
     ): String {
-        if (message.length > 48) return message
         val contextWords = mutableMapOf<String, String>()
         for (line in contextLines) {
             for (word in line.split(Regex("[^\\u0621-\\u064A\\u066E-\\u06D3\\u06FA-\\u06FC\\u06FF\\u200c]+"))) {
@@ -409,9 +461,15 @@ object TextBrain {
             if (match == null) {
                 token
             } else {
-                match.groupValues[1] +
-                    segmentGluedPersianToken(match.groupValues[2], contextWords) +
-                    match.groupValues[3]
+                // اصلاح گ/ک برای پیام بلند هم انجام می‌شود، ولی جدا کردن
+                // کلمه‌های چسبیده فقط برای پیام کوتاه می‌ماند.
+                val corrected = fixGafKafToken(match.groupValues[2], contextWords)
+                val fixed = if (message.length > 48) {
+                    corrected
+                } else {
+                    segmentGluedPersianToken(corrected, contextWords)
+                }
+                match.groupValues[1] + fixed + match.groupValues[3]
             }
         }
     }
