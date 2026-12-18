@@ -357,8 +357,9 @@ private fun SnapCopyApp(
     // فقط در گذار واقعی به روشن (تاگل کاربر یا کامل‌شدن دسترسی) و قبل از شروع
     // سرویس پاک می‌شود تا آماده‌بودنِ مانده از قبل «روشنه» دروغ نگوید.
     var watcherWasActive by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(essentialGranted, watcherEnabled) {
-        val active = essentialGranted && watcherEnabled
+    LaunchedEffect(onboardingDone, essentialGranted, watcherEnabled) {
+        // تا راه‌اندازی اولیه تمام نشده، نگهبان و دکمهٔ لبه شروع نمی‌شوند.
+        val active = onboardingDone && essentialGranted && watcherEnabled
         if (active) {
             if (watcherWasActive == false) {
                 prefs.edit().putBoolean("watcher_ready", false).apply()

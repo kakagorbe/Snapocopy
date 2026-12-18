@@ -123,6 +123,8 @@ class ScreenshotService : Service() {
             .apply()
         if (!paused) {
             lastSeenId = queryLatestImage()?.id ?: lastSeenId
+        } else {
+            CatchPopup.dismiss(this)
         }
         mainHandler.removeCallbacks(restoreWatcherNotification)
         if (watcherAlive) {
@@ -143,6 +145,7 @@ class ScreenshotService : Service() {
             .putBoolean("watcher_ready", false)
             .apply()
         EdgeHandle.hide(this)
+        CatchPopup.dismiss(this)
         SnapCopyWidget.updateAll(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -161,6 +164,7 @@ class ScreenshotService : Service() {
             .putBoolean("watcher_ready", false)
             .apply()
         EdgeHandle.hide(this)
+        CatchPopup.dismiss(this)
         SnapCopyWidget.updateAll(this)
         DebugLog.log(this, "نگهبان از اعلان ثابت کامل بسته شد")
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -173,6 +177,7 @@ class ScreenshotService : Service() {
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_ready", false).apply()
         EdgeHandle.hide(this)
+        CatchPopup.dismiss(this)
         SnapCopyWidget.updateAll(this)
         mainHandler.removeCallbacks(pollRunnable)
         contentResolver.unregisterContentObserver(observer)
@@ -457,12 +462,14 @@ class ScreenshotService : Service() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openAppIntent())
         if (found != null) {
+            val caughtText = listOf(found.display, found.detail)
+                .filter { it.isNotBlank() }
             builder
                 .setContentTitle("${found.kind} پیدا شد")
-                .setContentText("${found.display} · ${found.detail}")
+                .setContentText(caughtText.joinToString(" · "))
                 .setStyle(
                     NotificationCompat.BigTextStyle()
-                        .bigText("${found.display}\n${found.detail}")
+                        .bigText(caughtText.joinToString("\n"))
                 )
                 .addAction(
                     R.drawable.ic_stat_snapcopy,

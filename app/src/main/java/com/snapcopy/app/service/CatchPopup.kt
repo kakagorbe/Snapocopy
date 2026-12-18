@@ -31,6 +31,14 @@ object CatchPopup {
     fun show(context: Context, found: TextBrain.Found, duplicate: Boolean = false) {
         if (!Settings.canDrawOverlays(context)) return
         handler.post {
+            // اگر بین آماده شدن پاپ‌آپ و نمایشش نگهبان متوقف یا کامل
+            // بسته شده باشد، پاپ‌آپ دیگر نشان داده نمی‌شود.
+            val prefs = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("watcher_enabled", true) ||
+                prefs.getBoolean("watcher_paused", false)
+            ) {
+                return@post
+            }
             dismiss(context)
             val windowManager =
                 context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -65,7 +73,8 @@ object CatchPopup {
         }
     }
 
-    private fun dismiss(context: Context) {
+    // توقف موقت و بستن کامل، پاپ‌آپ در حال نمایش را هم می‌بندند.
+    fun dismiss(context: Context) {
         dismissRunnable?.let { handler.removeCallbacks(it) }
         dismissRunnable = null
         val view = currentView ?: return

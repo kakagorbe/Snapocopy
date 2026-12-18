@@ -46,9 +46,11 @@ object EdgeHandle {
     private var onPauseChanged: ((Boolean) -> Unit)? = null
 
     fun show(context: Context, pauseChanged: (Boolean) -> Unit) {
-        onPauseChanged = pauseChanged
         if (!Settings.canDrawOverlays(context)) return
         handler.post {
+            // خبر توقف داخل همین صف ثبت می‌شود تا اگر بستن و باز شدن
+            // سریع پشت سر هم بیایند، ترتیبشان به هم نریزد.
+            onPauseChanged = pauseChanged
             val appContext = context.applicationContext
             val existingView = handleView
             val existingParams = handleParams
@@ -57,20 +59,28 @@ object EdgeHandle {
                 // بیرون صفحه بماند؛ جایش داخل صفحه نگه داشته می‌شود.
                 val maxY = (appContext.resources.displayMetrics.heightPixels -
                     dp(appContext, 58)).coerceAtLeast(0)
-                val clampedY = existingParams.y.coerceIn(0, maxY)
-                if (clampedY != existingParams.y) {
-                    existingParams.y = clampedY
-                    try {
-                        val windowManager = appContext.getSystemService(
-                            Context.WINDOW_SERVICE
-                        ) as WindowManager
-                        windowManager.updateViewLayout(existingView, existingParams)
-                    } catch (e: Exception) {
-                        // اگر پنجره هم‌زمان بسته شده باشد، کاری لازم نیست.
-                    }
+                existingParams.y = existingParams.y.coerceIn(0, maxY)
+                existingParams.gravity = Gravity.TOP or
+                    if (isLeftSide(appContext)) Gravity.LEFT else Gravity.RIGHT
+                existingParams.x = 0
+                try {
+                    val windowManager = appContext.getSystemService(
+                        Context.WINDOW_SERVICE
+                    ) as WindowManager
+                    // همیشه به‌روز می‌شود تا اگر سیستم پنجره را برداشته
+                    // باشد (مثلاً دسترسی نمایش قطع و وصل شده)، معلوم شود
+                    // و دکمه از نو ساخته شود، نه اینکه گم بماند.
+                    windowManager.updateViewLayout(existingView, existingParams)
+                    renderHandleState(appContext)
+                    return@post
+                } catch (e: Exception) {
+                    stopPulse()
+                    handleView = null
+                    handleButton = null
+                    handleFrame = null
+                    handleInner = null
+                    handleParams = null
                 }
-                renderHandleState(appContext)
-                return@post
             }
             val windowManager =
                 appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -78,12 +88,13 @@ object EdgeHandle {
             val prefs = appContext.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
             val screenHeight = appContext.resources.displayMetrics.heightPixels
             val savedY = prefs.getInt("edge_handle_y", screenHeight / 3)
+            val leftSide = prefs.getBoolean("edge_handle_left", false)
             // پنجره کمی بزرگ‌تر از خود دکمه است تا نبض ملایم دکمه بریده نشود.
             val params = overlayParams(
                 width = dp(appContext, 58),
                 height = dp(appContext, 58)
             ).apply {
-                gravity = Gravity.TOP or Gravity.RIGHT
+                gravity = Gravity.TOP or if (leftSide) Gravity.LEFT else Gravity.RIGHT
                 x = 0
                 y = savedY.coerceIn(0, (screenHeight - dp(appContext, 58)).coerceAtLeast(0))
             }
@@ -108,6 +119,8 @@ object EdgeHandle {
             val appContext = context.applicationContext
             closeMenu(appContext)
             stopPulse()
+            // سرویس بسته‌شده دیگر نگه داشته نمی‌شود.
+            onPauseChanged = null
             val view = handleView ?: return@post
             handleView = null
             handleButton = null
@@ -140,12 +153,23 @@ object EdgeHandle {
         handler.post { renderHandleState(context.applicationContext) }
     }
 
+    private fun isLeftSide(context: Context): Boolean =
+        context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+            .getBoolean("edge_handle_left", false)
+
     private fun renderHandleState(context: Context) {
         val button = handleButton ?: return
         val frame = handleFrame ?: return
         val inner = handleInner ?: return
         val paused = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
             .getBoolean("watcher_paused", false)
+        val leftSide = isLeftSide(context)
+        (button.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.gravity = Gravity.CENTER_VERTICAL or
+                if (leftSide) Gravity.LEFT else Gravity.RIGHT
+            button.layoutParams = lp
+        }
+        button.pivotX = if (leftSide) 0f else dp(context, 50).toFloat()
         button.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             if (paused) {
@@ -162,12 +186,12 @@ object EdgeHandle {
                 )
             }
         ).apply {
-            // سمت راست به لبهٔ صفحه چسبیده و سمت چپ گرد است.
-            cornerRadii = floatArrayOf(
-                dp(context, 18).toFloat(), dp(context, 18).toFloat(),
-                0f, 0f,
-                0f, 0f,
-                dp(context, 18).toFloat(), dp(context, 18).toFloat()
+            // سمت چسبیده به لبه صاف و سمت رو به داخل صفحه گرد است.
+            val r = dp(context, 18).toFloat()
+            cornerRadii = if (leftSide) floatArrayOf(
+                0f, 0f, r, r, r, r, 0f, 0f
+            ) else floatArrayOf(
+                r, r, 0f, 0f, 0f, 0f, r, r
             )
             setStroke(
                 dp(context, 2),
@@ -247,24 +271,35 @@ object EdgeHandle {
         handleFrame = frame
         handleInner = inner
 
+        var downRawX = 0f
         var downRawY = 0f
+        var startX = 0
         var startY = 0
         var dragging = false
         root.setOnTouchListener { view, event ->
             val params = handleParams ?: return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
                     downRawY = event.rawY
+                    startX = if (isLeftSide(context)) 0 else
+                        (context.resources.displayMetrics.widthPixels - dp(context, 58))
+                            .coerceAtLeast(0)
                     startY = params.y
                     dragging = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
-                    if (abs(dy) > dp(context, 8)) dragging = true
+                    if (abs(dx) > dp(context, 8) || abs(dy) > dp(context, 8)) dragging = true
                     if (dragging) {
+                        val maxX = (context.resources.displayMetrics.widthPixels -
+                            dp(context, 58)).coerceAtLeast(0)
                         val maxY = (context.resources.displayMetrics.heightPixels -
                             dp(context, 58)).coerceAtLeast(0)
+                        params.gravity = Gravity.TOP or Gravity.LEFT
+                        params.x = (startX + dx.toInt()).coerceIn(0, maxX)
                         params.y = (startY + dy.toInt()).coerceIn(0, maxY)
                         try {
                             val windowManager = context.getSystemService(
@@ -279,8 +314,24 @@ object EdgeHandle {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragging) {
+                        val screenWidth = context.resources.displayMetrics.widthPixels
+                        val leftSide = params.x + dp(context, 29) < screenWidth / 2
                         context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
-                            .edit().putInt("edge_handle_y", params.y).apply()
+                            .edit()
+                            .putInt("edge_handle_y", params.y)
+                            .putBoolean("edge_handle_left", leftSide)
+                            .apply()
+                        params.gravity = Gravity.TOP or
+                            if (leftSide) Gravity.LEFT else Gravity.RIGHT
+                        params.x = 0
+                        try {
+                            val windowManager = context.getSystemService(
+                                Context.WINDOW_SERVICE
+                            ) as WindowManager
+                            windowManager.updateViewLayout(view, params)
+                        } catch (e: Exception) {
+                        }
+                        renderHandleState(context)
                     } else {
                         toggleMenu(context)
                     }
@@ -309,23 +360,33 @@ object EdgeHandle {
         val scrimParams = overlayParams(
             width = WindowManager.LayoutParams.MATCH_PARENT,
             height = WindowManager.LayoutParams.MATCH_PARENT
-        ).apply { gravity = Gravity.TOP or Gravity.RIGHT }
+        ).apply {
+            gravity = Gravity.TOP or
+                if (isLeftSide(context)) Gravity.LEFT else Gravity.RIGHT
+        }
 
         val menu = buildMenu(context)
         val handleY = handleParams?.y ?: context.resources.displayMetrics.heightPixels / 3
+        // در صفحهٔ باریک منو باریک‌تر می‌شود تا سمت چپش از صفحه بیرون نزند.
+        val menuWidth = minOf(
+            dp(context, 240),
+            (context.resources.displayMetrics.widthPixels - dp(context, 78))
+                .coerceAtLeast(dp(context, 180))
+        )
         // ارتفاع واقعی منو اندازه گرفته می‌شود تا با فونت بزرگ یا صفحهٔ
         // کوتاه، پایین منو از صفحه بیرون نزند و دکمه‌هایش بریده نشوند.
         menu.measure(
-            View.MeasureSpec.makeMeasureSpec(dp(context, 240), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(menuWidth, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
         val maxY = (context.resources.displayMetrics.heightPixels -
             menu.measuredHeight - dp(context, 12)).coerceAtLeast(dp(context, 12))
         val menuParams = overlayParams(
-            width = dp(context, 240),
+            width = menuWidth,
             height = WindowManager.LayoutParams.WRAP_CONTENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.RIGHT
+            gravity = Gravity.TOP or
+                if (isLeftSide(context)) Gravity.LEFT else Gravity.RIGHT
             x = dp(context, 66)
             y = handleY.coerceIn(dp(context, 12), maxY)
         }
