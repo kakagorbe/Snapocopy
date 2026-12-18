@@ -1365,35 +1365,60 @@ private fun HomeScreen(
     }
 
     if (drawerOpen) {
-        AlertDialog(
-            onDismissRequest = { drawerOpen = false },
-            title = { Text(text = "منوی اسنپ‌کپی", fontFamily = Estedad, fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    DrawerItem("⚙", "تنظیمات", "نگهبان، گزارش زنده و بیشتر", Color(0xFF164E63)) {
-                        drawerOpen = false
-                        settingsOpen = true
-                    }
-                    DrawerItem("؟", "راهنما", "آموزش کار با برنامه", Color(0xFF052E16)) {
-                        drawerOpen = false
-                        Toast.makeText(context, "راهنما به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
-                    }
-                    DrawerItem("★", "اسنپ‌کپی پرو", "گاوصندوق، خروجی اکسل و بیشتر", Color(0xFF92400E)) {
-                        drawerOpen = false
-                        Toast.makeText(context, "اسنپ‌کپی پرو به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
-                    }
-                    DrawerItem("i", "درباره", "نسخه و اطلاعات برنامه", Color(0xFF2E1065)) {
-                        drawerOpen = false
-                        Toast.makeText(context, "اسنپ‌کپی، نسخه آزمایشی", Toast.LENGTH_SHORT).show()
-                    }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.45f))
+                .clickable { drawerOpen = false }
+                .statusBarsPadding()
+                .padding(top = 62.dp, start = 20.dp, end = 20.dp),
+            contentAlignment = Alignment.TopStart
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(0.88f)
+                    .widthIn(max = 340.dp)
+                    .shadow(24.dp, RoundedCornerShape(24.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xF212263F), Color(0xF20B1220))),
+                        RoundedCornerShape(24.dp)
+                    )
+                    .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(24.dp))
+                    .clickable { }
+                    .padding(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "منو", fontFamily = Estedad, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(text = "✦", fontSize = 14.sp, color = Color(0xFF67E8F9))
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { drawerOpen = false }) {
-                    Text(text = "بستن", fontFamily = Estedad)
+                DrawerItem("gear", "تنظیمات", "نگهبان، گزارش زنده و بیشتر") {
+                    drawerOpen = false
+                    settingsOpen = true
+                }
+                DrawerItem("book", "راهنما", "آموزش کار با برنامه") {
+                    drawerOpen = false
+                    Toast.makeText(context, "راهنما به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
+                }
+                DrawerItem("diamond", "اسنپ‌کپی پرو", "گاوصندوق، خروجی اکسل و بیشتر", highlighted = true) {
+                    drawerOpen = false
+                    Toast.makeText(context, "اسنپ‌کپی پرو به‌زودی می‌آید", Toast.LENGTH_SHORT).show()
+                }
+                DrawerItem("info", "درباره", "نسخه و اطلاعات برنامه") {
+                    drawerOpen = false
+                    Toast.makeText(context, "اسنپ‌کپی، نسخه آزمایشی", Toast.LENGTH_SHORT).show()
+                }
+                TextButton(
+                    onClick = { drawerOpen = false },
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)
+                ) {
+                    Text(text = "بستن", fontFamily = Estedad, color = Color(0xFF94A3B8))
                 }
             }
-        )
+        }
     }
 
     if (settingsOpen) {
@@ -1455,40 +1480,123 @@ private fun DrawerItem(
     icon: String,
     title: String,
     description: String,
-    iconBackground: Color,
+    highlighted: Boolean = false,
     onClick: () -> Unit
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 9.dp)
-            .background(Color(0x1494A3B8), RoundedCornerShape(15.dp))
-            .border(1.dp, Color(0x2494A3B8), RoundedCornerShape(15.dp))
+            .padding(top = 10.dp)
+            .then(
+                if (highlighted) Modifier.shadow(12.dp, shape, ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
+                else Modifier
+            )
+            .background(
+                if (highlighted) Brush.horizontalGradient(listOf(Color(0x8C0891B2), Color(0x2E22D3EE)))
+                else Brush.horizontalGradient(listOf(Color(0x1722D3EE), Color(0x1722D3EE))),
+                shape
+            )
+            .border(
+                if (highlighted) 1.5.dp else 1.dp,
+                if (highlighted) Color(0xFF22D3EE) else Color(0x2E67E8F9),
+                shape
+            )
             .clickable { onClick() }
-            .padding(vertical = 11.dp, horizontal = 11.dp),
+            .padding(vertical = 11.dp, horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
                 .size(34.dp)
-                .background(iconBackground, RoundedCornerShape(11.dp)),
+                .background(
+                    if (highlighted) Color(0x4022D3EE) else Color(0xFF164E63),
+                    RoundedCornerShape(99.dp)
+                ),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = icon, fontSize = 15.sp, color = Color.White)
+            MenuLineIcon(icon, if (highlighted) Color(0xFFA5F3FC) else Color(0xFF67E8F9))
         }
         Spacer(modifier = Modifier.width(11.dp))
         Column {
             Text(
                 text = title,
+                fontFamily = Estedad,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )
             Text(
                 text = description,
+                fontFamily = Estedad,
                 fontSize = 11.sp,
                 color = Color.White.copy(alpha = 0.6f)
             )
+        }
+    }
+}
+
+@Composable
+private fun MenuLineIcon(kind: String, color: Color) {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        when (kind) {
+            "gear" -> {
+                drawCircle(color, radius = w * 0.16f, center = center, style = stroke)
+                for (i in 0 until 8) {
+                    val angle = i * Math.PI / 4
+                    val inner = w * 0.30f
+                    val outer = w * 0.44f
+                    drawLine(
+                        color,
+                        Offset(center.x + (inner * kotlin.math.cos(angle)).toFloat(), center.y + (inner * kotlin.math.sin(angle)).toFloat()),
+                        Offset(center.x + (outer * kotlin.math.cos(angle)).toFloat(), center.y + (outer * kotlin.math.sin(angle)).toFloat()),
+                        strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round
+                    )
+                }
+            }
+            "book" -> {
+                val path = Path().apply {
+                    moveTo(w * 0.22f, h * 0.82f)
+                    lineTo(w * 0.22f, h * 0.22f)
+                    quadraticTo(w * 0.22f, h * 0.12f, w * 0.34f, h * 0.12f)
+                    lineTo(w * 0.84f, h * 0.12f)
+                    lineTo(w * 0.84f, h * 0.82f)
+                    lineTo(w * 0.34f, h * 0.82f)
+                    quadraticTo(w * 0.22f, h * 0.82f, w * 0.22f, h * 0.70f)
+                    moveTo(w * 0.22f, h * 0.82f)
+                    quadraticTo(w * 0.22f, h * 0.92f, w * 0.34f, h * 0.92f)
+                    lineTo(w * 0.84f, h * 0.92f)
+                    lineTo(w * 0.84f, h * 0.82f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+            "diamond" -> {
+                val path = Path().apply {
+                    moveTo(w * 0.30f, h * 0.14f)
+                    lineTo(w * 0.70f, h * 0.14f)
+                    lineTo(w * 0.92f, h * 0.40f)
+                    lineTo(w * 0.50f, h * 0.90f)
+                    lineTo(w * 0.08f, h * 0.40f)
+                    close()
+                    moveTo(w * 0.08f, h * 0.40f)
+                    lineTo(w * 0.92f, h * 0.40f)
+                    moveTo(w * 0.50f, h * 0.90f)
+                    lineTo(w * 0.36f, h * 0.40f)
+                    lineTo(w * 0.44f, h * 0.14f)
+                    moveTo(w * 0.50f, h * 0.90f)
+                    lineTo(w * 0.64f, h * 0.40f)
+                    lineTo(w * 0.56f, h * 0.14f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+            else -> {
+                drawCircle(color, radius = w * 0.42f, center = center, style = stroke)
+                drawLine(color, Offset(center.x, h * 0.44f), Offset(center.x, h * 0.68f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(color, radius = 1.2.dp.toPx(), center = Offset(center.x, h * 0.30f))
+            }
         }
     }
 }
