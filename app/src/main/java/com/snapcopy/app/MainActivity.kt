@@ -1645,15 +1645,15 @@ private fun MenuLineIcon(kind: String, color: Color) {
 @Composable
 private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = Color(0xFF12263F)
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val rowContext = androidx.compose.ui.platform.LocalContext.current
@@ -1680,9 +1680,9 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .width(42.dp)
-                        .aspectRatio(0.72f)
-                        .background(Color(0xFF164E63), RoundedCornerShape(11.dp))
+                        .width(52.dp)
+                        .height(64.dp)
+                        .background(Color(0xFF164E63), RoundedCornerShape(12.dp))
                 )
             } else {
                 Box(
