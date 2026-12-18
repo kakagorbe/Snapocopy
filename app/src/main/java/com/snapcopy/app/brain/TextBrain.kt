@@ -122,7 +122,7 @@ object TextBrain {
         // رشته‌ای که کارت یا شبا داخلش چسبیده، کد رهگیری نیست؛
         // مثل ساعت پیام چسبیده به شماره کارت.
         val knownDigits = results.values.map { it.value.removePrefix("IR") }
-        for (found in findTracking(compact)) {
+        for (found in findTracking(text)) {
             val glued = knownDigits.any { digits ->
                 digits.length >= 11 && found.value.contains(digits)
             }
@@ -402,7 +402,7 @@ object TextBrain {
                 ?.replace(Regex("\\s[1I|]\\s"), " | ")
                 ?.replace(Regex("[\\s_\\-–—]+[0-9۰-۹]+$"), "")
                 ?.replace(Regex("[\\s_\\-–—|]+$"), "")
-                ?.trim()
+                ?.trim { it.isWhitespace() || !it.isLetterOrDigit() }
             if (cleanName != null && cleanName.length >= 2) {
                 // آخرین پیام فقط وقتی می‌آید که تمیز خوانده شده باشد؛
                 // متن خراب ثبت نمی‌شود و فقط اسم چت می‌ماند.
@@ -423,7 +423,7 @@ object TextBrain {
                         letters.toFloat() / nonSpace >= 0.6f &&
                         !Regex("(.)\\1{4,}").containsMatchIn(cleaned) &&
                         badWords.none { cleaned.contains(it, ignoreCase = true) } &&
-                        (persian >= 3 || latinWords.any { it.length >= 4 })
+                        (persian >= 3 || latinWords.count { it.length >= 3 } >= 2)
                     if (clean) cleaned else null
                     }
                 } ?: ""
