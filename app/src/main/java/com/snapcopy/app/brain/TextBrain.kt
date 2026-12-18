@@ -294,6 +294,28 @@ object TextBrain {
         return builder.toString()
     }
 
+    // در مبلغ رسید، خواندن متن گاهی صفر را o و ۹ را Q و ۴ را A می‌خواند؛
+    // فقط داخل خوشهٔ عددیِ دارای رقم و جداکننده اصلاح می‌شود.
+    private fun fixAmountOcr(line: String): String =
+        Regex("[0-9۰-۹oOQlIAB,٬،.]{5,}").replace(line) { match ->
+            val cluster = match.value
+            if (cluster.any { it.isDigit() || it in '۰'..'۹' } &&
+                cluster.any { it == ',' || it == '٬' || it == '،' }) {
+                cluster.map { ch ->
+                    when (ch) {
+                        'o', 'O' -> '0'
+                        'Q' -> '9'
+                        'l', 'I' -> '1'
+                        'A' -> '4'
+                        'B' -> '8'
+                        else -> ch
+                    }
+                }.joinToString("")
+            } else {
+                cluster
+            }
+        }
+
     private fun normalizeDigits(text: String): String {
         val builder = StringBuilder(text.length)
         for (char in text) {
@@ -333,10 +355,24 @@ object TextBrain {
         val chatUi = listOf("آنلاین", "عضو", "subscribers", "Broadcast", "پیام...", "پیام…")
             .any { whole.contains(it, ignoreCase = true) } ||
             timeLines >= 2 || (whole.contains("امروز") && timeLines >= 1)
+        // چت خصوصی بدون «آنلاین/عضو» هم شناخته می‌شود: اسم کوتاه بالای صفحه،
+        // چند پیام فارسی و ساعت پیام. این نشانه در تصمیم رسید دخالت نمی‌کند.
+        val chatFallback = lines.any { line ->
+            line.count { it in '\u0600'..'\u06FF' } >= 3 && line.length in 2..18 &&
+                normalizeDigits(line).count { it.isDigit() } < 2 &&
+                !line.contains("نمونه‌های") && !line.contains("بانک")
+        } && lines.count { line ->
+            line.length >= 12 && line.count { it in '\u0600'..'\u06FF' } >= 8
+        } >= 2 && lines.any { line ->
+            Regex("\\d{1,2}[:：]\\d{2}|^[0-9۰-۹]{4}$")
+                .containsMatchIn(normalizeDigits(line.trim()))
+        }
         // «رسیدی» فعل است، رسید بانکی نیست. کارت به کارت و فروشگاه هم نشانهٔ محکم رسیدند.
         val hardReceipt = Regex("رسید(?![یمن])").containsMatchIn(whole) ||
             whole.contains("کارت به کارت") || whole.contains("مبلغ انتقال") ||
-            whole.contains("فروشگاه")
+            (whole.contains("فروشگاه") &&
+                (whole.contains("مبلغ") || whole.contains("تومان") ||
+                    whole.contains("پرداخت")))
         // چتی که فقط چند کلمه بانکی دارد رسید نیست؛ رسید واقعی نشانه محکم دارد.
         val strongReceipt = hardReceipt ||
             (whole.contains("تراکنش") && whole.contains("مبلغ")) ||
@@ -348,15 +384,16 @@ object TextBrain {
             !(chatUi && !hardReceipt) &&
             (sourceApp !in chatApps || hardReceipt)
         if (isReceipt) {
-            val amountLines = lines.filter { line ->
+            val amountLines = lines.map { fixAmountOcr(it) }.filter { line ->
                 !line.contains("پیگیری") && !line.contains("مرجع") &&
                     !line.contains("موجودی") && !line.contains("تاریخ") &&
                     !line.contains("سند") && !line.contains("مانده") &&
                     !line.contains("رمز") && !line.contains("رهگیری") &&
+                    !line.contains("کارمزد") &&
                     !line.contains("**")
             }
             val amount = amountLines
-                .filter { it.contains("مبلغ") || it.contains("تومان") || it.contains("ریال") }
+                .filter { it.contains("مبلغ") }
                 .flatMap { line ->
                     Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                 }
@@ -368,6 +405,7 @@ object TextBrain {
                     }
                 .maxByOrNull { it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' }.length }
                 ?: amountLines
+                    .filter { it.contains("تومان") || it.contains("ریال") }
                     .flatMap { line ->
                         Regex("[0-9۰-۹][0-9۰-۹,٬،.\\s]{4,}[0-9۰-۹]").findAll(line).map { it.value }
                     }
@@ -433,7 +471,7 @@ object TextBrain {
             )
         }
 
-        if ((sourceApp in chatApps || chatUi) && !isReceipt) {
+        if ((sourceApp in chatApps || chatUi || chatFallback) && !isReceipt) {
             val headerLines = headerText.lines()
                 .map { it.replace(Regex("[\u200e\u200f\u202a-\u202e]"), "").trim() }
                 .filter { it.isNotEmpty() }
