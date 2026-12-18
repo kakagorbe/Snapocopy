@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1012,43 +1013,82 @@ private fun parseRecords(json: String?): List<CatchRecord> {
     }
 }
 
-// سوییچ نگهبان با درصد آماده‌شدن روی خودش؛ صد فقط وقتی نگهبان واقعاً آماده شده.
+// حالت‌های نگهبان برای متن کنار سوییچ؛ گذارها هم وضعیت جدا دارند.
+private enum class WatcherPhase { OFF, TURNING_ON, ON, TURNING_OFF, INCOMPLETE }
+
+// سوییچ نگهبان: روشن شدن از راست به چپ رنگ می‌گیرد و خاموش شدن برعکس،
+// از چپ به راست رنگش را از دست می‌دهد. صد فقط وقتی نگهبان واقعاً آماده شده.
 @Composable
 private fun WatcherSwitch(
     enabled: Boolean,
     essentialGranted: Boolean,
     onToggle: (Boolean) -> Unit,
-    onPercent: (Int) -> Unit = {}
+    onState: (Int, WatcherPhase) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
-    var percent by remember { mutableIntStateOf(if (enabled) 100 else 0) }
+    var percent by remember { mutableIntStateOf(0) }
+    var phase by remember {
+        mutableStateOf(
+            when {
+                !essentialGranted -> WatcherPhase.INCOMPLETE
+                enabled -> WatcherPhase.TURNING_ON
+                else -> WatcherPhase.OFF
+            }
+        )
+    }
     LaunchedEffect(enabled, essentialGranted) {
-        if (!enabled || !essentialGranted) {
-            percent = 0
-            return@LaunchedEffect
-        }
-        val prefs = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
-        percent = 0
-        while (percent < 100) {
-            kotlinx.coroutines.delay(45L)
-            val readyNow = prefs.getBoolean("watcher_ready", false)
-            if (readyNow || percent < 90) {
-                percent = (percent + 3).coerceAtMost(100)
+        when {
+            !essentialGranted -> {
+                phase = WatcherPhase.INCOMPLETE
+                while (percent > 0) {
+                    kotlinx.coroutines.delay(30L)
+                    percent = (percent - 4).coerceAtLeast(0)
+                }
+            }
+            enabled -> {
+                phase = WatcherPhase.TURNING_ON
+                val prefs = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
+                while (percent < 100) {
+                    kotlinx.coroutines.delay(45L)
+                    val readyNow = prefs.getBoolean("watcher_ready", false)
+                    if (readyNow || percent < 90) {
+                        percent = (percent + 3).coerceAtMost(100)
+                    }
+                }
+                phase = WatcherPhase.ON
+            }
+            else -> {
+                if (percent > 0) {
+                    phase = WatcherPhase.TURNING_OFF
+                    while (percent > 0) {
+                        kotlinx.coroutines.delay(45L)
+                        percent = (percent - 3).coerceAtLeast(0)
+                    }
+                }
+                phase = WatcherPhase.OFF
             }
         }
     }
-    LaunchedEffect(percent) { onPercent(percent) }
-    val ready = enabled && percent >= 100
+    LaunchedEffect(percent, phase) { onState(percent, phase) }
+    val ready = phase == WatcherPhase.ON
+    val active = percent > 0
     Box(
         modifier = Modifier
-            .width(52.dp)
-            .height(28.dp)
+            .width(60.dp)
+            .height(34.dp)
+            .shadow(
+                elevation = if (active) 10.dp else 0.dp,
+                shape = RoundedCornerShape(99.dp),
+                ambientColor = Color(0xFF22C55E),
+                spotColor = Color(0xFF22C55E)
+            )
             .background(Color(0xFF1E293B), RoundedCornerShape(99.dp))
             .border(
-                width = 1.dp,
+                width = 1.5.dp,
                 color = when {
-                    ready -> Color(0xFF4ADE80)
-                    enabled -> Color(0xFFFBBF24)
+                    ready || phase == WatcherPhase.TURNING_ON -> Color(0xFF4ADE80)
+                    phase == WatcherPhase.INCOMPLETE -> Color(0xFFFBBF24)
+                    active -> Color(0xFF4ADE80)
                     else -> Color(0xFF475569)
                 },
                 shape = RoundedCornerShape(99.dp)
@@ -1056,32 +1096,50 @@ private fun WatcherSwitch(
             .clip(RoundedCornerShape(99.dp))
             .clickable { onToggle(!enabled) }
     ) {
-        if (enabled) {
+        if (active) {
+            // در چیدمان راست‌به‌چپ، پر شدن از سمت راست شروع می‌شود.
             Box(
                 modifier = Modifier
+                    .align(Alignment.CenterStart)
                     .fillMaxHeight()
                     .fillMaxWidth(percent / 100f)
                     .background(
                         Brush.horizontalGradient(
-                            colors = if (ready) {
-                                listOf(Color(0xFF0E7490), Color(0xFF06B6D4))
-                            } else {
-                                listOf(Color(0xFFF59E0B), Color(0xFFFBBF24))
-                            }
+                            colors = listOf(
+                                Color(0xFF0891B2),
+                                Color(0xFF22D3EE),
+                                Color(0xFF22C55E)
+                            )
                         ),
                         RoundedCornerShape(99.dp)
                     )
             )
         }
+        // گوی سوییچ همراه درصد حرکت می‌کند: خاموش سمت راست، روشن سمت چپ.
         Box(
             modifier = Modifier
-                .align(
-                    if (enabled) Alignment.CenterStart else Alignment.CenterEnd
-                )
+                .align(Alignment.CenterStart)
+                .offset(x = (-26f * percent / 100f).dp)
                 .padding(horizontal = 3.dp)
-                .size(20.dp)
-                .background(Color.White, RoundedCornerShape(99.dp))
-        )
+                .size(28.dp)
+                .shadow(6.dp, RoundedCornerShape(99.dp))
+                .background(
+                    if (active) Color.White else Color(0xFF94A3B8),
+                    RoundedCornerShape(99.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (enabled && essentialGranted) "✓" else "×",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (enabled && essentialGranted) {
+                    Color(0xFF16A34A)
+                } else {
+                    Color(0xFF0B1220)
+                }
+            )
+        }
     }
 }
 
@@ -1496,17 +1554,17 @@ private fun HomeScreen(
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(11.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(46.dp)
                     .background(Color(0xFF0B1220), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 LogoIcon()
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "اسنپ‌کپی",
                     fontSize = 21.sp,
@@ -1521,47 +1579,92 @@ private fun HomeScreen(
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.width(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 var watcherPercent by remember { mutableIntStateOf(0) }
-                Column(horizontalAlignment = Alignment.End) {
-                    val fill = watcherPercent / 100f
-                    val fillColor = if (watcherPercent >= 100) {
-                        Color(0xFF22C55E)
-                    } else {
-                        Color(0xFFF59E0B)
-                    }
+                var watcherPhase by remember {
+                    mutableStateOf(
+                        when {
+                            !essentialGranted -> WatcherPhase.INCOMPLETE
+                            watcherEnabled -> WatcherPhase.TURNING_ON
+                            else -> WatcherPhase.OFF
+                        }
+                    )
+                }
+                val fill = watcherPercent / 100f
+                val fillColor = Color(0xFF22C55E)
+                val baseColor = Color(0xFF64748B)
+                // روشن شدن: رنگ از راست به چپ پر می‌شود.
+                // خاموش شدن: با کم شدن درصد، رنگ از چپ به راست از دست می‌رود.
+                val watcherBrush = Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0f to baseColor,
+                        (1f - fill).coerceIn(0f, 1f) to baseColor,
+                        (1f - fill).coerceIn(0f, 1f) to fillColor,
+                        1f to fillColor
+                    )
+                )
+                Column(
+                    modifier = Modifier
+                        .background(
+                            Brush.linearGradient(
+                                colors = if (watcherPercent > 0) {
+                                    listOf(
+                                        Color(0xFF4ADE80).copy(alpha = 0.20f),
+                                        Color(0xFF0B1220).copy(alpha = 0.10f)
+                                    )
+                                } else {
+                                    listOf(
+                                        Color(0xFF94A3B8).copy(alpha = 0.14f),
+                                        Color(0xFF94A3B8).copy(alpha = 0.06f)
+                                    )
+                                }
+                            ),
+                            RoundedCornerShape(18.dp)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = when {
+                                watcherPercent > 0 -> Color(0xFF4ADE80).copy(alpha = 0.55f)
+                                !essentialGranted -> Color(0xFFFBBF24).copy(alpha = 0.55f)
+                                else -> Color(0xFF94A3B8).copy(alpha = 0.40f)
+                            },
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                        .clip(RoundedCornerShape(18.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
                     Text(
                         text = "نگهبان",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        style = androidx.compose.ui.text.TextStyle(
-                            brush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0f to Color(0xFF64748B),
-                                    (1f - fill).coerceIn(0f, 1f) to Color(0xFF64748B),
-                                    (1f - fill).coerceIn(0f, 1f) to fillColor,
-                                    1f to fillColor
-                                )
-                            )
-                        )
+                        maxLines = 1,
+                        style = androidx.compose.ui.text.TextStyle(brush = watcherBrush)
                     )
                     Text(
                         text = when {
                             !essentialGranted -> "دسترسی ناقصه"
-                            watcherEnabled -> "روشنه"
-                            else -> "خاموشه"
+                            watcherPhase == WatcherPhase.TURNING_ON -> "● درحال روشن شدن"
+                            watcherPhase == WatcherPhase.ON -> "● روشنه"
+                            watcherPhase == WatcherPhase.TURNING_OFF -> "● درحال خاموش شدن"
+                            else -> "○ خاموشه"
                         },
-                        fontSize = 11.5.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (watcherActive) {
-                            Color(0xFF22C55E)
-                        } else {
-                            Color(0xFFF59E0B)
-                        }
+                        maxLines = 1,
+                        style = androidx.compose.ui.text.TextStyle(
+                            brush = if (!essentialGranted) {
+                                Brush.horizontalGradient(
+                                    colors = listOf(Color(0xFFF59E0B), Color(0xFFF59E0B))
+                                )
+                            } else {
+                                watcherBrush
+                            }
+                        )
                     )
                 }
-                Spacer(modifier = Modifier.width(9.dp))
+                Spacer(modifier = Modifier.width(7.dp))
                 WatcherSwitch(
                     enabled = watcherEnabled,
                     essentialGranted = essentialGranted,
@@ -1572,7 +1675,10 @@ private fun HomeScreen(
                             onToggleWatcher(want)
                         }
                     },
-                    onPercent = { watcherPercent = it }
+                    onState = { percent, phase ->
+                        watcherPercent = percent
+                        watcherPhase = phase
+                    }
                 )
             }
         }
