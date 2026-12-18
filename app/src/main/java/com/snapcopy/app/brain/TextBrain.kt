@@ -122,7 +122,7 @@ object TextBrain {
         // رشته‌ای که کارت یا شبا داخلش چسبیده، کد رهگیری نیست؛
         // مثل ساعت پیام چسبیده به شماره کارت.
         val knownDigits = results.values.map { it.value.removePrefix("IR") }
-        for (found in findTracking(text)) {
+        for (found in findTracking(normalized)) {
             val glued = knownDigits.any { digits ->
                 digits.length >= 11 && found.value.contains(digits)
             }
