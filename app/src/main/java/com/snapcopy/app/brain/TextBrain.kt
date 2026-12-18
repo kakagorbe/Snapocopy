@@ -409,30 +409,47 @@ object TextBrain {
     }
 
     // سرکش «گ» در خواندن متن گاهی گم می‌شود و «بگیرید» می‌شود «بکیرید».
-    // فقط وقتی اصلاح می‌شود که خود واژه ناشناخته باشد و با عوض کردن
-    // یک «ک» و «گ» دقیقاً یک صورت شناخته‌شده دربیاید؛ واژهٔ درست و
-    // واژه‌ای که چند امکان دارد دست نمی‌خورد تا اسم و کلمهٔ واقعی خراب نشود.
+    // از روی یک خواندن تنها نمی‌شود فهمید کاربر خودش «ک» نوشته یا سرکش
+    // گم شده است؛ پس اصلاح فقط وقتی انجام می‌شود که خواندن دیگری از همان
+    // اسکرین‌شات همان واژه را با «گ» دیده باشد. اگر همهٔ خواندن‌ها «ک»
+    // گفته باشند، متن کاربر همان‌طور که نوشته دست نمی‌خورد، حتی اگر
+    // صورت درستش واژهٔ شناخته‌شده‌ای باشد. جهت برعکس هم اصلاح نمی‌شود:
+    // «گ» اضافه‌شده به‌جای «ک» می‌تواند اشتباه خود کاربر باشد.
     private fun fixGafKafToken(
         token: String,
-        contextWords: Map<String, String>
+        contextWords: Map<String, String>,
+        contextLines: List<String>
     ): String {
         val plain = token.replace("\u200c", "")
         if (plain.length < 3) return token
         if (knownPersianForm(plain) != null) return token
-        val candidates = mutableSetOf<String>()
+        val candidates = mutableMapOf<String, String>()
         for (index in plain.indices) {
-            val swapped = when (plain[index]) {
-                'ک' -> 'گ'
-                'گ' -> 'ک'
-                else -> continue
-            }
-            val variant = plain.substring(0, index) + swapped +
+            if (plain[index] != 'ک') continue
+            val variant = plain.substring(0, index) + 'گ' +
                 plain.substring(index + 1)
             val form = knownPersianForm(variant)
                 ?: contextWords[variant]?.takeIf { variant != plain }
-            if (form != null) candidates.add(form)
+            if (form != null) candidates[variant] = form
         }
-        return if (candidates.size == 1) candidates.single() else token
+        if (candidates.size != 1) return token
+        val (variant, form) = candidates.entries.single()
+        // شاهد اصلاح: صورت «گ»دار در خواندن دیگری آمده باشد و صورت
+        // «ک»دار فقط در همین یک خواندن دیده شده باشد. اگر «ک» در دو
+        // خواندن یا بیشتر آمده، یعنی روی صفحه واقعاً «ک» نوشته شده و
+        // صورت «گ»دارِ جای دیگری از صفحه، واژهٔ دیگری است.
+        val wordSplit = Regex(
+            "[^\\u0621-\\u064A\\u066E-\\u06D3\\u06FA-\\u06FC\\u06FF\\u200c]+"
+        )
+        var variantLines = 0
+        var originalLines = 0
+        for (line in contextLines) {
+            val words = line.split(wordSplit)
+                .map { it.replace("\u200c", "") }
+            if (variant in words) variantLines++
+            if (plain in words) originalLines++
+        }
+        return if (variantLines > 0 && originalLines < 2) form else token
     }
 
     // پیام کوتاه گاهی با فاصلهٔ گمشده خوانده می‌شود. هر نشانهٔ فارسی فقط
@@ -463,7 +480,9 @@ object TextBrain {
             } else {
                 // اصلاح گ/ک برای پیام بلند هم انجام می‌شود، ولی جدا کردن
                 // کلمه‌های چسبیده فقط برای پیام کوتاه می‌ماند.
-                val corrected = fixGafKafToken(match.groupValues[2], contextWords)
+                val corrected = fixGafKafToken(
+                    match.groupValues[2], contextWords, contextLines
+                )
                 val fixed = if (message.length > 48) {
                     corrected
                 } else {
