@@ -9,7 +9,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.snapcopy.app.debug.DebugLog
-import com.snapcopy.app.widget.SnapCopyWidget
 
 // بعد از روشن شدن گوشی یا به‌روزرسانی برنامه، اگر نگهبان روشن بوده و
 // دسترسی‌های اصلی کامل‌اند، خودش دوباره شروع می‌شود.
@@ -29,13 +28,11 @@ class BootReceiver : BroadcastReceiver() {
             prefs.getBoolean("watcher_enabled", true)
         if (!shouldRun) {
             DebugLog.log(context, "بعد از روشن شدن گوشی نگهبان شروع نشد: خاموش بود")
-            SnapCopyWidget.updateAll(context)
             return
         }
         if (!hasEssentialPermissions(context)) {
             DebugLog.log(context, "بعد از روشن شدن گوشی نگهبان شروع نشد: دسترسی ناقص بود")
             prefs.edit().putBoolean("watcher_ready", false).apply()
-            SnapCopyWidget.updateAll(context)
             return
         }
 
@@ -49,7 +46,6 @@ class BootReceiver : BroadcastReceiver() {
         } catch (e: Exception) {
             DebugLog.log(context, "شروع نگهبان بعد از روشن شدن گوشی خطا داد: ${e.message}")
             prefs.edit().putBoolean("watcher_ready", false).apply()
-            SnapCopyWidget.updateAll(context)
         }
     }
 

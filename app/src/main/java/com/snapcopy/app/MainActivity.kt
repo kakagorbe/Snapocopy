@@ -117,7 +117,6 @@ import com.snapcopy.app.debug.DebugLog
 import com.snapcopy.app.ui.theme.Estedad
 import com.snapcopy.app.service.ScreenshotService
 import com.snapcopy.app.ui.theme.SnapCopyTheme
-import com.snapcopy.app.widget.SnapCopyWidget
 import kotlinx.coroutines.launch
 
 /**
@@ -133,7 +132,7 @@ class MainActivity : ComponentActivity() {
     // برگشت به برنامه یا گرفتن فوکوس، لیست رکوردها را دوباره از دیتابیس می‌خواند.
     private var recordsRefreshTick by mutableIntStateOf(0)
 
-    // جستجو از ویجت یا منوی لبه مستقیم روی کادر جستجو می‌نشیند.
+    // جستجو از منوی لبه مستقیم روی کادر جستجو می‌نشیند.
     private var searchRequestTick by mutableIntStateOf(0)
 
     @Volatile
@@ -438,7 +437,6 @@ private fun SnapCopyApp(
                         .putBoolean("watcher_enabled", enabled)
                         .putBoolean("watcher_paused", false)
                         .apply()
-                    SnapCopyWidget.updateAll(context)
                 },
                 onWatcherPermissionMissing = { watchdogDismissed = false }
             )

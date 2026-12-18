@@ -28,7 +28,6 @@ import com.snapcopy.app.MainActivity
 import com.snapcopy.app.brain.TextBrain
 import com.snapcopy.app.debug.DebugLog
 import com.snapcopy.app.R
-import com.snapcopy.app.widget.SnapCopyWidget
 
 // نگهبان اسکرین‌شات: در پس‌زمینه می‌ماند و هر اسکرین‌شات جدیدی را همان لحظه شکار می‌کند.
 class ScreenshotService : Service() {
@@ -81,10 +80,9 @@ class ScreenshotService : Service() {
         // نگهبان واقعاً آماده است؛ درصد روی سوییچ فقط حالا صد می‌شود.
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_ready", true).apply()
-        // دکمهٔ لبهٔ صفحه و ویجت هم‌زمان با نگهبان زنده می‌شوند؛
+        // دکمهٔ لبهٔ صفحه هم‌زمان با نگهبان زنده می‌شود؛
         // دکمهٔ لبه فقط توقف موقت و ادامه دارد.
         EdgeHandle.show(this) { paused -> setWatcherPaused(paused) }
-        SnapCopyWidget.updateAll(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -104,7 +102,6 @@ class ScreenshotService : Service() {
         }
         // اگر دسترسی نمایش تازه داده شده باشد، دکمهٔ لبه همین‌جا برمی‌گردد.
         EdgeHandle.show(this) { paused -> setWatcherPaused(paused) }
-        SnapCopyWidget.updateAll(this)
         checkLatestImage()
         return START_STICKY
     }
@@ -132,7 +129,6 @@ class ScreenshotService : Service() {
             manager.notify(NOTIFICATION_WATCHER, watcherNotification())
         }
         EdgeHandle.syncHandleState(this)
-        SnapCopyWidget.updateAll(this)
         DebugLog.log(this, if (paused) "نگهبان موقتاً متوقف شد" else "نگهبان ادامه داد")
     }
 
@@ -146,7 +142,6 @@ class ScreenshotService : Service() {
             .apply()
         EdgeHandle.hide(this)
         CatchPopup.dismiss(this)
-        SnapCopyWidget.updateAll(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -165,7 +160,6 @@ class ScreenshotService : Service() {
             .apply()
         EdgeHandle.hide(this)
         CatchPopup.dismiss(this)
-        SnapCopyWidget.updateAll(this)
         DebugLog.log(this, "نگهبان از اعلان ثابت کامل بسته شد")
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -178,7 +172,6 @@ class ScreenshotService : Service() {
             .putBoolean("watcher_ready", false).apply()
         EdgeHandle.hide(this)
         CatchPopup.dismiss(this)
-        SnapCopyWidget.updateAll(this)
         mainHandler.removeCallbacks(pollRunnable)
         contentResolver.unregisterContentObserver(observer)
         super.onDestroy()
@@ -427,7 +420,6 @@ class ScreenshotService : Service() {
             .putString("last_result", lastResult)
             .putString("last_copy_text", found.copyText)
             .apply()
-        SnapCopyWidget.updateAll(this)
         EdgeHandle.refresh(this)
         return !inserted
     }

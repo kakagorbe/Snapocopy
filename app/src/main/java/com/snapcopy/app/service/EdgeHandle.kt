@@ -563,7 +563,7 @@ object EdgeHandle {
             prefs.edit().putBoolean("watcher_paused", watcherPaused).apply()
             renderPauseState()
             renderHandleState(context)
-            // سرویس اعلان و ویجت را هماهنگ می‌کند و هنگام ادامه،
+            // سرویس اعلان را هماهنگ می‌کند و هنگام ادامه،
             // اسکرین‌شات‌های زمان توقف را شکار نمی‌کند.
             onPauseChanged?.invoke(watcherPaused)
         }
