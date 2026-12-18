@@ -383,12 +383,34 @@ private fun OnboardingScreen(
                 .padding(horizontal = 24.dp)
                 .padding(top = 18.dp)
         ) {
-            Text(
-                text = "مرحله " + toFaDigits((pagerState.currentPage + 1).toString()) + " از ۴",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "مرحله " + toFaDigits((pagerState.currentPage + 1).toString()) + " از ۴",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
+                )
+                if (pagerState.currentPage < 3) {
+                    Text(
+                        text = "رد کردن",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f),
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable { scope.launch { pagerState.animateScrollToPage(3) } }
+                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Box(
                 modifier = Modifier
@@ -440,21 +462,8 @@ private fun OnboardingScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             if (pagerState.currentPage < 3) {
-                Text(
-                    text = "رد کردن",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f),
-                            shape = RoundedCornerShape(50)
-                        )
-                        .clickable { scope.launch { pagerState.animateScrollToPage(3) } }
-                        .padding(horizontal = 18.dp, vertical = 10.dp)
-                )
-                GradientButton(text = "بعدی") {
+                Spacer(modifier = Modifier.width(8.dp))
+                GradientButton(text = "ادامه") {
                     scope.launch {
                         pagerState.animateScrollToPage(pagerState.currentPage + 1)
                     }
@@ -1585,19 +1594,33 @@ private fun HomeScreen(
                             .clickable { selectedCategory = category }
                             .padding(horizontal = 12.dp, vertical = 11.dp)
                     ) {
-                        Text(
-                            text = label,
-                            fontFamily = Estedad,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accent
-                        )
-                        Text(
-                            text = "${count.toPersian()} مورد",
-                            fontFamily = Estedad,
-                            fontSize = 12.sp,
-                            color = Color(0xFF94A3B8)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .background(accent.copy(alpha = 0.14f), RoundedCornerShape(99.dp))
+                                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(99.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CategoryLineIcon(category, accent)
+                            }
+                            Spacer(modifier = Modifier.width(9.dp))
+                            Column {
+                                Text(
+                                    text = label,
+                                    fontFamily = Estedad,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent
+                                )
+                                Text(
+                                    text = "${count.toPersian()} مورد",
+                                    fontFamily = Estedad,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1911,7 +1934,7 @@ private fun HomeScreen(
                     Text(text = "منوی اسنپ‌کپی", fontFamily = Estedad, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Text(text = "✦", fontSize = 14.sp, color = Color(0xFF67E8F9))
                 }
-                DrawerItem("gear", "تنظیمات", "نگهبان، گزارش و ظاهر") {
+                DrawerItem("gear", "تنظیمات", "فقط گزارش زنده") {
                     drawerOpen = false
                     settingsOpen = true
                 }
@@ -1952,8 +1975,27 @@ private fun HomeScreen(
                     .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(28.dp))
                     .clickable { }.padding(20.dp)
             ) {
-                Text(text = "تنظیمات", fontFamily = Estedad, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(text = "فقط گزارش زنده، تمیز و مرتب", fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFF94A3B8))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "تنظیمات", fontFamily = Estedad, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(text = "فقط گزارش زنده، تمیز و مرتب", fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFF94A3B8))
+                    }
+                    Box(modifier = Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(
+                                color = Color(0xFF67E8F9).copy(alpha = 0.55f),
+                                radius = size.minDimension / 2f - 2.dp.toPx(),
+                                style = Stroke(
+                                    width = 1.5.dp.toPx(),
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                        floatArrayOf(7.dp.toPx(), 6.dp.toPx())
+                                    )
+                                )
+                            )
+                        }
+                        MenuLineIcon("gear", Color(0xFF67E8F9))
+                    }
+                }
                 Spacer(modifier = Modifier.height(18.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth()
@@ -1979,7 +2021,7 @@ private fun HomeScreen(
                     Spacer(modifier = Modifier.height(14.dp))
                     Box(
                         modifier = Modifier.fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(Color(0xFF0891B2), Color(0xFF22D3EE))), RoundedCornerShape(999.dp))
+                            .border(1.5.dp, if (settingsRecording) Color(0xFFF87171) else Color(0xFF22D3EE), RoundedCornerShape(999.dp))
                             .clickable {
                                 if (settingsRecording) {
                                     val saved = DebugLog.stopAndSave(context)
@@ -1993,10 +2035,17 @@ private fun HomeScreen(
                             }.padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = if (settingsRecording) "در حال ثبت… ذخیره کن" else "شروع گزارش", fontFamily = Estedad, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(text = if (settingsRecording) "در حال ثبت… ذخیره کن" else "شروع گزارش", fontFamily = Estedad, fontWeight = FontWeight.Bold, color = if (settingsRecording) Color(0xFFFCA5A5) else Color(0xFF67E8F9))
                     }
                 }
-                TextButton(onClick = { settingsOpen = false }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
+                Text(
+                    text = "اسنپ‌کپی · حافظه بصری شما",
+                    fontFamily = Estedad,
+                    fontSize = 12.sp,
+                    color = Color(0xFF64748B),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp)
+                )
+                TextButton(onClick = { settingsOpen = false }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) {
                     Text(text = "بستن", fontFamily = Estedad, color = Color(0xFF94A3B8))
                 }
             }
@@ -2089,6 +2138,81 @@ private fun TrashLineIcon(color: Color) {
         drawPath(body, color, style = stroke)
         drawLine(color, Offset(w * 0.43f, h * 0.46f), Offset(w * 0.45f, h * 0.76f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
         drawLine(color, Offset(w * 0.57f, h * 0.46f), Offset(w * 0.55f, h * 0.76f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun CategoryLineIcon(category: String, color: Color) {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        when (category) {
+            "رسید بانکی" -> {
+                val path = Path().apply {
+                    moveTo(w * 0.24f, h * 0.10f)
+                    lineTo(w * 0.76f, h * 0.10f)
+                    lineTo(w * 0.76f, h * 0.90f)
+                    lineTo(w * 0.64f, h * 0.80f)
+                    lineTo(w * 0.50f, h * 0.90f)
+                    lineTo(w * 0.36f, h * 0.80f)
+                    lineTo(w * 0.24f, h * 0.90f)
+                    close()
+                }
+                drawPath(path, color, style = stroke)
+                drawLine(color, Offset(w * 0.38f, h * 0.34f), Offset(w * 0.62f, h * 0.34f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.38f, h * 0.52f), Offset(w * 0.62f, h * 0.52f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+            }
+            "شماره کارت" -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(w * 0.08f, h * 0.22f),
+                    size = Size(w * 0.84f, h * 0.56f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                    style = stroke
+                )
+                drawLine(color, Offset(w * 0.08f, h * 0.40f), Offset(w * 0.92f, h * 0.40f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.20f, h * 0.62f), Offset(w * 0.46f, h * 0.62f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+            }
+            "چت‌ها" -> {
+                val path = Path().apply {
+                    moveTo(w * 0.16f, h * 0.14f)
+                    lineTo(w * 0.84f, h * 0.14f)
+                    quadraticTo(w * 0.92f, h * 0.14f, w * 0.92f, h * 0.24f)
+                    lineTo(w * 0.92f, h * 0.62f)
+                    quadraticTo(w * 0.92f, h * 0.72f, w * 0.82f, h * 0.72f)
+                    lineTo(w * 0.44f, h * 0.72f)
+                    lineTo(w * 0.24f, h * 0.90f)
+                    lineTo(w * 0.24f, h * 0.72f)
+                    lineTo(w * 0.16f, h * 0.72f)
+                    quadraticTo(w * 0.08f, h * 0.72f, w * 0.08f, h * 0.62f)
+                    lineTo(w * 0.08f, h * 0.24f)
+                    quadraticTo(w * 0.08f, h * 0.14f, w * 0.16f, h * 0.14f)
+                    close()
+                }
+                drawPath(path, color, style = stroke)
+                drawCircle(color, radius = 1.6.dp.toPx(), center = Offset(w * 0.34f, h * 0.43f))
+                drawCircle(color, radius = 1.6.dp.toPx(), center = Offset(w * 0.50f, h * 0.43f))
+                drawCircle(color, radius = 1.6.dp.toPx(), center = Offset(w * 0.66f, h * 0.43f))
+            }
+            else -> {
+                val path = Path().apply {
+                    moveTo(w * 0.50f, h * 0.10f)
+                    lineTo(w * 0.86f, h * 0.28f)
+                    lineTo(w * 0.86f, h * 0.70f)
+                    lineTo(w * 0.50f, h * 0.90f)
+                    lineTo(w * 0.14f, h * 0.70f)
+                    lineTo(w * 0.14f, h * 0.28f)
+                    close()
+                    moveTo(w * 0.14f, h * 0.28f)
+                    lineTo(w * 0.50f, h * 0.46f)
+                    lineTo(w * 0.86f, h * 0.28f)
+                    moveTo(w * 0.50f, h * 0.46f)
+                    lineTo(w * 0.50f, h * 0.90f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+        }
     }
 }
 
