@@ -1264,24 +1264,71 @@ private fun HomeScreen(
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(84.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF164E63), Color(0xFF0B1220))
+                                )
+                            )
+                            .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(99.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.size(40.dp)) {
+                            val s = size.minDimension / 40f
+                            val stroke = Stroke(
+                                width = 2.4f * s,
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
+                            )
+                            val cyan = Color(0xFF67E8F9)
+                            // Screenshot frame brackets
+                            drawLine(cyan, Offset(4f * s, 12f * s), Offset(4f * s, 6f * s), stroke.width, StrokeCap.Round)
+                            drawLine(cyan, Offset(4f * s, 4f * s), Offset(12f * s, 4f * s), stroke.width, StrokeCap.Round)
+                            drawLine(cyan, Offset(28f * s, 4f * s), Offset(36f * s, 4f * s), stroke.width, StrokeCap.Round)
+                            drawLine(cyan, Offset(36f * s, 4f * s), Offset(36f * s, 12f * s), stroke.width, StrokeCap.Round)
+                            drawLine(cyan, Offset(36f * s, 28f * s), Offset(36f * s, 36f * s), stroke.width, StrokeCap.Round)
+                            drawLine(cyan, Offset(36f * s, 36f * s), Offset(28f * s, 36f * s), stroke.width, StrokeCap.Round)
+                            drawLine(cyan, Offset(12f * s, 36f * s), Offset(4f * s, 36f * s), stroke.width, StrokeCap.Round)
+                            drawLine(cyan, Offset(4f * s, 36f * s), Offset(4f * s, 28f * s), stroke.width, StrokeCap.Round)
+                            drawCircle(
+                                color = cyan,
+                                radius = 5f * s,
+                                center = center,
+                                style = stroke
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(18.dp))
                     Text(
                         text = if (records.isEmpty()) {
-                            "هنوز اسکرین‌شاتی شکار نشده"
+                            "هنوز چیزی شکار نشده"
                         } else {
                             "هنوز چیزی اینجا نیست"
                         },
-                        fontSize = 15.sp,
+                        fontFamily = Estedad,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+                        color = Color.White
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "اولین اسکرین‌شات را بگیرید تا اینجا مرتب و دسته‌بندی شود.",
+                        text = if (records.isEmpty()) {
+                            "اسکرین‌شات بگیر، خودم پیداش می‌کنم"
+                        } else {
+                            "تو این دسته هنوز چیزی ثبت نشده"
+                        },
+                        fontFamily = Estedad,
                         fontSize = 13.sp,
                         lineHeight = 22.sp,
                         textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                        color = Color(0xFF94A3B8)
                     )
                 }
             }
