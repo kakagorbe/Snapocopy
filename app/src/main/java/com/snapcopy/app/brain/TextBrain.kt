@@ -344,38 +344,77 @@ object TextBrain {
     // موتور فارسی مبلغ را راست‌به‌چپ می‌خواند: گروه‌های سه‌رقمی برعکس می‌شوند،
     // گروه تمام‌صفر گاهی «۰» یا «۵» یا خالی می‌شود و صفر پایانی گروه گاهی «۵».
     // این بازسازی عمومی است و به نمونهٔ خاصی وابسته نیست.
+    // مبلغی که در خواندن‌های دیگر (خارج از موتور فارسی) عیناً آمده باشد،
+    // برای حل ابهام صفر و پنج واقعی به کار می‌رود.
+    private fun amountCorroborated(
+        digits: String,
+        lines: List<String>,
+        start: Int,
+        end: Int
+    ): Boolean =
+        lines.withIndex().any { (index, line) ->
+            (index <= start || index >= end) &&
+                Regex("[0-9][0-9,\\s]*[0-9]")
+                    .findAll(normalizeDigits(line))
+                    .any { match -> match.value.filter { it.isDigit() } == digits }
+        }
+
     private fun reconstructPaddleAmount(lines: List<String>, start: Int, end: Int): String? {
         if (start < 0 || end <= start) return null
+        val excluded = listOf(
+            "پیگیری", "مرجع", "تاریخ", "ساعت", "کارت", "موجودی", "مانده",
+            "کارمزد", "سند", "رمز", "رهگیری", "سفارش"
+        )
+        var bestScore = -1
+        var bestDigits: String? = null
         for (index in start + 1 until end) {
             val line = lines[index]
+            val previous = lines.getOrNull(index - 1) ?: ""
+            val next = lines.getOrNull(index + 1) ?: ""
             val nearUnit = listOf("تومان", "تومن", "توان", "توم", "توا", "ریال")
-                .any { line.contains(it) } ||
-                lines.getOrNull(index - 1)?.contains("مبلغ") == true ||
-                lines.getOrNull(index + 1)?.contains("مبلغ") == true
-            if (!nearUnit) continue
-            if (listOf("پیگیری", "مرجع", "تاریخ", "ساعت", "کارت").any { line.contains(it) }) continue
-            val token = Regex("[0-9۰-۹,٬،]+").find(line)?.value ?: continue
-            if (!token.any { it == ',' || it == '٬' || it == '،' }) continue
+                .any { line.contains(it) }
+            val nearAmountLabel = line.contains("مبلغ") ||
+                previous.contains("مبلغ") || next.contains("مبلغ")
+            if (!nearUnit && !nearAmountLabel) continue
+            // موجودی، مانده و کارمزد مبلغ رسید نیستند، حتی اگر برچسبشان خط قبل باشد.
+            if (excluded.any { line.contains(it) }) continue
+            // بزرگ‌ترین خوشهٔ جداکننده‌دار خط مبلغ است، نه اولین عدد خط.
+            val token = Regex("[0-9۰-۹,٬،]+").findAll(line)
+                .map { it.value }
+                .filter { candidate ->
+                    candidate.any { it == ',' || it == '٬' || it == '،' }
+                }
+                .maxByOrNull { candidate ->
+                    candidate.count { it.isDigit() || it in '۰'..'۹' }
+                } ?: continue
             val groups = normalizeDigits(token).split(',', '٬', '،')
             if (groups.size !in 2..4) continue
             val reversed = groups.reversed()
             if (reversed.first().isEmpty() || reversed.first() == "0" ||
                 reversed.first().length > 3) continue
-            val parts = mutableListOf<String>()
+            val rawParts = mutableListOf<String>()
+            val roundedParts = mutableListOf<String>()
             var valid = true
             for ((position, group) in reversed.withIndex()) {
                 if (position == 0) {
-                    parts.add(
+                    rawParts.add(group)
+                    roundedParts.add(
                         if (group.length == 3 && group.endsWith("5")) {
                             group.dropLast(1) + "0"
                         } else group
                     )
                 } else if (group in listOf("", "0", "5", "00", "000")) {
-                    parts.add("000")
+                    rawParts.add("000")
+                    roundedParts.add("000")
                 } else if (group.length <= 3) {
                     val padded = group.padStart(3, '0')
-                    parts.add(
-                        if (padded.endsWith("5")) padded.dropLast(1) + "0" else padded
+                    rawParts.add(padded)
+                    // فقط گروه سه‌رقمیِ تمام‌شده به پنج مبهم است؛
+                    // گروه کوتاه مثل «۲۵» پنج واقعی دارد و نباید صفر شود.
+                    roundedParts.add(
+                        if (group.length == 3 && padded.endsWith("5")) {
+                            padded.dropLast(1) + "0"
+                        } else padded
                     )
                 } else {
                     valid = false
@@ -383,10 +422,27 @@ object TextBrain {
                 }
             }
             if (!valid) continue
-            val digits = parts.joinToString("").trimStart('0')
-            if (digits.length in 4..12) return digits
+            val rawDigits = rawParts.joinToString("").trimStart('0')
+            val roundedDigits = roundedParts.joinToString("").trimStart('0')
+            if (rawDigits.length !in 4..12) continue
+            // اگر خواندن دیگری مبلغِ با پنج واقعی را تأیید کند، همان برنده است؛
+            // وگرنه خواندن موتور فارسی از صفر پایانی به شکل پنج گرفته می‌شود.
+            val digits = if (rawDigits != roundedDigits &&
+                amountCorroborated(rawDigits, lines, start, end) &&
+                !amountCorroborated(roundedDigits, lines, start, end)
+            ) rawDigits else roundedDigits
+            // عددِ بعد از برچسب موجودی/مانده/کارمزد اولویت کمی دارد،
+            // ولی اگر تنها نامزد باشد هنوز می‌تواند مبلغ واقعی باشد.
+            val score = (if (nearAmountLabel) 2 else 0) +
+                (if (nearUnit) 1 else 0) -
+                (if (listOf("موجودی", "مانده", "کارمزد")
+                        .any { previous.contains(it) }) 3 else 0)
+            if (score > bestScore) {
+                bestScore = score
+                bestDigits = digits
+            }
         }
-        return null
+        return bestDigits
     }
 
     // رسید بانکی و چت از متن فارسی فهمیده می‌شود.
@@ -643,7 +699,7 @@ object TextBrain {
                         "Broadcast", "subscribers", "members",
                         "دوباره بزن تا ذخیره شود", "ثبت گزارش",
                         "نمونه‌های تست", "حالا اسکرین‌شات بگیر",
-                        "Share to", "Muse has detected", "Translate",
+                        "Share to", "Muse has detected", "Translate", "تاخیر", "تأخیر",
                         "to English", "English to"
                     )
                     val clean = cleaned.length >= 12 && letters >= 8 && nonSpace > 0 &&
