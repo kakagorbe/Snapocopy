@@ -127,6 +127,49 @@ class MainActivity : ComponentActivity() {
     // برگشت به برنامه یا گرفتن فوکوس، لیست رکوردها را دوباره از دیتابیس می‌خواند.
     private var recordsRefreshTick by mutableIntStateOf(0)
 
+    @Volatile
+    private var activityResumed = false
+
+    @Volatile
+    private var overlayReturnWatching = false
+
+    // وقتی کاربر در تنظیمات دسترسی نمایش روی برنامه‌هاست، همین‌جا منتظر
+    // روشن‌شدن دسترسی می‌مانیم تا خودش به برنامه برگردد و لازم نباشد
+    // چند بار دکمهٔ برگشت بزند. اگر بدون روشن‌کردن برگردد، پایش تمام می‌شود.
+    fun watchOverlayPermissionAndReturn() {
+        if (overlayReturnWatching) return
+        overlayReturnWatching = true
+        Thread {
+            val deadline = System.currentTimeMillis() + 120_000
+            while (
+                overlayReturnWatching &&
+                System.currentTimeMillis() < deadline
+            ) {
+                if (!activityResumed && Settings.canDrawOverlays(this)) {
+                    overlayReturnWatching = false
+                    val back = Intent(this, MainActivity::class.java).apply {
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                    }
+                    startActivity(back)
+                    break
+                }
+                try {
+                    Thread.sleep(500)
+                } catch (_: InterruptedException) {
+                    break
+                }
+            }
+            overlayReturnWatching = false
+        }.apply {
+            isDaemon = true
+            start()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -145,8 +188,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
+        // برگشت دستی یا خودکار؛ دیگر نیازی به پایش دسترسی نیست.
+        overlayReturnWatching = false
         resumeTick++
         recordsRefreshTick++
+    }
+
+    override fun onPause() {
+        activityResumed = false
+        super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -3335,11 +3386,21 @@ private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
 }
 
 private fun openOverlaySettings(context: Context) {
+    // مستقیم صفحهٔ همین برنامه باز می‌شود، نه لیست همهٔ برنامه‌ها.
+    (context as? MainActivity)?.watchOverlayPermissionAndReturn()
     val intent = Intent(
         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
         Uri.parse("package:" + context.packageName)
     )
-    context.startActivity(intent)
+    try {
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        // بعضی گوشی‌ها صفحهٔ مخصوص برنامه را ندارند؛ آن‌وقت لیست کلی باز می‌شود.
+        try {
+            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+        } catch (_: Exception) {
+        }
+    }
 }
 
 private fun openBatterySettings(context: Context) {
