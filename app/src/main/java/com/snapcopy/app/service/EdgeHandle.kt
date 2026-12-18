@@ -32,6 +32,12 @@ import kotlin.math.abs
 // با کشیدن جابه‌جا می‌شود و با ضربه منوی سریع اسنپ‌کپی را باز می‌کند.
 object EdgeHandle {
 
+    // اندازهٔ تأییدشده: باریک و بلندتر، با کمی جا دور دکمه برای نبض.
+    private const val HANDLE_BUTTON_WIDTH_DP = 28
+    private const val HANDLE_BUTTON_HEIGHT_DP = 42
+    private const val HANDLE_WINDOW_WIDTH_DP = 36
+    private const val HANDLE_WINDOW_HEIGHT_DP = 50
+
     private val handler = Handler(Looper.getMainLooper())
     private var handleView: View? = null
     private var handleButton: View? = null
@@ -58,8 +64,10 @@ object EdgeHandle {
                 // بعد از چرخش گوشی یا عوض شدن اندازهٔ صفحه، دکمه نباید
                 // بیرون صفحه بماند؛ جایش داخل صفحه نگه داشته می‌شود.
                 val maxY = (appContext.resources.displayMetrics.heightPixels -
-                    dp(appContext, 58)).coerceAtLeast(0)
+                    dp(appContext, HANDLE_WINDOW_HEIGHT_DP)).coerceAtLeast(0)
                 existingParams.y = existingParams.y.coerceIn(0, maxY)
+                existingParams.width = dp(appContext, HANDLE_WINDOW_WIDTH_DP)
+                existingParams.height = dp(appContext, HANDLE_WINDOW_HEIGHT_DP)
                 existingParams.gravity = Gravity.TOP or
                     if (isLeftSide(appContext)) Gravity.LEFT else Gravity.RIGHT
                 existingParams.x = 0
@@ -91,12 +99,12 @@ object EdgeHandle {
             val leftSide = prefs.getBoolean("edge_handle_left", false)
             // پنجره کمی بزرگ‌تر از خود دکمه است تا نبض ملایم دکمه بریده نشود.
             val params = overlayParams(
-                width = dp(appContext, 58),
-                height = dp(appContext, 58)
+                width = dp(appContext, HANDLE_WINDOW_WIDTH_DP),
+                height = dp(appContext, HANDLE_WINDOW_HEIGHT_DP)
             ).apply {
                 gravity = Gravity.TOP or if (leftSide) Gravity.LEFT else Gravity.RIGHT
                 x = 0
-                y = savedY.coerceIn(0, (screenHeight - dp(appContext, 58)).coerceAtLeast(0))
+                y = savedY.coerceIn(0, (screenHeight - dp(appContext, HANDLE_WINDOW_HEIGHT_DP)).coerceAtLeast(0))
             }
             try {
                 windowManager.addView(view, params)
@@ -169,7 +177,7 @@ object EdgeHandle {
                 if (leftSide) Gravity.LEFT else Gravity.RIGHT
             button.layoutParams = lp
         }
-        button.pivotX = if (leftSide) 0f else dp(context, 50).toFloat()
+        button.pivotX = if (leftSide) 0f else dp(context, HANDLE_BUTTON_WIDTH_DP).toFloat()
         button.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             if (paused) {
@@ -187,7 +195,7 @@ object EdgeHandle {
             }
         ).apply {
             // سمت چسبیده به لبه صاف و سمت رو به داخل صفحه گرد است.
-            val r = dp(context, 18).toFloat()
+            val r = dp(context, 11).toFloat()
             cornerRadii = if (leftSide) floatArrayOf(
                 0f, 0f, r, r, r, r, 0f, 0f
             ) else floatArrayOf(
@@ -200,12 +208,12 @@ object EdgeHandle {
         }
         val iconColor = Color.parseColor(if (paused) "#FDE68A" else "#FFFFFF")
         frame.background = GradientDrawable().apply {
-            cornerRadius = dp(context, 9).toFloat()
+            cornerRadius = dp(context, 5).toFloat()
             setColor(Color.TRANSPARENT)
-            setStroke(dp(context, 3), iconColor)
+            setStroke(dp(context, 2), iconColor)
         }
         inner.background = GradientDrawable().apply {
-            cornerRadius = dp(context, 4).toFloat()
+            cornerRadius = dp(context, 2).toFloat()
             setColor(iconColor)
         }
         button.contentDescription =
@@ -247,20 +255,23 @@ object EdgeHandle {
             elevation = dp(context, 12).toFloat()
             contentDescription = "منوی اسنپ‌کپی"
             // نبض از لبهٔ راست بزرگ می‌شود تا دکمه از صفحه جدا نشود.
-            pivotX = dp(context, 50).toFloat()
-            pivotY = dp(context, 25).toFloat()
-            layoutParams = FrameLayout.LayoutParams(dp(context, 50), dp(context, 50)).apply {
+            pivotX = dp(context, HANDLE_BUTTON_WIDTH_DP).toFloat()
+            pivotY = dp(context, HANDLE_BUTTON_HEIGHT_DP / 2).toFloat()
+            layoutParams = FrameLayout.LayoutParams(
+                dp(context, HANDLE_BUTTON_WIDTH_DP),
+                dp(context, HANDLE_BUTTON_HEIGHT_DP)
+            ).apply {
                 gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
             }
         }
 
         val frame = FrameLayout(context).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(context, 28), dp(context, 28)).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(context, 16), dp(context, 16)).apply {
                 gravity = Gravity.CENTER
             }
         }
         val inner = View(context).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(context, 12), dp(context, 12)).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(context, 6), dp(context, 6)).apply {
                 gravity = Gravity.CENTER
             }
         }
@@ -283,7 +294,7 @@ object EdgeHandle {
                     downRawX = event.rawX
                     downRawY = event.rawY
                     startX = if (isLeftSide(context)) 0 else
-                        (context.resources.displayMetrics.widthPixels - dp(context, 58))
+                        (context.resources.displayMetrics.widthPixels - dp(context, HANDLE_WINDOW_WIDTH_DP))
                             .coerceAtLeast(0)
                     startY = params.y
                     dragging = false
@@ -295,9 +306,9 @@ object EdgeHandle {
                     if (abs(dx) > dp(context, 8) || abs(dy) > dp(context, 8)) dragging = true
                     if (dragging) {
                         val maxX = (context.resources.displayMetrics.widthPixels -
-                            dp(context, 58)).coerceAtLeast(0)
+                            dp(context, HANDLE_WINDOW_WIDTH_DP)).coerceAtLeast(0)
                         val maxY = (context.resources.displayMetrics.heightPixels -
-                            dp(context, 58)).coerceAtLeast(0)
+                            dp(context, HANDLE_WINDOW_HEIGHT_DP)).coerceAtLeast(0)
                         params.gravity = Gravity.TOP or Gravity.LEFT
                         params.x = (startX + dx.toInt()).coerceIn(0, maxX)
                         params.y = (startY + dy.toInt()).coerceIn(0, maxY)
@@ -315,7 +326,7 @@ object EdgeHandle {
                 MotionEvent.ACTION_UP -> {
                     if (dragging) {
                         val screenWidth = context.resources.displayMetrics.widthPixels
-                        val leftSide = params.x + dp(context, 29) < screenWidth / 2
+                        val leftSide = params.x + dp(context, HANDLE_WINDOW_WIDTH_DP / 2) < screenWidth / 2
                         context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
                             .edit()
                             .putInt("edge_handle_y", params.y)
@@ -370,7 +381,7 @@ object EdgeHandle {
         // در صفحهٔ باریک منو باریک‌تر می‌شود تا سمت چپش از صفحه بیرون نزند.
         val menuWidth = minOf(
             dp(context, 240),
-            (context.resources.displayMetrics.widthPixels - dp(context, 78))
+            (context.resources.displayMetrics.widthPixels - dp(context, 56))
                 .coerceAtLeast(dp(context, 180))
         )
         // ارتفاع واقعی منو اندازه گرفته می‌شود تا با فونت بزرگ یا صفحهٔ
@@ -387,7 +398,7 @@ object EdgeHandle {
         ).apply {
             gravity = Gravity.TOP or
                 if (isLeftSide(context)) Gravity.LEFT else Gravity.RIGHT
-            x = dp(context, 66)
+            x = dp(context, 44)
             y = handleY.coerceIn(dp(context, 12), maxY)
         }
 
