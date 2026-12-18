@@ -1079,6 +1079,92 @@ object TextBrain {
                             !cleaned.contains('،')
                     }
 
+                    // کادر نوشتن پیام مرز پایین چت است؛ اسم فرستنده یا متن
+                    // نیمه‌پیدای زیر آن جزو پیام آخر نیست. خود پیام واقعی
+                    // که فقط واژهٔ Message داخلش باشد مرز حساب نمی‌شود.
+                    fun isInputPlaceholder(cleaned: String): Boolean {
+                        val normalized = cleaned.lowercase()
+                            .replace(Regex("\\s+"), " ")
+                            .trim { !it.isLetterOrDigit() && it !in ".…" }
+                        if (normalized in setOf(
+                                "message", "type a message", "write a message",
+                                "send a message", "type message",
+                                "پیام", "پیام بنویسید", "پیام خود را بنویسید",
+                                "متن پیام", "بنویسید"
+                            )
+                        ) return true
+                        if (Regex("^(message|پیام|بنویسید)(\\.|…)+$")
+                                .matches(normalized)
+                        ) return true
+                        val words = normalized.split(Regex("\\s+"))
+                            .map { it.trim { ch -> !ch.isLetterOrDigit() } }
+                            .filter { it.isNotEmpty() }
+                        val messageWords = setOf(
+                            "from", "to", "you", "me", "please", "thanks",
+                            "hello", "today", "tomorrow", "pinned",
+                            "forwarded", "translate", "broadcast"
+                        )
+                        return "message" in words && words.size <= 4 &&
+                            normalized.length <= 35 &&
+                            words.none { it in messageWords }
+                    }
+
+                    val inputIndex = candidates.indices.lastOrNull { index ->
+                        index >= candidates.size / 3 &&
+                            isInputPlaceholder(cleanedOf(candidates[index])) &&
+                            (index + 1 until candidates.size).none { belowIndex ->
+                                val below = cleanedOf(candidates[belowIndex])
+                                below.count { it in '؀'..'ۿ' } >= 8 &&
+                                    isLongClean(below)
+                            }
+                    } ?: candidates.size
+
+                    // واکنش زیر حباب پیام و بالای ساعت آن می‌آید؛ ایموجی
+                    // تنها در این جای صفحه واکنش است، نه آخرین پیام. اگر
+                    // بین پیام قبلی و ایموجی ساعت باشد، ایموجی پیام تازه است.
+                    fun isReactionLine(index: Int): Boolean {
+                        val hasTimeBelow =
+                            (index + 1 until minOf(inputIndex, index + 4)).any {
+                                isTimeOnly(cleanedOf(candidates[it])) ||
+                                    endsWithTimestamp(candidates[it])
+                            }
+                        if (!hasTimeBelow) return false
+                        for (aboveIndex in index - 1 downTo maxOf(0, index - 4)) {
+                            val aboveRaw = candidates[aboveIndex]
+                            val above = cleanedOf(aboveRaw)
+                            if (isTimeOnly(aboveRaw) ||
+                                endsWithTimestamp(aboveRaw)
+                            ) return false
+                            if (above.isEmpty()) continue
+                            if ((isLongClean(above) || isShortClean(above)) &&
+                                !isSenderLike(above)
+                            ) return true
+                        }
+                        return false
+                    }
+
+                    // در گروه، اسم تنها درست بعد از ساعت حباب قبلی و ته
+                    // صفحه اسم فرستندهٔ بعدی است، نه متن پیام آخر.
+                    fun isBottomSenderName(index: Int, cleaned: String): Boolean {
+                        if (index < inputIndex - 3 || !isSenderLike(cleaned)) {
+                            return false
+                        }
+                        val isGroupChat = whole.contains("members", ignoreCase = true) ||
+                            whole.contains("عضو") ||
+                            whole.contains("subscribers", ignoreCase = true)
+                        if (!isGroupChat) return false
+                        val previousIndex = (index - 1 downTo 0).firstOrNull {
+                            candidates[it].isNotBlank()
+                        } ?: return false
+                        if (!isTimeOnly(candidates[previousIndex]) &&
+                            !endsWithTimestamp(candidates[previousIndex])
+                        ) return false
+                        return (index + 1 until inputIndex).none {
+                            val below = cleanedOf(candidates[it])
+                            isLongClean(below) || isShortClean(below)
+                        }
+                    }
+
                     // متن ریپلای زیر اسم صاحبش می‌آید و جزو پیام آخر نیست:
                     // یا بالای اسمش اسم فرستندهٔ پیام هست، یا اسمش همان اسم
                     // چت است، یا متنش جای دیگری از صفحه تکرار شده، یا با
@@ -1165,7 +1251,7 @@ object TextBrain {
                         return false
                     }
 
-                    for (index in candidates.indices.reversed()) {
+                    for (index in inputIndex - 1 downTo 0) {
                         val line = candidates[index]
                         if (line == nameLine) continue
                         val cleaned = cleanedOf(line)
@@ -1174,15 +1260,20 @@ object TextBrain {
                         val quoteName = next.length >= 12 &&
                             next.count { it in '؀'..'ۿ' } >= 8
                         if (isUnreadDivider(cleaned)) continue
+                        if (isBottomSenderName(index, cleaned)) continue
                         val shortClean = allowShort &&
-                            index >= candidates.size - 6 && !quoteName &&
+                            index >= inputIndex - 6 && !quoteName &&
                             isShortClean(cleaned)
                         // ok یا ایموجیِ ته صفحه خود پیام آخر است؛ وگرنه متن
                         // ریپلای بالای آن اشتباهی به جایش ثبت می‌شود.
                         // ریپلای به این پیام کوتاه چسبانده نمی‌شود.
-                        if (allowShort && index >= candidates.size - 6 &&
+                        // ولی ایموجیِ بین متن حباب و ساعتش واکنش است.
+                        if (allowShort && index >= inputIndex - 6 &&
                             !quoteName && isShortNonPersian(cleaned)
-                        ) return cleaned
+                        ) {
+                            if (isReactionLine(index)) continue
+                            return cleaned
+                        }
                         if (!isLongClean(cleaned) && !shortClean) continue
 
                         // پیام آخر ممکن است چند خط باشد؛ خط‌های تمیز بالای
