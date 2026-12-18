@@ -86,7 +86,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -1736,19 +1735,11 @@ private fun HomeScreen(
                 )
                 // عرض قاب بر اساس متن وضعیت است: «روشنه/خاموشه» جمع‌وجورتر و
                 // «درحال روشن/خاموش شدن» پهن‌تر؛ تغییر عرض نرم انیمیشن دارد.
-                // قاب داخل جای ثابت ۹۶تایی به لبهٔ راست چسبیده است تا هنگام
-                // بزرگ‌شدن فقط به سمت چپ باز شود و هیچ‌وقت پشت سوییچ نرود؛
-                // سقف عرض قاب هم همان ۹۶ است تا از جای خودش بیرون نزند.
-                Box(
-                    modifier = Modifier.width(96.dp),
-                    contentAlignment = AbsoluteAlignment.CenterRight
-                ) {
                 Column(
                     modifier = Modifier
                         .widthIn(min = 64.dp, max = 96.dp)
                         .animateContentSize(
-                            animationSpec = tween(380),
-                            alignment = AbsoluteAlignment.CenterRight
+                            animationSpec = tween(380)
                         )
                         .background(
                             Brush.linearGradient(
@@ -1820,7 +1811,6 @@ private fun HomeScreen(
                             )
                         )
                     }
-                }
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 WatcherSwitch(
