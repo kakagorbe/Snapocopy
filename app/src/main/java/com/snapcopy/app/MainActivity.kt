@@ -34,6 +34,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1032,6 +1034,7 @@ private fun WatcherSwitch(
                 },
                 shape = RoundedCornerShape(99.dp)
             )
+            .clip(RoundedCornerShape(99.dp))
             .clickable { onToggle(!enabled) }
     ) {
         if (enabled) {
@@ -1124,7 +1127,7 @@ private fun HomeScreen(
         ) {
             Box(
                 modifier = Modifier.fillMaxSize()
-                    .clickable { deleting = null }
+                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { deleting = null }
                     .padding(horizontal = 22.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1136,7 +1139,7 @@ private fun HomeScreen(
                             RoundedCornerShape(26.dp)
                         )
                         .border(1.dp, Color(0x8CF87171), RoundedCornerShape(26.dp))
-                        .clickable { }
+                        .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
                         .padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -1211,7 +1214,7 @@ private fun HomeScreen(
                         Box(
                             modifier = Modifier.weight(1f)
                                 .border(1.dp, Color(0x6694A3B8), RoundedCornerShape(99.dp))
-                                .clickable { deleting = null }
+                                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { deleting = null }
                                 .padding(vertical = 13.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1235,13 +1238,15 @@ private fun HomeScreen(
         ) {
             Box(
                 modifier = Modifier.fillMaxSize()
-                    .clickable { editing = null }
+                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { editing = null }
                     .padding(horizontal = 14.dp)
-                    .navigationBarsPadding(),
+                    .navigationBarsPadding()
+                    .imePadding(),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
+                        .heightIn(max = 640.dp)
                         .padding(bottom = 14.dp)
                         .shadow(28.dp, RoundedCornerShape(32.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
                         .background(
@@ -1249,7 +1254,8 @@ private fun HomeScreen(
                             RoundedCornerShape(32.dp)
                         )
                         .border(1.dp, Color(0x7367E8F9), RoundedCornerShape(32.dp))
-                        .clickable { }
+                        .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 22.dp, vertical = 18.dp)
                 ) {
                     Box(
@@ -1404,7 +1410,7 @@ private fun HomeScreen(
                         Box(
                             modifier = Modifier.weight(1f)
                                 .border(1.dp, Color(0x6694A3B8), RoundedCornerShape(99.dp))
-                                .clickable { editing = null }
+                                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { editing = null }
                                 .padding(vertical = 13.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1437,6 +1443,7 @@ private fun HomeScreen(
                     .size(38.dp)
                     .background(Color(0xFF111C2E), RoundedCornerShape(99.dp))
                     .border(1.5.dp, Color(0x8067E8F9), RoundedCornerShape(99.dp))
+                    .clip(RoundedCornerShape(99.dp))
                     .clickable { drawerOpen = !drawerOpen },
                 contentAlignment = Alignment.Center
             ) {
@@ -1491,11 +1498,13 @@ private fun HomeScreen(
                     text = "اسنپ‌کپی",
                     fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "حافظهٔ بصری شما",
                     fontSize = 12.sp,
+                    maxLines = 1,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
                 )
             }
@@ -1644,6 +1653,7 @@ private fun HomeScreen(
                         Modifier.border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(16.dp))
                     } else Modifier
                 )
+                .clip(RoundedCornerShape(16.dp))
                 .clickable { selectedCategory = "همه" }
                 .padding(horizontal = 12.dp, vertical = 11.dp),
             contentAlignment = Alignment.Center
@@ -1843,7 +1853,10 @@ private fun HomeScreen(
                     )
                     if (records.isEmpty()) {
                         Spacer(modifier = Modifier.height(20.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        ) {
                             listOf(
                                 "رسید" to Color(0xFF86EFAC),
                                 "کارت" to Color(0xFF67E8F9),
@@ -2002,9 +2015,9 @@ private fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.45f))
-                .clickable { drawerOpen = false }
+                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { drawerOpen = false }
                 .statusBarsPadding()
-                .padding(top = 62.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
+                .padding(top = 72.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
             contentAlignment = Alignment.TopStart
         ) {
             Column(
@@ -2018,7 +2031,7 @@ private fun HomeScreen(
                         RoundedCornerShape(24.dp)
                     )
                     .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(24.dp))
-                    .clickable { }
+                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             ) {
@@ -2060,16 +2073,16 @@ private fun HomeScreen(
         var settingsRecording by remember { mutableStateOf(DebugLog.isRecording(context)) }
         Box(
             modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
-                .clickable { settingsOpen = false }.statusBarsPadding()
-                .padding(top = 62.dp, start = 20.dp, end = 20.dp),
+                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { settingsOpen = false }.statusBarsPadding()
+                .padding(top = 72.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp)
+                modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp).heightIn(max = 560.dp)
                     .shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
                     .background(Brush.linearGradient(listOf(Color(0xF212263F), Color(0xF20B1220))), RoundedCornerShape(28.dp))
                     .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(28.dp))
-                    .clickable { }.padding(20.dp)
+                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }.verticalScroll(rememberScrollState()).padding(20.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -2139,7 +2152,7 @@ private fun HomeScreen(
                     text = "اسنپ‌کپی · حافظه بصری شما",
                     fontFamily = Estedad,
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B),
+                    color = Color(0xFF94A3B8),
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp)
                 )
                 TextButton(onClick = { settingsOpen = false }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) {
@@ -2179,6 +2192,7 @@ private fun DrawerItem(
                 if (highlighted) Color(0xFF22D3EE) else Color(0x2E67E8F9),
                 shape
             )
+            .clip(shape)
             .clickable { onClick() }
             .padding(vertical = 11.dp, horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -2524,6 +2538,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                     .size(32.dp)
                     .background(Color(0x1F67E8F9), RoundedCornerShape(50))
                     .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(50))
                     .clickable { onEdit() },
                 contentAlignment = Alignment.Center
             ) {
@@ -2538,6 +2553,7 @@ private fun RecordRow(record: CatchRecord, onEdit: () -> Unit = {}, onCopy: () -
                         ),
                         RoundedCornerShape(50)
                     )
+                    .clip(RoundedCornerShape(50))
                     .clickable { onCopy() }
                     .padding(horizontal = 9.dp, vertical = 5.dp)
             ) {
@@ -2585,7 +2601,8 @@ private fun WatchdogDialog(
             )
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.heightIn(max = 640.dp)
+                    .verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Canvas(modifier = Modifier.size(46.dp)) {
