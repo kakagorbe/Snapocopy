@@ -337,8 +337,11 @@ class ScreenshotService : Service() {
         if (!inserted) {
             DebugLog.log(this, "تکراری بود، دوباره ثبت نشد: ${found.kind}")
         }
+        val lastResult = listOf(found.kind, found.detail)
+            .filter { it.isNotBlank() }
+            .joinToString(" · ") + "\n" + found.display
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
-            .putString("last_result", "${found.kind} · ${found.detail}\n${found.display}")
+            .putString("last_result", lastResult)
             .putString("last_copy_text", found.copyText)
             .apply()
         SnapCopyWidget.updateAll(this)

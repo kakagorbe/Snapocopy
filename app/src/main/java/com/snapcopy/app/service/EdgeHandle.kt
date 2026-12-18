@@ -37,13 +37,37 @@ object EdgeHandle {
     private var scrimView: View? = null
     private var menuView: View? = null
     private var onStopWatcher: (() -> Unit)? = null
+    // حین خاموش/روشن شدن نگهبان از منو، دکمه‌های دیگر و تازه‌سازی منو
+    // نباید وسط کار بیایند؛ وگرنه برنامه با سوییچ روشن باز می‌شود ولی
+    // نگهبان همان لحظه خاموش می‌شود و سوییچ دروغ می‌گوید.
+    private var menuTogglePending = false
 
     fun show(context: Context, stopWatcher: () -> Unit) {
         onStopWatcher = stopWatcher
         if (!Settings.canDrawOverlays(context)) return
         handler.post {
-            if (handleView != null) return@post
             val appContext = context.applicationContext
+            val existingView = handleView
+            val existingParams = handleParams
+            if (existingView != null && existingParams != null) {
+                // بعد از چرخش گوشی یا عوض شدن اندازهٔ صفحه، دکمه نباید
+                // بیرون صفحه بماند؛ جایش داخل صفحه نگه داشته می‌شود.
+                val maxY = (appContext.resources.displayMetrics.heightPixels -
+                    dp(appContext, 50)).coerceAtLeast(0)
+                val clampedY = existingParams.y.coerceIn(0, maxY)
+                if (clampedY != existingParams.y) {
+                    existingParams.y = clampedY
+                    try {
+                        val windowManager = appContext.getSystemService(
+                            Context.WINDOW_SERVICE
+                        ) as WindowManager
+                        windowManager.updateViewLayout(existingView, existingParams)
+                    } catch (e: Exception) {
+                        // اگر پنجره هم‌زمان بسته شده باشد، کاری لازم نیست.
+                    }
+                }
+                return@post
+            }
             val windowManager =
                 appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             val view = buildHandle(appContext)
@@ -89,7 +113,7 @@ object EdgeHandle {
     // اگر منو باز است، آخرین شکارش تازه می‌شود.
     fun refresh(context: Context) {
         handler.post {
-            if (menuView != null) {
+            if (menuView != null && !menuTogglePending) {
                 val appContext = context.applicationContext
                 closeMenu(appContext)
                 openMenu(appContext)
@@ -207,8 +231,14 @@ object EdgeHandle {
 
         val menu = buildMenu(context)
         val handleY = handleParams?.y ?: context.resources.displayMetrics.heightPixels / 3
-        val maxY = (context.resources.displayMetrics.heightPixels - dp(context, 340))
-            .coerceAtLeast(0)
+        // ارتفاع واقعی منو اندازه گرفته می‌شود تا با فونت بزرگ یا صفحهٔ
+        // کوتاه، پایین منو از صفحه بیرون نزند و دکمه‌هایش بریده نشوند.
+        menu.measure(
+            View.MeasureSpec.makeMeasureSpec(dp(context, 240), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val maxY = (context.resources.displayMetrics.heightPixels -
+            menu.measuredHeight - dp(context, 12)).coerceAtLeast(dp(context, 12))
         val menuParams = overlayParams(
             width = dp(context, 240),
             height = WindowManager.LayoutParams.WRAP_CONTENT
@@ -275,7 +305,6 @@ object EdgeHandle {
         }
 
         var watcherOn = prefs.getBoolean("watcher_enabled", true)
-        var togglePending = false
 
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -354,14 +383,14 @@ object EdgeHandle {
         }
 
         switchTrack.setOnClickListener {
-            if (togglePending) return@setOnClickListener
+            if (menuTogglePending) return@setOnClickListener
             if (watcherOn) {
                 watcherOn = false
-                togglePending = true
+                menuTogglePending = true
                 renderWatcherSwitch()
                 // اول سوییچ خاموش دیده می‌شود، بعد نگهبان و دکمهٔ لبه بسته می‌شوند.
                 handler.postDelayed({
-                    togglePending = false
+                    menuTogglePending = false
                     onStopWatcher?.invoke()
                 }, 280L)
             } else if (!hasEssentialPermissions(context)) {
@@ -369,7 +398,7 @@ object EdgeHandle {
                 openApp(context, search = false)
             } else {
                 watcherOn = true
-                togglePending = true
+                menuTogglePending = true
                 renderWatcherSwitch()
                 prefs.edit()
                     .putBoolean("watcher_enabled", true)
@@ -380,10 +409,10 @@ object EdgeHandle {
                         context,
                         Intent(context, ScreenshotService::class.java)
                     )
-                    handler.postDelayed({ togglePending = false }, 600L)
+                    handler.postDelayed({ menuTogglePending = false }, 600L)
                 } catch (e: Exception) {
                     watcherOn = false
-                    togglePending = false
+                    menuTogglePending = false
                     prefs.edit().putBoolean("watcher_enabled", false).apply()
                     renderWatcherSwitch()
                     closeMenu(context)
@@ -492,7 +521,7 @@ object EdgeHandle {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
             )
-            setOnClickListener { onClick() }
+            setOnClickListener { if (!menuTogglePending) onClick() }
         }
     }
 
