@@ -161,7 +161,7 @@ object TextBrain {
         val found = linkedMapOf<String, Found>()
         for (match in regex.findAll(text)) {
             val sequence = match.value.filter { it.isDigit() }
-            if (sequence.length == 16 && isValidCard(sequence)) {
+            if (sequence.length == 16 && bankNames.containsKey(sequence.substring(0, 6)) && isValidCard(sequence)) {
                 found.putIfAbsent(sequence, cardFound(sequence))
             } else if (sequence.length > 16) {
                 // اگر مبلغ یا عدد دیگری در همان خط به کارت چسبیده باشد،
