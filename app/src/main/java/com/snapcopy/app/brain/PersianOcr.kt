@@ -62,7 +62,7 @@ object PersianOcr {
             tessdata.mkdirs()
             listOf("fas", "eng").forEach { lang ->
                 val dataFile = File(tessdata, lang + ".traineddata")
-                if (!dataFile.exists() || dataFile.length() == 0L) {
+                if (!dataFile.exists() || dataFile.length() < 5000000L) {
                     context.assets.open("tessdata/" + lang + ".traineddata").use { input ->
                         dataFile.outputStream().use { output -> input.copyTo(output) }
                     }
