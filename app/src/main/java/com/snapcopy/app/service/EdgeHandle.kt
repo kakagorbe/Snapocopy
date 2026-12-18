@@ -183,22 +183,16 @@ object EdgeHandle {
         button.pivotX = if (leftSide) 0f else dp(context, HANDLE_BUTTON_WIDTH_DP).toFloat()
         button.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            if (paused) {
-                intArrayOf(
-                    Color.parseColor("#475569"),
-                    Color.parseColor("#334155"),
-                    Color.parseColor("#1E293B")
-                )
-            } else {
-                intArrayOf(
-                    Color.parseColor("#0891B2"),
-                    Color.parseColor("#22D3EE"),
-                    Color.parseColor("#22C55E")
-                )
-            }
+            // ترکیب تأییدشده: بدنهٔ جزیره‌ای سرمه‌ای برنامه،
+            // با حاشیهٔ فیروزه‌ای و نقطهٔ وضعیت سبز یا زرد.
+            intArrayOf(
+                Color.parseColor("#12263F"),
+                Color.parseColor("#0B1220"),
+                Color.parseColor("#0B1220")
+            )
         ).apply {
             // سمت چسبیده به لبه صاف و سمت رو به داخل صفحه گرد است.
-            val r = dp(context, 11).toFloat()
+            val r = dp(context, 14).toFloat()
             cornerRadii = if (leftSide) floatArrayOf(
                 0f, 0f, r, r, r, r, 0f, 0f
             ) else floatArrayOf(
@@ -206,18 +200,18 @@ object EdgeHandle {
             )
             setStroke(
                 dp(context, 2),
-                Color.parseColor(if (paused) "#FACC15" else "#4ADE80")
+                Color.parseColor(if (paused) "#FACC15" else "#22D3EE")
             )
         }
-        val iconColor = Color.parseColor(if (paused) "#FDE68A" else "#FFFFFF")
+        val iconColor = Color.parseColor(if (paused) "#FDE68A" else "#67E8F9")
         frame.background = GradientDrawable().apply {
             cornerRadius = dp(context, 5).toFloat()
             setColor(Color.TRANSPARENT)
             setStroke(dp(context, 2), iconColor)
         }
         inner.background = GradientDrawable().apply {
-            cornerRadius = dp(context, 2).toFloat()
-            setColor(iconColor)
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor(if (paused) "#FACC15" else "#4ADE80"))
         }
         button.contentDescription =
             if (paused) "نگهبان متوقفه، منوی اسنپ‌کپی" else "منوی اسنپ‌کپی"
@@ -383,8 +377,8 @@ object EdgeHandle {
         val handleY = handleParams?.y ?: context.resources.displayMetrics.heightPixels / 3
         // در صفحهٔ باریک منو باریک‌تر می‌شود تا سمت چپش از صفحه بیرون نزند.
         val menuWidth = minOf(
-            dp(context, 232),
-            (context.resources.displayMetrics.widthPixels - dp(context, 56))
+            dp(context, 208),
+            (context.resources.displayMetrics.widthPixels - dp(context, 48))
                 .coerceAtLeast(dp(context, 180))
         )
         // ارتفاع واقعی منو اندازه گرفته می‌شود تا با فونت بزرگ یا صفحهٔ
@@ -487,89 +481,40 @@ object EdgeHandle {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            // پس‌زمینه فقط کمی آبی دارد تا منو قشنگ بماند و آبی‌اش زیاد نشود.
+            // ترکیب ۱+۱۱: بدنهٔ جزیره‌ای سرمه‌ای با چیدمان شبکه‌ای،
+            // دقیقاً با رنگ‌های خود برنامه و عرض کمتر.
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.parseColor("#F2162433"), Color.parseColor("#F20B1220"))
+                intArrayOf(Color.parseColor("#F212263F"), Color.parseColor("#F20B1220"))
             ).apply {
-                cornerRadius = dp(context, 26).toFloat()
-                setStroke(dp(context, 1), Color.parseColor("#5922D3EE"))
+                cornerRadius = dp(context, 32).toFloat()
+                setStroke(dp(context, 1), Color.parseColor("#8022D3EE"))
             }
-            setPadding(dp(context, 12), dp(context, 12), dp(context, 12), dp(context, 14))
+            setPadding(dp(context, 12), dp(context, 13), dp(context, 12), dp(context, 13))
             elevation = dp(context, 16).toFloat()
         }
 
         var watcherPaused = prefs.getBoolean("watcher_paused", false)
 
-        val header = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val titles = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            )
-        }
+        // سربرگ جزیره‌ای: نقطهٔ وضعیت، عنوان و زیرعنوان در وسط.
+        val statusDot = text(
+            context, font, "●", 12f, Color.parseColor("#4ADE80"), true
+        ).apply { gravity = Gravity.CENTER }
         val watcherTitle = text(
-            context, font, "نگهبان روشنه", 15f, Color.parseColor("#4ADE80"), true
+            context, font, "نگهبان روشنه", 15f, Color.WHITE, true
         ).apply {
+            gravity = Gravity.CENTER
             isSingleLine = true
-            // اگر فونت گوشی بزرگ بود، عنوان کمی کوچک می‌شود تا ناقص نشود.
             setAutoSizeTextTypeUniformWithConfiguration(
                 12, 15, 1, TypedValue.COMPLEX_UNIT_SP
             )
         }
         val watcherStatus = text(
-            context, font, "آماده شکارم", 11f, Color.parseColor("#CBD5E1"), false
-        )
-        titles.addView(watcherTitle)
-        titles.addView(watcherStatus)
-        header.addView(titles)
-
-        val pauseButton = TextView(context).apply {
-            gravity = Gravity.CENTER
-            isSingleLine = true
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-            typeface = Typeface.create(font, Typeface.BOLD)
-            fontVariationSettings = "'wght' 800"
-            paint.isFakeBoldText = true
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#0891B2"), Color.parseColor("#22C55E"))
-            ).apply { cornerRadius = dp(context, 99).toFloat() }
-            elevation = dp(context, 6).toFloat()
-            setPadding(dp(context, 10), dp(context, 10), dp(context, 10), dp(context, 10))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(context, 6) }
-        }
-
-        fun renderPauseState() {
-            watcherTitle.text = if (watcherPaused) "نگهبان متوقفه" else "نگهبان روشنه"
-            watcherTitle.setTextColor(
-                Color.parseColor(if (watcherPaused) "#FACC15" else "#4ADE80")
-            )
-            watcherStatus.text = if (watcherPaused) "شکار نمی‌کنه" else "آماده شکارم"
-            pauseButton.text = if (watcherPaused) "ادامه" else "توقف موقت"
-            pauseButton.contentDescription =
-                if (watcherPaused) "ادامه دادن نگهبان" else "توقف موقت نگهبان"
-        }
-
-        pauseButton.setOnClickListener {
-            watcherPaused = !watcherPaused
-            prefs.edit().putBoolean("watcher_paused", watcherPaused).apply()
-            renderPauseState()
-            renderHandleState(context)
-            // سرویس اعلان را هماهنگ می‌کند و هنگام ادامه،
-            // اسکرین‌شات‌های زمان توقف را شکار نمی‌کند.
-            onPauseChanged?.invoke(watcherPaused)
-        }
-        renderPauseState()
-        header.addView(pauseButton)
-        root.addView(header)
+            context, font, "آماده شکارم", 11f, Color.parseColor("#94A3B8"), false
+        ).apply { gravity = Gravity.CENTER }
+        root.addView(statusDot)
+        root.addView(watcherTitle)
+        root.addView(watcherStatus)
 
         root.addView(TextView(context).apply {
             text = if (lastResult.isBlank()) {
@@ -577,39 +522,59 @@ object EdgeHandle {
             } else {
                 lastResult.replace("\n", " · ")
             }
-            setTextColor(Color.parseColor("#D9D1D5DB"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = font
+            gravity = Gravity.CENTER
             isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(context, 10) }
+            ).apply { topMargin = dp(context, 8) }
         })
 
-        root.addView(
-            menuButton(context, font, "باز کردن اسنپ‌کپی", primary = true, prominent = true) {
-            closeMenu(context)
-            openApp(context, search = false)
-        }.apply {
+        // شبکهٔ دو ستونهٔ نمونهٔ ۱: چهار کاشی هم‌اندازه و جمع‌وجور.
+        lateinit var pauseTile: TextView
+        fun renderPauseState() {
+            watcherTitle.text = if (watcherPaused) "نگهبان متوقفه" else "نگهبان روشنه"
+            watcherStatus.text = if (watcherPaused) "شکار نمی‌کنه" else "آماده شکارم"
+            statusDot.setTextColor(
+                Color.parseColor(if (watcherPaused) "#FACC15" else "#4ADE80")
+            )
+            pauseTile.text = if (watcherPaused) "▶\nادامه" else "❚❚\nتوقف موقت"
+            pauseTile.contentDescription =
+                if (watcherPaused) "ادامه دادن نگهبان" else "توقف موقت نگهبان"
+        }
+
+        val firstRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(context, 12) }
+            ).apply { topMargin = dp(context, 11) }
+        }
+        firstRow.addView(menuTile(context, font, "↗", "باز کردن", primary = true) {
+            closeMenu(context)
+            openApp(context, search = false)
         })
-        root.addView(
-            menuButton(context, font, "جستجو", primary = false, prominent = true) {
+        firstRow.addView(menuTile(context, font, "⌕", "جستجو") {
             closeMenu(context)
             openApp(context, search = true)
         }.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(context, 8)
+        })
+        root.addView(firstRow)
+
+        val secondRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(context, 7) }
-        })
-        if (lastCopy.isNotBlank()) {
-            root.addView(menuButton(context, font, "کپی آخرین شکار", primary = false) {
+            ).apply { topMargin = dp(context, 8) }
+        }
+        val copyTile = menuTile(context, font, "⧉", "کپی آخرین") {
+            if (lastCopy.isNotBlank()) {
                 closeMenu(context)
                 val intent = Intent(context, CopyActivity::class.java).apply {
                     putExtra(CopyActivity.EXTRA_TEXT, lastCopy)
@@ -617,54 +582,66 @@ object EdgeHandle {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
                 context.startActivity(intent)
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(context, 7) }
-            })
+            }
         }
+        if (lastCopy.isBlank()) {
+            copyTile.alpha = 0.42f
+            copyTile.isClickable = false
+        }
+        secondRow.addView(copyTile)
+
+        pauseTile = menuTile(context, font, "❚❚", "توقف موقت") {
+            watcherPaused = !watcherPaused
+            prefs.edit().putBoolean("watcher_paused", watcherPaused).apply()
+            renderPauseState()
+            renderHandleState(context)
+            onPauseChanged?.invoke(watcherPaused)
+        }.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(context, 8)
+        }
+        secondRow.addView(pauseTile)
+        root.addView(secondRow)
+        renderPauseState()
 
         return root
     }
 
-    private fun menuButton(
+    private fun menuTile(
         context: Context,
         font: Typeface?,
+        icon: String,
         label: String,
-        primary: Boolean,
-        prominent: Boolean = false,
+        primary: Boolean = false,
         onClick: () -> Unit
     ): TextView {
         return TextView(context).apply {
-            text = label
+            text = "$icon\n$label"
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (prominent) 14.5f else 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.create(font, Typeface.BOLD)
-            if (prominent) {
-                // فونت استعداد متغیر است؛ وزن ۸۰۰ متن دو دکمهٔ اصلی را بولدتر می‌کند.
-                fontVariationSettings = "'wght' 800"
-                paint.isFakeBoldText = true
-            }
+            fontVariationSettings = "'wght' 800"
+            paint.isFakeBoldText = true
             gravity = Gravity.CENTER
-            isSingleLine = true
+            setLineSpacing(dp(context, 3).toFloat(), 1f)
             background = if (primary) {
                 GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.parseColor("#0E7490"), Color.parseColor("#22C55E"))
-                ).apply { cornerRadius = dp(context, 99).toFloat() }
+                    intArrayOf(
+                        Color.parseColor("#0891B2"),
+                        Color.parseColor("#22D3EE"),
+                        Color.parseColor("#22C55E")
+                    )
+                ).apply { cornerRadius = dp(context, 20).toFloat() }
             } else {
-                GradientDrawable().apply {
-                    cornerRadius = dp(context, 99).toFloat()
-                    setColor(Color.parseColor("#1E293B"))
-                    setStroke(dp(context, 1), Color.parseColor("#475569"))
+                GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.parseColor("#162A45"), Color.parseColor("#101E33"))
+                ).apply {
+                    cornerRadius = dp(context, 20).toFloat()
+                    setStroke(dp(context, 1), Color.parseColor("#3322D3EE"))
                 }
             }
-            val verticalPadding = if (prominent) 11 else 10
-            setPadding(
-                dp(context, 10), dp(context, verticalPadding),
-                dp(context, 10), dp(context, verticalPadding)
-            )
+            setPadding(dp(context, 6), dp(context, 11), dp(context, 6), dp(context, 11))
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
             )
