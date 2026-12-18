@@ -474,7 +474,7 @@ object TextBrain {
             Regex("^\\D{0,3}\\d{1,2}[:：]\\d{2}\\D{0,3}$")
                 .matches(normalizeDigits(line))
         }
-        val chatUi = listOf("آنلاین", "عضو", "subscribers", "Broadcast", "پیام...", "پیام…")
+        val chatUi = listOf("آنلاین", "عضو", "subscribers", "Broadcast", "پیام...", "پیام…", "typing", "Translate to")
             .any { whole.contains(it, ignoreCase = true) } ||
             timeLines >= 2 || (whole.contains("امروز") && timeLines >= 1)
         // چت خصوصی بدون «آنلاین/عضو» هم شناخته می‌شود: اسم کوتاه بالای صفحه،
