@@ -267,7 +267,7 @@ private fun SnapCopyApp(
     LaunchedEffect(resumeTick) {
         if (resumeTick > 0) {
             watchdogDismissed = false
-            // خاموش کردن نگهبان از منوی لبه یا اعلان هم روی سوییچ دیده می‌شود.
+            // خاموش کردن نگهبان از منوی لبه هم روی سوییچ برنامه دیده می‌شود.
             watcherEnabled = prefs.getBoolean("watcher_enabled", true)
         }
     }

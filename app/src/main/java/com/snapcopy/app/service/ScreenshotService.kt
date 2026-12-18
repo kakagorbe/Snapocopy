@@ -72,10 +72,6 @@ class ScreenshotService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP_WATCHER) {
-            stopWatcher()
-            return START_NOT_STICKY
-        }
         // اگر دسترسی نمایش تازه داده شده باشد، دکمهٔ لبه همین‌جا برمی‌گردد.
         EdgeHandle.show(this) { stopWatcher() }
         SnapCopyWidget.updateAll(this)
@@ -83,8 +79,8 @@ class ScreenshotService : Service() {
         return START_STICKY
     }
 
-    // خاموش کردن نگهبان از منوی لبه یا اعلان ثابت؛ انتخاب کاربر ذخیره می‌شود
-    // تا بعد از روشن شدن گوشی هم خودش روشن نشود.
+    // خاموش کردن نگهبان از منوی لبه؛ انتخاب کاربر ذخیره می‌شود
+    // تا بعد از روشن شدن گوشی هم خودش روشن نشود. سوییچ داخل برنامه هم سر جایش است.
     private fun stopWatcher() {
         getSharedPreferences("snapcopy", Context.MODE_PRIVATE).edit()
             .putBoolean("watcher_enabled", false)
@@ -109,12 +105,13 @@ class ScreenshotService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startAsForeground() {
-        // اعلان ثابت نگهبان: همیشه دیده می‌شود و راه سریع باز کردن،
-        // جستجو و خاموش کردن نگهبان را دارد.
+        // اعلان ثابت نگهبان: جمع‌وجور و همیشه دیده می‌شود؛ فقط دو راه سریع دارد:
+        // باز کردن و جستجو. خاموش و روشن کردن نگهبان با دکمهٔ لبه و سوییچ برنامه است.
         val notification = NotificationCompat.Builder(this, CHANNEL_WATCHER)
             .setSmallIcon(R.drawable.ic_stat_snapcopy)
+            .setColor(0xFF22C55E.toInt())
             .setContentTitle("● نگهبان روشنه")
-            .setContentText("آماده شکارم · اسکرین‌شات‌های جدید خودکار مرتب می‌شوند")
+            .setContentText("آماده شکارم")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -126,11 +123,6 @@ class ScreenshotService : Service() {
                 R.drawable.ic_stat_snapcopy,
                 "جستجو",
                 openAppIntent(search = true)
-            )
-            .addAction(
-                R.drawable.ic_stat_snapcopy,
-                "خاموش کردن",
-                stopWatcherIntent()
             )
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -395,18 +387,6 @@ class ScreenshotService : Service() {
         )
     }
 
-    private fun stopWatcherIntent(): PendingIntent {
-        val intent = Intent(this, ScreenshotService::class.java).apply {
-            action = ACTION_STOP_WATCHER
-        }
-        return PendingIntent.getService(
-            this,
-            3,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
     private fun createChannels() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
@@ -465,7 +445,6 @@ class ScreenshotService : Service() {
     }
 
     companion object {
-        private const val ACTION_STOP_WATCHER = "com.snapcopy.app.STOP_WATCHER"
         private const val CHANNEL_WATCHER = "screenshot_watcher"
         private const val CHANNEL_CAUGHT = "screenshot_caught"
         private const val NOTIFICATION_WATCHER = 1001
