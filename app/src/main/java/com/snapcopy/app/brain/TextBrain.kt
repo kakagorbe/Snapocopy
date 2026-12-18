@@ -290,7 +290,12 @@ object TextBrain {
             "موجودی", "تومان", "ریال", "بانک", "پیگیری", "مرجع"
         )
         val receiptScore = receiptWords.count { whole.contains(it) }
-        if (receiptScore >= 4) {
+        val chatApps = listOf("تلگرام", "واتساپ", "اینستاگرام", "پیامک")
+        // چتی که فقط چند کلمه بانکی دارد رسید نیست؛ رسید واقعی نشانه محکم دارد.
+        val strongReceipt = whole.contains("رسید") ||
+            (whole.contains("تراکنش") && whole.contains("مبلغ")) ||
+            (whole.contains("پیگیری") && whole.contains("مبلغ"))
+        if (receiptScore >= 4 && (sourceApp !in chatApps || strongReceipt)) {
             val amountLines = lines.filter { line ->
                 !line.contains("پیگیری") && !line.contains("مرجع") &&
                     !line.contains("موجودی") && !line.contains("تاریخ")
@@ -341,8 +346,7 @@ object TextBrain {
             )
         }
 
-        val chatApps = listOf("تلگرام", "واتساپ", "اینستاگرام", "پیامک")
-        if (sourceApp in chatApps && receiptScore < 3) {
+        if (sourceApp in chatApps && (receiptScore < 3 || !strongReceipt)) {
             val headerLines = headerText.lines().map { it.trim() }.filter { it.isNotEmpty() }
             val nameLine = headerLines.firstOrNull { line ->
                 line.any { it in '\u0600'..'\u06FF' || it.isLetter() } &&
@@ -373,12 +377,27 @@ object TextBrain {
                 Regex("(?i)\\bonline\\b"), ""
             )?.trim()
             if (cleanName != null && cleanName.length >= 2) {
-                val lastMessage = lines.lastOrNull { line ->
-                    line != nameLine && line.length >= 3 && line.count { it.isLetter() } >= 3 &&
-                        !line.contains("Message", ignoreCase = true) &&
-                        !line.contains("online", ignoreCase = true) &&
-                        !line.contains("Pinned", ignoreCase = true) &&
-                        !Regex("^\\d{1,2}:\\d{2}$").containsMatchIn(line.trim())
+                // آخرین پیام فقط وقتی می‌آید که تمیز خوانده شده باشد؛
+                // متن خراب ثبت نمی‌شود و فقط اسم چت می‌ماند.
+                val lastMessage = lines.asReversed().firstNotNullOfOrNull { line ->
+                    if (line == nameLine) null else {
+                    val cleaned = line.replace(Regex("\\b\\d{1,2}:\\d{2}\\b"), "")
+                        .trim { it.isWhitespace() || it in ".|©\"“”" }
+                    val letters = cleaned.count { it.isLetter() }
+                    val nonSpace = cleaned.count { !it.isWhitespace() }
+                    val persian = cleaned.count { it in '؀'..'ۿ' }
+                    val latinWords = Regex("[A-Za-z]+").findAll(cleaned).map { it.value }.toList()
+                    val badWords = listOf(
+                        "Message", "online", "Pinned", "last seen", "October",
+                        "December", "Forwarded", "typing", "Connecting"
+                    )
+                    val clean = cleaned.length >= 3 && letters >= 3 && nonSpace > 0 &&
+                        letters.toFloat() / nonSpace >= 0.6f &&
+                        !Regex("(.)\\1{4,}").containsMatchIn(cleaned) &&
+                        badWords.none { cleaned.contains(it, ignoreCase = true) } &&
+                        (persian >= 3 || latinWords.any { it.length >= 4 })
+                    if (clean) cleaned else null
+                    }
                 } ?: ""
                 results.add(
                     Found(
