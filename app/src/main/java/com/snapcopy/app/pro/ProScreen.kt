@@ -1,6 +1,8 @@
 package com.snapcopy.app.pro
 
+import android.app.DatePickerDialog
 import android.app.KeyguardManager
+import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -726,6 +728,100 @@ private fun RedactPanel(pro: Boolean, initialImageUri: String? = null) {
     }
 }
 
+private fun faDigits(text: String): String {
+    val digits = "۰۱۲۳۴۵۶۷۸۹"
+    return text.map { ch -> if (ch in '0'..'9') digits[ch - '0'] else ch }
+        .joinToString("")
+}
+
+// متن خوانای وقت یادآور: امروز/فردا ساعت …، وگرنه تاریخ و ساعت کامل.
+private fun reminderWhenText(atMillis: Long): String {
+    val cal = Calendar.getInstance().apply { timeInMillis = atMillis }
+    val time = "%02d:%02d".format(
+        cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)
+    )
+    val startOfDay = { c: Calendar ->
+        Calendar.getInstance().apply {
+            timeInMillis = c.timeInMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    // گرد کردن برای روزهایی که ساعت رسمی جابه‌جا می‌شود.
+    val dayDiff = Math.round(
+        (startOfDay(cal) - startOfDay(Calendar.getInstance())) /
+            (24 * 3600_000.0)
+    )
+    val date = "%04d/%02d/%02d".format(
+        cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1,
+        cal.get(Calendar.DAY_OF_MONTH)
+    )
+    return faDigits(
+        when (dayDiff) {
+            0L -> "امروز ساعت $time"
+            1L -> "فردا ساعت $time"
+            else -> "$date ساعت $time"
+        }
+    )
+}
+
+// انتخاب تاریخ و ساعت دلخواه با تقویم و ساعت خود گوشی؛ اول تاریخ، بعد ساعت.
+private fun showCustomReminderPicker(
+    context: Context,
+    record: RecordsDb.Record,
+    onChanged: () -> Unit
+) {
+    val now = System.currentTimeMillis()
+    // شروع انتخاب از یادآور فعال فعلی، وگرنه یک ساعت دیگر.
+    val initial = Calendar.getInstance().apply {
+        timeInMillis = if (record.reminder > now) record.reminder else now + 3600_000L
+    }
+    val startOfToday = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    DatePickerDialog(
+        context,
+        { _, year, month, day ->
+            TimePickerDialog(
+                context,
+                { _, hour, minute ->
+                    val chosen = Calendar.getInstance().apply {
+                        clear()
+                        set(year, month, day, hour, minute, 0)
+                    }
+                    if (chosen.timeInMillis <= System.currentTimeMillis()) {
+                        toast(context, "این وقت گذشته؛ یه وقت آینده انتخاب کن ⏰")
+                    } else {
+                        ProEngine.scheduleReminder(
+                            context, record, chosen.timeInMillis
+                        )
+                        toast(
+                            context,
+                            "یادآور گذاشته شد ⏰ " +
+                                reminderWhenText(chosen.timeInMillis)
+                        )
+                        onChanged()
+                    }
+                },
+                initial.get(Calendar.HOUR_OF_DAY),
+                initial.get(Calendar.MINUTE),
+                true
+            ).show()
+        },
+        initial.get(Calendar.YEAR),
+        initial.get(Calendar.MONTH),
+        initial.get(Calendar.DAY_OF_MONTH)
+    ).apply {
+        // تاریخ‌های گذشته اصلاً انتخاب نمی‌شوند.
+        datePicker.minDate = startOfToday
+    }.show()
+}
+
 @Composable
 private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit, focusValue: String? = null) {
     val context = LocalContext.current
@@ -738,7 +834,7 @@ private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit
             RecordLine(record)
             if (record.reminder > System.currentTimeMillis()) {
                 Text(
-                    text = "⏰ یادآور فعاله",
+                    text = "⏰ یادآور فعاله · " + reminderWhenText(record.reminder),
                     fontFamily = Estedad, fontSize = 12.sp, color = Color(0xFF4ADE80)
                 )
             }
@@ -759,6 +855,9 @@ private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit
                     )
                     toast(context, "یادآور گذاشته شد ⏰")
                     onChanged()
+                }
+                ProChip("📅 تاریخ و ساعت دلخواه", false) {
+                    showCustomReminderPicker(context, record, onChanged)
                 }
                 if (record.reminder > 0) {
                     ProChip("لغو", false) {

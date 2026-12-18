@@ -658,6 +658,8 @@ object ProEngine {
     }
 
     fun scheduleReminder(context: Context, record: RecordsDb.Record, atMillis: Long) {
+        // وقت گذشته یادآور نمی‌شود؛ وگرنه اعلان همان لحظه می‌آمد.
+        if (atMillis <= System.currentTimeMillis()) return
         val plain = if (record.vault) decrypted(record) else record
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             putExtra("title", plain.kind +
