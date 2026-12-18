@@ -62,12 +62,19 @@ class SnapCopyWidget : AppWidgetProvider() {
                     else -> 0xFF94A3B8.toInt()
                 }
             )
+            val lastCatch = lastResult
+                .replace("\n", " · ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
             views.setTextViewText(
                 R.id.widget_last_catch,
-                if (lastResult.isBlank()) {
+                // نشانهٔ راست‌به‌چپ جلوی به‌هم‌ریختن متن مخلوط فارسی و لاتین را می‌گیرد.
+                "\u200F" + if (lastCatch.isBlank()) {
                     "منتظر اولین شکارم"
+                } else if (lastCatch.length > 52) {
+                    lastCatch.take(52).trimEnd() + "…"
                 } else {
-                    lastResult.replace("\n", " · ")
+                    lastCatch
                 }
             )
             views.setOnClickPendingIntent(
