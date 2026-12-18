@@ -1269,58 +1269,97 @@ private fun HomeScreen(
                     modifier = Modifier.padding(horizontal = 32.dp)
                 ) {
                     Box(
-                        modifier = Modifier
-                            .size(84.dp)
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF164E63), Color(0xFF0B1220))
-                                )
-                            )
-                            .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(99.dp)),
+                        modifier = Modifier.size(140.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.size(40.dp)) {
-                            val s = size.minDimension / 40f
-                            val stroke = Stroke(
-                                width = 2.4f * s,
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round
-                            )
+                        Canvas(modifier = Modifier.fillMaxSize()) {
                             val cyan = Color(0xFF67E8F9)
-                            // Screenshot frame brackets
-                            drawLine(cyan, Offset(4f * s, 12f * s), Offset(4f * s, 6f * s), stroke.width, StrokeCap.Round)
-                            drawLine(cyan, Offset(4f * s, 4f * s), Offset(12f * s, 4f * s), stroke.width, StrokeCap.Round)
-                            drawLine(cyan, Offset(28f * s, 4f * s), Offset(36f * s, 4f * s), stroke.width, StrokeCap.Round)
-                            drawLine(cyan, Offset(36f * s, 4f * s), Offset(36f * s, 12f * s), stroke.width, StrokeCap.Round)
-                            drawLine(cyan, Offset(36f * s, 28f * s), Offset(36f * s, 36f * s), stroke.width, StrokeCap.Round)
-                            drawLine(cyan, Offset(36f * s, 36f * s), Offset(28f * s, 36f * s), stroke.width, StrokeCap.Round)
-                            drawLine(cyan, Offset(12f * s, 36f * s), Offset(4f * s, 36f * s), stroke.width, StrokeCap.Round)
-                            drawLine(cyan, Offset(4f * s, 36f * s), Offset(4f * s, 28f * s), stroke.width, StrokeCap.Round)
                             drawCircle(
-                                color = cyan,
-                                radius = 5f * s,
+                                color = cyan.copy(alpha = 0.22f),
+                                radius = size.minDimension / 2f - 1f,
                                 center = center,
-                                style = stroke
+                                style = Stroke(width = 1.5f)
                             )
+                            // Dashed middle ring
+                            for (i in 0 until 36) {
+                                if (i % 2 == 0) {
+                                    drawArc(
+                                        color = cyan.copy(alpha = 0.5f),
+                                        startAngle = i * 10f,
+                                        sweepAngle = 6f,
+                                        useCenter = false,
+                                        topLeft = Offset(size.width * 0.115f, size.height * 0.115f),
+                                        size = Size(size.width * 0.77f, size.height * 0.77f),
+                                        style = Stroke(width = 1.5f, cap = StrokeCap.Round)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = "✦",
+                            fontSize = 15.sp,
+                            color = Color(0xFF67E8F9),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 18.dp)
+                        )
+                        Text(
+                            text = "✦",
+                            fontSize = 13.sp,
+                            color = Color(0xFFFACC15),
+                            modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 14.dp, start = 8.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .graphicsLayer { rotationZ = -4f }
+                                .shadow(18.dp, RoundedCornerShape(28.dp), clip = false)
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF155E75), Color(0xFF0B1220))
+                                    )
+                                )
+                                .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(28.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.size(44.dp)) {
+                                val s = size.minDimension / 40f
+                                val stroke = Stroke(
+                                    width = 2.4f * s,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                                val light = Color(0xFFCFFAFE)
+                                // Screenshot frame brackets
+                                drawLine(light, Offset(4f * s, 12f * s), Offset(4f * s, 6f * s), stroke.width, StrokeCap.Round)
+                                drawLine(light, Offset(4f * s, 4f * s), Offset(12f * s, 4f * s), stroke.width, StrokeCap.Round)
+                                drawLine(light, Offset(28f * s, 4f * s), Offset(36f * s, 4f * s), stroke.width, StrokeCap.Round)
+                                drawLine(light, Offset(36f * s, 4f * s), Offset(36f * s, 12f * s), stroke.width, StrokeCap.Round)
+                                drawLine(light, Offset(36f * s, 28f * s), Offset(36f * s, 36f * s), stroke.width, StrokeCap.Round)
+                                drawLine(light, Offset(36f * s, 36f * s), Offset(28f * s, 36f * s), stroke.width, StrokeCap.Round)
+                                drawLine(light, Offset(12f * s, 36f * s), Offset(4f * s, 36f * s), stroke.width, StrokeCap.Round)
+                                drawLine(light, Offset(4f * s, 36f * s), Offset(4f * s, 28f * s), stroke.width, StrokeCap.Round)
+                                // Check mark
+                                drawLine(light, Offset(14f * s, 20f * s), Offset(18f * s, 24f * s), stroke.width, StrokeCap.Round)
+                                drawLine(light, Offset(18f * s, 24f * s), Offset(27f * s, 14f * s), stroke.width, StrokeCap.Round)
+                            }
                         }
                     }
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
                     Text(
                         text = if (records.isEmpty()) {
-                            "هنوز چیزی شکار نشده"
+                            "منتظر اولین شکارم"
                         } else {
                             "هنوز چیزی اینجا نیست"
                         },
                         fontFamily = Estedad,
-                        fontSize = 16.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = if (records.isEmpty()) {
-                            "اسکرین‌شات بگیر، خودم پیداش می‌کنم"
+                            "یه اسکرین‌شات بگیر\nبقیه‌ش با من"
                         } else {
                             "تو این دسته هنوز چیزی ثبت نشده"
                         },
@@ -1328,8 +1367,30 @@ private fun HomeScreen(
                         fontSize = 13.sp,
                         lineHeight = 22.sp,
                         textAlign = TextAlign.Center,
-                        color = Color(0xFF94A3B8)
+                        color = Color(0xFFA8BDD3)
                     )
+                    if (records.isEmpty()) {
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                "رسید" to Color(0xFF86EFAC),
+                                "کارت" to Color(0xFF67E8F9),
+                                "چت" to Color(0xFFD8B4FE),
+                                "رهگیری" to Color(0xFFFCD34D)
+                            ).forEach { (label, chipColor) ->
+                                Text(
+                                    text = label,
+                                    fontFamily = Estedad,
+                                    fontSize = 12.sp,
+                                    color = chipColor,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(chipColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         } else {
