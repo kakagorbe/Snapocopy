@@ -621,10 +621,91 @@ private fun OnboardingPermissionsPage(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(18.dp))
+        Box(
+            modifier = Modifier
+                .size(148.dp)
+                .align(Alignment.CenterHorizontally),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val outerRadius = size.minDimension / 2f - 2.dp.toPx()
+                drawCircle(
+                    color = Color(0xFF67E8F9).copy(alpha = 0.16f),
+                    radius = outerRadius,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                drawCircle(
+                    color = Color(0xFF67E8F9).copy(alpha = 0.42f),
+                    radius = outerRadius - 16.dp.toPx(),
+                    style = Stroke(
+                        width = 1.5.dp.toPx(),
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                            floatArrayOf(8.dp.toPx(), 7.dp.toPx())
+                        )
+                    )
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(92.dp)
+                    .graphicsLayer { rotationZ = -4f }
+                    .shadow(
+                        elevation = 18.dp,
+                        shape = RoundedCornerShape(28.dp),
+                        spotColor = Color(0xFF0891B2)
+                    )
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(Color(0xFF12263F), Color(0xFF0B1220))
+                        ),
+                        RoundedCornerShape(28.dp)
+                    )
+                    .border(
+                        width = 1.5.dp,
+                        color = Color(0xFF67E8F9).copy(alpha = 0.62f),
+                        shape = RoundedCornerShape(28.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(46.dp)) {
+                    val check = Path().apply {
+                        moveTo(size.width * 0.18f, size.height * 0.54f)
+                        lineTo(size.width * 0.42f, size.height * 0.78f)
+                        lineTo(size.width * 0.84f, size.height * 0.24f)
+                    }
+                    drawPath(
+                        path = check,
+                        color = Color(0xFFCFFAFE),
+                        style = Stroke(
+                            width = 6.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
+            }
+            Text(
+                text = "✦",
+                fontSize = 15.sp,
+                color = Color(0xFF67E8F9),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 10.dp, end = 18.dp)
+            )
+            Text(
+                text = "✦",
+                fontSize = 13.sp,
+                color = Color(0xFFFACC15),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(bottom = 16.dp, start = 12.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(24.dp))
         Text(
             text = "فقط یک قدم مانده",
-            fontSize = 23.sp,
+            fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onBackground,
@@ -642,10 +723,10 @@ private fun OnboardingPermissionsPage(
         )
 
         SectionTitle("دسترسی‌های اصلی")
-        PermissionGroup(essentialItems)
+        PermissionGroup(essentialItems, accent = Color(0xFF67E8F9))
 
         SectionTitle("اختیاری")
-        PermissionGroup(listOf(optionalItem))
+        PermissionGroup(listOf(optionalItem), accent = Color(0xFFFBBF24))
 
         Spacer(modifier = Modifier.height(14.dp))
         Box(
@@ -653,14 +734,14 @@ private fun OnboardingPermissionsPage(
                 .fillMaxWidth()
                 .background(
                     MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(16.dp)
+                    RoundedCornerShape(24.dp)
                 )
                 .border(
                     width = 1.dp,
-                    color = Color(0xFF67E8F9).copy(alpha = 0.2f),
-                    shape = RoundedCornerShape(16.dp)
+                    color = Color(0xFF67E8F9).copy(alpha = 0.34f),
+                    shape = RoundedCornerShape(24.dp)
                 )
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -2640,7 +2721,7 @@ private fun SectionTitle(text: String) {
     Spacer(modifier = Modifier.height(20.dp))
     Text(
         text = text,
-        fontSize = 13.sp,
+        fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(horizontal = 2.dp)
@@ -2649,14 +2730,28 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun PermissionGroup(items: List<PermissionItem>) {
+private fun PermissionGroup(items: List<PermissionItem>, accent: Color? = null) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (accent != null) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = accent.copy(alpha = 0.42f),
+                        shape = RoundedCornerShape(26.dp)
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        shape = RoundedCornerShape(if (accent != null) 26.dp else 18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (accent != null) 6.dp else 1.dp
+        )
     ) {
         Column {
             items.forEachIndexed { index, item ->
