@@ -195,7 +195,14 @@ object TextBrain {
     // کد رهگیری پستی و مرسوله: رشتهٔ بلند عددی که کارت و موبایل نیست.
     private fun findTracking(text: String): List<Found> {
         val regex = Regex("(?<!\\d)\\d{20,24}(?!\\d)")
-        return regex.findAll(text).map { match ->
+        return regex.findAll(text)
+            // عددهای جدول و پازل به هم می‌چسبند و رشتهٔ بلندی از چند رقم کوچک
+            // تکراری می‌سازند؛ کد رهگیری واقعی چنین الگویی ندارد.
+            .filter { match ->
+                val digits = match.value.toSet()
+                !(digits.size <= 4 && digits.all { it <= '5' })
+            }
+            .map { match ->
             val number = match.value
             Found(
                 kind = "کد رهگیری",
@@ -417,7 +424,8 @@ object TextBrain {
                     val badWords = listOf(
                         "Message", "online", "Pinned", "last seen", "October",
                         "December", "Forwarded", "typing", "Connecting",
-                        "Broadcast", "subscribers", "members"
+                        "Broadcast", "subscribers", "members",
+                        "دوباره بزن تا ذخیره شود", "ثبت گزارش"
                     )
                     val clean = cleaned.length >= 12 && letters >= 8 && nonSpace > 0 &&
                         letters.toFloat() / nonSpace >= 0.6f &&
