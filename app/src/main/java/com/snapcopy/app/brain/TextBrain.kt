@@ -891,37 +891,138 @@ object TextBrain {
                     "عضو", "پیام", "آخرین شکارها", "منتظر اولین شکارم"
                 )
                 fun pickLast(candidates: List<String>, allowShort: Boolean): String? {
-                    for (index in candidates.indices.reversed()) {
-                        val line = candidates[index]
-                        if (line == nameLine) continue
-                        val cleaned = line.replace(Regex("\\b\\d{1,2}:\\d{2}\\b"), "")
+                    fun cleanedOf(line: String): String =
+                        line.replace(Regex("\\b\\d{1,2}:\\d{2}\\b"), "")
                             .trim { it.isWhitespace() || it in ".|©\"“”" }
+
+                    fun isTimeOnly(cleaned: String): Boolean =
+                        Regex("^\\D{0,3}\\d{1,2}[:：]\\d{2}\\D{0,3}$")
+                            .matches(normalizeDigits(cleaned))
+
+                    fun isLongClean(cleaned: String): Boolean {
                         val letters = cleaned.count { it.isLetter() }
                         val nonSpace = cleaned.count { !it.isWhitespace() }
                         val persian = cleaned.count { it in '؀'..'ۿ' }
                         val latinWords = Regex("[A-Za-z]+").findAll(cleaned)
                             .map { it.value }.toList()
-                        val longClean = cleaned.length >= 12 && letters >= 8 &&
+                        return cleaned.length >= 12 && letters >= 8 &&
                             nonSpace > 0 &&
                             letters.toFloat() / nonSpace >= 0.6f &&
                             !Regex("(.)\\1{4,}").containsMatchIn(cleaned) &&
                             badWords.none { cleaned.contains(it, ignoreCase = true) } &&
                             (persian >= 3 || latinWords.count { it.length >= 3 } >= 2)
-                        // اسم بالای ریپلای پیام کوتاه نیست؛ خط بلند بعدی آن را لو می‌دهد.
-                        val next = candidates.getOrNull(index + 1).orEmpty()
-                        val quoteName = next.length >= 12 &&
-                            next.count { it in '؀'..'ۿ' } >= 8
-                        val shortClean = allowShort &&
-                            index >= candidates.size - 6 && !quoteName &&
-                            cleaned.length in 3..11 && persian >= 3 &&
+                    }
+
+                    // خط کوتاهِ ادامهٔ پیام هم جزو همان پیام است، مثل خط اول
+                    // یک پیام چندخطی؛ برچسب‌های صفحه و متن خراب نیست.
+                    fun isShortClean(cleaned: String): Boolean {
+                        val letters = cleaned.count { it.isLetter() }
+                        val nonSpace = cleaned.count { !it.isWhitespace() }
+                        val persian = cleaned.count { it in '؀'..'ۿ' }
+                        return cleaned.length in 3..11 && persian >= 3 &&
                             letters >= 3 && nonSpace > 0 &&
                             letters.toFloat() / nonSpace >= 0.85f &&
                             normalizeDigits(cleaned).none { it.isDigit() } &&
                             cleaned !in uiLabels && !cleaned.contains("پیام") &&
                             !Regex("(.)\\1{4,}").containsMatchIn(cleaned) &&
                             badWords.none { cleaned.contains(it, ignoreCase = true) }
-                        if (longClean || shortClean) {
-                            return fixShortMessageSpacing(cleaned, lines)
+                    }
+
+                    // اسم فرستنده بالای حباب پیام است، نه خود پیام؛ با دیدنش
+                    // جمع‌کردن خط‌های پیام تمام می‌شود تا پیام قبلی قاطی نشود.
+                    // خط کوتاهی که واژهٔ رایج پیام دارد اسم نیست، خود پیام است.
+                    fun isSenderLike(cleaned: String): Boolean {
+                        if (cleaned.isEmpty() || isTimeOnly(cleaned)) return false
+                        if (badWords.any { cleaned.contains(it, ignoreCase = true) }) {
+                            return false
+                        }
+                        val words = cleaned.split(Regex("\\s+"))
+                            .map { it.trim { ch -> !ch.isLetterOrDigit() } }
+                            .filter { it.isNotEmpty() }
+                        val persian = cleaned.count { it in '؀'..'ۿ' }
+                        if (persian == 0) {
+                            val englishMessageWords = setOf(
+                                "hello", "thanks", "please", "see", "you", "tomorrow",
+                                "today", "good", "morning", "night", "yes", "no", "ok"
+                            )
+                            return words.size in 1..4 && cleaned.length <= 35 &&
+                                words.none { it.lowercase() in englishMessageWords }
+                        }
+                        val isGroupChat = whole.contains("members", ignoreCase = true) ||
+                            whole.contains("عضو") ||
+                            whole.contains("subscribers", ignoreCase = true)
+                        return words.size <= 3 && cleaned.length <= 25 &&
+                            persian >= 3 &&
+                            ((words.size == 1 && isGroupChat) ||
+                                words.none { it in commonPersianWords }) &&
+                            !cleaned.contains('؟') && !cleaned.contains('!') &&
+                            !cleaned.contains('،')
+                    }
+
+                    // متن ریپلای زیر اسم صاحبش می‌آید و جزو پیام آخر نیست:
+                    // یا بالای اسمش اسم فرستندهٔ پیام هست، یا اسمش همان اسم
+                    // چت است، یا متنش جای دیگری از صفحه تکرار شده، یا با
+                    // سه‌نقطه بریده شده است.
+                    fun isQuoteText(index: Int, cleaned: String): Boolean {
+                        val above = candidates.getOrNull(index - 1)
+                            ?.let { cleanedOf(it) } ?: return false
+                        val aboveWords = above.split(Regex("\\s+"))
+                            .filter { it.isNotEmpty() }
+                        val shortNameAbove = aboveWords.size <= 3 &&
+                            above.length <= 25 && !isTimeOnly(above) &&
+                            badWords.none { above.contains(it, ignoreCase = true) }
+                        if (!shortNameAbove) return false
+                        val aboveAbove = candidates.getOrNull(index - 2)
+                            ?.let { cleanedOf(it) }.orEmpty()
+                        val nameOverlap = above.split(Regex("\\s+"))
+                            .filter { it.length >= 3 }
+                            .any { cleanName.contains(it) }
+                        val duplicated = candidates
+                            .subList(0, maxOf(0, index - 1))
+                            .any { cleanedOf(it) == cleaned }
+                        return isSenderLike(aboveAbove) || nameOverlap ||
+                            duplicated || cleaned.endsWith("...") ||
+                            cleaned.endsWith("…")
+                    }
+
+                    for (index in candidates.indices.reversed()) {
+                        val line = candidates[index]
+                        if (line == nameLine) continue
+                        val cleaned = cleanedOf(line)
+                        // اسم بالای ریپلای پیام کوتاه نیست؛ خط بلند بعدی آن را لو می‌دهد.
+                        val next = candidates.getOrNull(index + 1).orEmpty()
+                        val quoteName = next.length >= 12 &&
+                            next.count { it in '؀'..'ۿ' } >= 8
+                        val shortClean = allowShort &&
+                            index >= candidates.size - 6 && !quoteName &&
+                            isShortClean(cleaned)
+                        if (!isLongClean(cleaned) && !shortClean) continue
+
+                        // پیام آخر ممکن است چند خط باشد؛ خط‌های تمیز بالای
+                        // خط آخر هم جزو همان پیام‌اند تا وقتی به اسم
+                        // فرستنده، ساعت پیام قبلی، متن ریپلای یا برچسب
+                        // صفحه برسیم. این‌طوری کل پیام ثبت می‌شود، نه فقط
+                        // خط آخرش، و پیام قبلی هم قاطی آن نمی‌شود.
+                        val collected = mutableListOf(cleaned)
+                        var aboveIndex = index - 1
+                        while (aboveIndex >= 0 && collected.size < 6) {
+                            val aboveRaw = candidates[aboveIndex]
+                            if (aboveRaw == nameLine) break
+                            val above = cleanedOf(aboveRaw)
+                            if (above.isEmpty() || isTimeOnly(above)) break
+                            if (badWords.any {
+                                    above.contains(it, ignoreCase = true)
+                                }) break
+                            if (above in uiLabels || above == cleanName) break
+                            if (isSenderLike(above)) break
+                            if (isQuoteText(aboveIndex, above)) break
+                            if (!isLongClean(above) && !isShortClean(above)) break
+                            if (collected.contains(above)) break
+                            collected.add(0, above)
+                            aboveIndex--
+                        }
+                        return collected.joinToString(" ") {
+                            fixShortMessageSpacing(it, lines)
                         }
                     }
                     return null
@@ -938,7 +1039,7 @@ object TextBrain {
                         kind = "چت",
                         value = "chat:" + cleanName.lowercase().filter { it.isLetterOrDigit() },
                         display = if (lastMessage.isNotEmpty()) {
-                            "آخرین پیام: " + lastMessage.take(60)
+                            "آخرین پیام: " + lastMessage.take(140)
                         } else {
                             cleanName
                         },
