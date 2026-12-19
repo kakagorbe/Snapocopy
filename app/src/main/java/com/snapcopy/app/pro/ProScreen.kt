@@ -22,6 +22,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -35,6 +36,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -254,6 +258,88 @@ private fun latinDigits(text: String): String = text.map { ch ->
 }.joinToString("")
 
 @Composable
+private fun ProPlanRow(
+    name: String,
+    per: String,
+    price: String,
+    pricePer: String,
+    badge: String?,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .then(
+                    if (selected) Modifier.shadow(
+                        10.dp, RoundedCornerShape(24.dp),
+                        ambientColor = Color(0xFF22C55E), spotColor = Color(0xFF22C55E)
+                    ) else Modifier
+                )
+                .background(
+                    if (selected) Color(0x2E22C55E) else Color(0x14FFFFFF),
+                    RoundedCornerShape(24.dp)
+                )
+                .border(
+                    if (selected) 2.dp else 1.5.dp,
+                    if (selected) Color(0xFF22C55E) else Color(0xFF155E75),
+                    RoundedCornerShape(24.dp)
+                )
+                .clip(RoundedCornerShape(24.dp))
+                .clickable { onClick() }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = name, fontFamily = Estedad, fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FB)
+                )
+                Text(
+                    text = per, fontFamily = Estedad, fontSize = 12.sp,
+                    color = Color(0xFFA9C2DA)
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = price, fontFamily = Estedad, fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FB),
+                    maxLines = 1
+                )
+                Text(
+                    text = pricePer, fontFamily = Estedad, fontSize = 11.sp,
+                    color = Color(0xFFA9C2DA), maxLines = 1
+                )
+            }
+        }
+        if (badge != null) {
+            Text(
+                text = badge, fontFamily = Estedad, fontSize = 11.sp,
+                fontWeight = FontWeight.Bold, color = Color.White,
+                modifier = Modifier.align(Alignment.TopStart)
+                    .padding(start = 14.dp)
+                    .offset(y = (-11).dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFFF59E0B), Color(0xFFF97316))
+                        ),
+                        RoundedCornerShape(99.dp)
+                    )
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+            )
+        }
+    }
+}
+
+/**
+ * اشتراک پرو، دقیقاً نمونهٔ تأییدشدهٔ ترکیب ۳+۶ سایت:
+ * هیروی تیره (سرمه‌ای و فیروزه‌ای، الماس، چیپ قابلیت‌ها، ردیف‌های شیشه‌ای)
+ * به شکل شیت از پایین روی صفحهٔ اصلی، با اسکریم و دستگیره.
+ * قیمت فقط روی کاشی‌هاست، نه روی دکمهٔ فعال‌سازی.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 fun ProScreen(
     records: List<RecordsDb.Record>,
     onClose: () -> Unit,
@@ -262,141 +348,206 @@ fun ProScreen(
 ) {
     val context = LocalContext.current
     var pro by remember { mutableStateOf(ProState.isPro(context)) }
-    val scrollState = rememberScrollState()
+    var lifetime by remember { mutableStateOf(true) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val chips = listOf(
+        "🔒 گاوصندوق", "خروجی Excel و PDF", "محو نامحدود",
+        "یادآور", "آمار خرج", "گزارش ماهانه",
+        "پوشه‌ی هوشمند", "پشتیبان‌گیری", "قفل برنامه"
+    )
 
     Box(
         modifier = Modifier.fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFF164E63), Color(0xFF0B1220)),
-                    center = Offset(900f, 0f), radius = 1400f
-                )
-            )
-            .statusBarsPadding()
-            .navigationBarsPadding()
+            .background(Color(0x6B061426))
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) { onClose() }
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize()
-                .widthIn(max = 560.dp)
-                .align(Alignment.TopCenter)
-                .verticalScroll(scrollState)
-                .padding(horizontal = 18.dp, vertical = 16.dp)
+        AnimatedVisibility(
+            visible = shown,
+            enter = slideInVertically(tween(320)) { it } + fadeIn(tween(320)),
+            modifier = Modifier.align(Alignment.BottomCenter)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
             ) {
-                Column {
-                    Text(
-                        text = "اشتراک پرو", fontFamily = Estedad, fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold, color = Color.White
-                    )
-                    Text(
-                        text = "همه امکانات کامل اسنپ‌کپی", fontFamily = Estedad,
-                        fontSize = 13.sp, color = Color(0xFFCBD5E1)
-                    )
-                }
-                Box(
-                    modifier = Modifier.size(54.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(
-                            color = Color(0xFFFACC15),
-                            radius = size.minDimension / 2f - 2.dp.toPx(),
-                            style = Stroke(
-                                width = 1.8.dp.toPx(),
-                                pathEffect = androidx.compose.ui.graphics.PathEffect
-                                    .dashPathEffect(floatArrayOf(8f, 7f))
+                val density = LocalDensity.current
+                val sheetWidthPx = with(density) { maxWidth.toPx() }
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = 760.dp)
+                        .shadow(
+                            24.dp, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                            ambientColor = Color(0xFF061426), spotColor = Color(0xFF061426)
+                        )
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(
+                            Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    0f to Color(0xFF123A5E),
+                                    0.55f to Color(0xFF0A1F3D),
+                                    1f to Color(0xFF061426)
+                                ),
+                                center = Offset(sheetWidthPx / 2f, 0f),
+                                radius = sheetWidthPx * 1.3f
                             )
                         )
-                    }
-                    Text(text = "◆", fontSize = 28.sp, color = Color(0xFFFACC15))
-                }
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = if (pro) "● پرو فعاله" else "○ پرو فعال نیست؛ محو اطلاعات روزی ۲ بار رایگانه",
-                fontFamily = Estedad, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                color = if (pro) Color(0xFF4ADE80) else Color(0xFFFBBF24)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "هر قابلیت تو جای درست خودش تو برنامه‌ست؛ اینجا فقط معرفی و فعال‌سازیه.",
-                fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8)
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-
-            proFeatures.chunked(2).forEach { rowFeatures ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) { }
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp)
+                        .padding(top = 12.dp, bottom = 18.dp)
+                        .navigationBarsPadding()
                 ) {
-                    rowFeatures.forEach { feature ->
-                        Column(
-                            modifier = Modifier.weight(1f)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0x3322D3EE), Color(0x1F22C55E))
-                                    ),
-                                    RoundedCornerShape(17.dp)
-                                )
-                                .border(1.dp, Color(0xFF0E7490), RoundedCornerShape(17.dp))
-                                .clip(RoundedCornerShape(17.dp))
-                                .padding(12.dp)
-                        ) {
-                            Text(
-                                text = feature.icon + " " + feature.title,
-                                fontFamily = Estedad, fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold, color = Color.White,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(18.dp)
+                            .clickable(
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() }
+                            ) { onClose() },
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Box(
+                            modifier = Modifier.width(46.dp).height(5.dp)
+                                .background(Color(0x47FFFFFF), RoundedCornerShape(4.dp))
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.size(64.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            val diamond = Path().apply {
+                                moveTo(w * 0.50f, h * 0.04f)
+                                lineTo(w * 0.92f, h * 0.38f)
+                                lineTo(w * 0.50f, h * 0.96f)
+                                lineTo(w * 0.08f, h * 0.38f)
+                                close()
+                            }
+                            drawPath(diamond, Color(0xFFFACC15))
+                            drawPath(
+                                diamond, Color(0xFFFDE68A),
+                                style = Stroke(width = 3f)
                             )
-                            Text(
-                                text = feature.subtitle, fontFamily = Estedad,
-                                fontSize = 12.sp, color = Color(0xFFCBD5E1), maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = (if (pro || feature.id == "redact") "◆ " else "🔒 ") +
-                                    feature.location,
-                                fontFamily = Estedad, fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (pro || feature.id == "redact") {
-                                    Color(0xFFFACC15)
-                                } else Color(0xFF94A3B8),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            val facets = Path().apply {
+                                moveTo(w * 0.08f, h * 0.38f)
+                                lineTo(w * 0.92f, h * 0.38f)
+                                moveTo(w * 0.50f, h * 0.04f)
+                                lineTo(w * 0.34f, h * 0.38f)
+                                lineTo(w * 0.50f, h * 0.96f)
+                                lineTo(w * 0.66f, h * 0.38f)
+                                lineTo(w * 0.50f, h * 0.04f)
+                            }
+                            drawPath(
+                                facets, Color(0xFF713F12),
+                                style = Stroke(width = 2.5f)
                             )
                         }
                     }
-                    if (rowFeatures.size == 1) Spacer(modifier = Modifier.weight(1f))
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            if (!pro) {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    ProButton("فعال کردن پرو") {
-                        // فعال‌سازی آزمایشی تا فاز هشتم و لایسنس واقعی؛
-                        // قیمت: ماهانه ۴۹٬۰۰۰ تومان، مادام‌العمر ۱۹۹٬۰۰۰ تومان.
-                        ProState.setPro(context, true)
-                        pro = true
-                        toast(context, "پرو فعال شد ◆")
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "اسکرین‌شات‌هات لایق پروئن", fontFamily = Estedad,
+                        fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                        color = Color(0xFFEAF2FB), textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "۱۵ قابلیت حرفه‌ای؛ همه آفلاین، همه روی گوشی خودت",
+                        fontFamily = Estedad, fontSize = 13.sp,
+                        color = Color(0xFFA9C2DA), textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(13.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            7.dp, Alignment.CenterHorizontally
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        chips.forEach { chip ->
+                            Text(
+                                text = chip, fontFamily = Estedad, fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FB),
+                                modifier = Modifier
+                                    .background(Color(0x17FFFFFF), RoundedCornerShape(99.dp))
+                                    .border(1.dp, Color(0xFF155E75), RoundedCornerShape(99.dp))
+                                    .padding(horizontal = 11.dp, vertical = 5.dp)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    ProPlanRow(
+                        name = "ماهانه",
+                        per = "انعطاف‌پذیر، لغو هر وقت",
+                        price = "۴۹٬۰۰۰",
+                        pricePer = "تومان / ماه",
+                        badge = null,
+                        selected = !lifetime
+                    ) { lifetime = false }
+                    Spacer(modifier = Modifier.height(11.dp))
+                    ProPlanRow(
+                        name = "مادام‌العمر ◆",
+                        per = "معادل ماهی فقط ۱۶٬۵۰۰ تومان تو سال اول",
+                        price = "۱۹۹٬۰۰۰",
+                        pricePer = "تومان، یک بار",
+                        badge = "به‌صرفه‌ترین",
+                        selected = lifetime
+                    ) { lifetime = true }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
+                            .shadow(
+                                14.dp, RoundedCornerShape(20.dp),
+                                ambientColor = Color(0xFF22C55E),
+                                spotColor = Color(0xFF22C55E)
+                            )
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF16A34A), Color(0xFF22C55E))
+                                ),
+                                RoundedCornerShape(20.dp)
+                            )
+                            .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable {
+                                if (pro) {
+                                    onClose()
+                                } else {
+                                    // فعال‌سازی آزمایشی تا فاز هشتم و لایسنس واقعی.
+                                    ProState.setPro(context, true)
+                                    pro = true
+                                    toast(context, "پرو فعال شد ◆")
+                                }
+                            }
+                            .padding(vertical = 15.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when {
+                                pro -> "پرو فعاله ◆"
+                                lifetime -> "مادام‌العمر رو فعال کن"
+                                else -> "فعال‌سازی ماهانه"
+                            },
+                            fontFamily = Estedad, fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold, color = Color.White
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(9.dp))
+                    Text(
+                        text = "بعداً هم از تنظیمات می‌تونی پرو بشی",
+                        fontFamily = Estedad, fontSize = 11.5.sp,
+                        color = Color(0xFF7E97B2), textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "ماهانه ۴۹٬۰۰۰ تومان · مادام‌العمر ۱۹۹٬۰۰۰ تومان",
-                    fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8),
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
-                )
-            }
-            TextButton(
-                onClick = onClose,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)
-            ) {
-                Text(text = "بستن", fontFamily = Estedad, color = Color(0xFF94A3B8))
             }
         }
     }
