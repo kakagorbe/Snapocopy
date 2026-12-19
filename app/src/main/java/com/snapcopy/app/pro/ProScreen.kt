@@ -17,6 +17,11 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -85,6 +90,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -258,7 +264,8 @@ private fun latinDigits(text: String): String = text.map { ch ->
 }.joinToString("")
 
 @Composable
-private fun ProPlanRow(
+private fun ProPlanTile(
+    modifier: Modifier,
     name: String,
     per: String,
     price: String,
@@ -267,60 +274,100 @@ private fun ProPlanRow(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Row(
+    val transition = rememberInfiniteTransition(label = "rotatingLightEdge")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rotatingLightAngle"
+    )
+    Box(modifier = modifier.padding(top = if (badge != null) 10.dp else 0.dp)) {
+        Column(
             modifier = Modifier.fillMaxWidth()
+                .heightIn(min = 132.dp)
+                .shadow(
+                    if (selected) 16.dp else 6.dp, RoundedCornerShape(22.dp),
+                    ambientColor = Color(0xFFF5C518), spotColor = Color(0xFFF5C518)
+                )
                 .background(
                     if (selected) Brush.verticalGradient(
-                        listOf(Color(0xFF14532D), Color(0xFF052E16))
+                        listOf(Color(0xFF2A2A2E), Color(0xFF101013), Color(0xFF05070C))
                     ) else Brush.verticalGradient(
-                        listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))
+                        listOf(Color(0xFF17171B), Color(0xFF0B0B0E))
                     ),
-                    RoundedCornerShape(24.dp)
+                    RoundedCornerShape(22.dp)
                 )
-                .border(
-                    if (selected) 2.dp else 1.5.dp,
-                    if (selected) Color(0xFF22C55E) else Color(0xFF155E75),
-                    RoundedCornerShape(24.dp)
-                )
-                .clip(RoundedCornerShape(24.dp))
+                .drawBehind {
+                    val stroke = if (selected) 2.2.dp.toPx() else 1.4.dp.toPx()
+                    drawRoundRect(
+                        brush = Brush.sweepGradient(
+                            colors = listOf(
+                                Color(0x00F5C518), Color(0xFFF5C518),
+                                Color(0xFFFFF3C4), Color(0x00F5C518),
+                                Color(0x66B8860B), Color(0x00F5C518)
+                            ),
+                            center = center
+                        ),
+                        topLeft = Offset(stroke / 2f, stroke / 2f),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx()),
+                        style = Stroke(
+                            width = stroke,
+                            pathEffect = PathEffect.dashPathEffect(
+                                floatArrayOf(110.dp.toPx(), 520.dp.toPx()),
+                                phase = -(angle / 360f) * 630.dp.toPx()
+                            )
+                        )
+                    )
+                    drawRoundRect(
+                        color = if (selected) Color(0x66F5C518) else Color(0x3355534A),
+                        topLeft = Offset(stroke / 2f, stroke / 2f),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx()),
+                        style = Stroke(width = stroke)
+                    )
+                }
+                .clip(RoundedCornerShape(22.dp))
                 .clickable { onClick() }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 10.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = name, fontFamily = Estedad, fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FB)
-                )
-                Text(
-                    text = per, fontFamily = Estedad, fontSize = 12.sp,
-                    color = Color(0xFFA9C2DA)
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = price, fontFamily = Estedad, fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FB),
-                    maxLines = 1
-                )
-                Text(
-                    text = pricePer, fontFamily = Estedad, fontSize = 11.sp,
-                    color = Color(0xFFA9C2DA), maxLines = 1
-                )
-            }
+            Text(
+                text = name, fontFamily = Estedad, fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) Color(0xFFF7D154) else Color(0xFFEAF2FB),
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = price, fontFamily = Estedad, fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) Color(0xFFF7D154) else Color.White,
+                textAlign = TextAlign.Center, maxLines = 1
+            )
+            Text(
+                text = pricePer, fontFamily = Estedad, fontSize = 11.5.sp,
+                color = Color(0xFFCBBD93), textAlign = TextAlign.Center, maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = per, fontFamily = Estedad, fontSize = 11.sp,
+                color = Color(0xFFA9C2DA), textAlign = TextAlign.Center
+            )
         }
         if (badge != null) {
             Text(
                 text = badge, fontFamily = Estedad, fontSize = 11.sp,
-                fontWeight = FontWeight.Bold, color = Color.White,
-                modifier = Modifier.align(Alignment.TopStart)
-                    .padding(start = 14.dp)
-                    .offset(y = (-11).dp)
+                fontWeight = FontWeight.Bold, color = Color(0xFF231A00),
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .offset(y = (-10).dp)
                     .background(
                         Brush.horizontalGradient(
-                            listOf(Color(0xFFF59E0B), Color(0xFFF97316))
+                            listOf(Color(0xFFB8860B), Color(0xFFF6D365))
                         ),
                         RoundedCornerShape(99.dp)
                     )
@@ -1365,48 +1412,58 @@ fun ProScreen(
                             }
                         )
                     } else {
-                        ProPlanRow(
-                            name = "ماهانه",
-                            per = "انعطاف‌پذیر، لغو هر وقت",
-                            price = "۴۹٬۰۰۰",
-                            pricePer = "تومان / ماه",
-                            badge = null,
-                            selected = !lifetime
-                        ) { lifetime = false }
-                        Spacer(modifier = Modifier.height(11.dp))
-                        ProPlanRow(
-                            name = "مادام‌العمر ◆",
-                            per = "معادل ماهی فقط ۱۶٬۵۰۰ تومان تو سال اول",
-                            price = "۱۹۹٬۰۰۰",
-                            pricePer = "تومان، یک بار",
-                            badge = "به‌صرفه‌ترین",
-                            selected = lifetime
-                        ) { lifetime = true }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            ProPlanTile(
+                                modifier = Modifier.weight(1f),
+                                name = "ماهانه",
+                                per = "انعطاف‌پذیر، لغو هر وقت",
+                                price = "۴۹٬۰۰۰",
+                                pricePer = "تومان / ماه",
+                                badge = null,
+                                selected = !lifetime
+                            ) { lifetime = false }
+                            ProPlanTile(
+                                modifier = Modifier.weight(1f),
+                                name = "مادام‌العمر ◆",
+                                per = "برای همیشه",
+                                price = "۱۹۹٬۰۰۰",
+                                pricePer = "تومان، یک بار",
+                                badge = "به‌صرفه‌ترین",
+                                selected = lifetime
+                            ) { lifetime = true }
+                        }
                         Spacer(modifier = Modifier.height(16.dp))
                         Box(
                             modifier = Modifier.fillMaxWidth()
                                 .shadow(
-                                    14.dp, RoundedCornerShape(20.dp),
-                                    ambientColor = Color(0xFF22C55E),
-                                    spotColor = Color(0xFF22C55E)
+                                    12.dp, RoundedCornerShape(99.dp),
+                                    ambientColor = Color(0xFFF5C518),
+                                    spotColor = Color(0xFFF5C518)
                                 )
                                 .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF16A34A), Color(0xFF22C55E))
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF1B1B1F), Color(0xFF0A0A0B),
+                                            Color(0xFF050506)
+                                        )
                                     ),
-                                    RoundedCornerShape(20.dp)
+                                    RoundedCornerShape(99.dp)
                                 )
-                                .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(20.dp))
-                                .clip(RoundedCornerShape(20.dp))
+                                .border(1.5.dp, Color(0xFFB8860B), RoundedCornerShape(99.dp))
+                                .clip(RoundedCornerShape(99.dp))
                                 .clickable { activateSelectedPlan() }
-                                .padding(vertical = 15.dp),
+                                .padding(vertical = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (lifetime) "مادام‌العمر رو فعال کن"
-                                    else "فعال‌سازی ماهانه",
-                                fontFamily = Estedad, fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold, color = Color.White
+                                text = if (lifetime) "◆ مادام‌العمر رو فعال کن"
+                                    else "◆ فعال‌سازی ماهانه",
+                                fontFamily = Estedad, fontSize = 16.5.sp,
+                                fontWeight = FontWeight.Bold, color = Color(0xFFF7D154)
                             )
                         }
                     }
