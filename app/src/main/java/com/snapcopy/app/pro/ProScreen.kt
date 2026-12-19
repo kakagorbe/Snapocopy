@@ -1963,7 +1963,10 @@ private fun RedactPanel(pro: Boolean, initialImageUri: String? = null) {
                 fontWeight = FontWeight.Bold, color = Color(0xFF4ADE80)
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.bringIntoViewRequester(saveRequester),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 ProButton("محو و ذخیره") { saveRedacted() }
                 ProButton("پاک کردن انتخاب", primary = false) { boxes = emptyList() }
             }
@@ -2055,14 +2058,6 @@ private fun RedactPanel(pro: Boolean, initialImageUri: String? = null) {
                     }
                 }
             }
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.bringIntoViewRequester(saveRequester),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            ProButton("محو و ذخیره") { saveRedacted() }
-            ProButton("پاک کردن انتخاب", primary = false) { boxes = emptyList() }
         }
     }
 }
