@@ -1801,7 +1801,8 @@ private fun HomeScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2023,7 +2024,7 @@ private fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(11.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2036,7 +2037,7 @@ private fun HomeScreen(
                     color = Color(0xFF67E8F9).copy(alpha = 0.5f),
                     shape = RoundedCornerShape(15.dp)
                 )
-                .padding(horizontal = 15.dp, vertical = 13.dp),
+                .padding(horizontal = 15.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Canvas(modifier = Modifier.size(20.dp)) {
@@ -2088,7 +2089,7 @@ private fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         // قابلیت‌های پرو صفحهٔ اصلی؛ قفل‌دار دیده می‌شوند و با پرو فعال
         // همان‌جا باز می‌شوند، بدون رفتن به صفحهٔ اشتراک پرو.
         Row(
@@ -2105,7 +2106,7 @@ private fun HomeScreen(
                 ProPlaceChip(label, proActive) { openProFeature(featureId) }
             }
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         // Compact category tiles (approved design): full-width همه, then 3 columns.
         val tileCategories = listOf(
             Triple("رسید", Color(0xFF4ADE80), "رسید بانکی"),
@@ -2131,7 +2132,7 @@ private fun HomeScreen(
                 )
                 .clip(RoundedCornerShape(16.dp))
                 .clickable { selectedCategory = "همه" }
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center
         ) {
             Row(
@@ -2154,7 +2155,7 @@ private fun HomeScreen(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(9.dp))
+        Spacer(modifier = Modifier.height(7.dp))
         tileCategories.chunked(3).forEach { rowTiles ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2173,19 +2174,19 @@ private fun HomeScreen(
                             )
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { selectedCategory = category }
-                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                            .padding(horizontal = 6.dp, vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(26.dp)
                                 .background(accent.copy(alpha = 0.14f), RoundedCornerShape(99.dp))
                                 .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(99.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             CategoryLineIcon(category, accent)
                         }
-                        Spacer(modifier = Modifier.height(5.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = label,
                             fontFamily = Estedad,
@@ -2204,10 +2205,10 @@ private fun HomeScreen(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(9.dp))
+            Spacer(modifier = Modifier.height(7.dp))
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -2223,21 +2224,21 @@ private fun HomeScreen(
                 openProFeature("export")
             }
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         if (visibleRecords.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 32.dp)
+                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp)
                 ) {
                     Box(
-                        modifier = Modifier.size(140.dp),
+                        modifier = Modifier.size(104.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -2277,7 +2278,7 @@ private fun HomeScreen(
                         )
                         Box(
                             modifier = Modifier
-                                .size(72.dp)
+                                .size(56.dp)
                                 .graphicsLayer { rotationZ = -4f }
                                 .shadow(18.dp, RoundedCornerShape(28.dp), clip = false)
                                 .clip(RoundedCornerShape(28.dp))
@@ -2289,7 +2290,7 @@ private fun HomeScreen(
                                 .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(28.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Canvas(modifier = Modifier.size(44.dp)) {
+                            Canvas(modifier = Modifier.size(36.dp)) {
                                 val s = size.minDimension / 40f
                                 val stroke = Stroke(
                                     width = 2.4f * s,
@@ -2312,7 +2313,7 @@ private fun HomeScreen(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = if (records.none { !it.vault }) {
                             "منتظر اولین شکارم"
@@ -2320,11 +2321,11 @@ private fun HomeScreen(
                             "هنوز چیزی اینجا نیست"
                         },
                         fontFamily = Estedad,
-                        fontSize = 19.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
                     Text(
                         text = if (records.none { !it.vault }) {
                             "یه اسکرین‌شات بگیر\nبقیه‌ش با من"
@@ -2333,12 +2334,12 @@ private fun HomeScreen(
                         },
                         fontFamily = Estedad,
                         fontSize = 13.sp,
-                        lineHeight = 22.sp,
+                        lineHeight = 19.sp,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
                     )
                     if (records.none { !it.vault }) {
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.horizontalScroll(rememberScrollState())
@@ -2366,10 +2367,7 @@ private fun HomeScreen(
             }
         } else {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 visibleRecords.forEach { record ->
