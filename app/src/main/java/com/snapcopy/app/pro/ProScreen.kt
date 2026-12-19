@@ -42,6 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
@@ -56,11 +57,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -69,6 +74,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.snapcopy.app.data.RecordsDb
@@ -1326,72 +1332,208 @@ private fun LockPanel() {
     }
 }
 
-// صفحه قفل برنامه؛ رمز یا قفل خود گوشی.
+// صفحه قفل برنامه؛ ظاهر تأییدشده: سرمه‌ای/فیروزه‌ای، دایره خط‌چین قفل بدون کادر بالا،
+// شماره‌های درشت انگلیسی روی کارت‌های گرد، و اثر انگشت خطی خاکستری که با ضربه روشن می‌شود.
 @Composable
 fun AppLockScreen(onUnlock: () -> Unit) {
     val context = LocalContext.current
     var pin by remember { mutableStateOf("") }
+    // اثر انگشت پیش‌فرض خاموش و خاکستری است؛ با یک ضربه روشن و قفل گوشی باز می‌شود.
+    var biometricActive by remember { mutableStateOf(false) }
     val deviceLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) onUnlock()
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            onUnlock()
+        } else {
+            biometricActive = false
+        }
     }
+
+    fun confirmPin() {
+        val prefs = ProState.prefs(context)
+        // نسخه‌های قبلی رمز قفل و خزانه یکی بود؛ همان هم پذیرفته می‌شود.
+        val saved = prefs.getString("app_lock_pin_hash", null)
+            ?: prefs.getString("vault_pin_hash", "")
+        if (pin.length >= 4 && saved == VaultCrypto.hashPin(pin)) {
+            onUnlock()
+        } else {
+            toast(context, "رمز اشتباهه")
+            pin = ""
+        }
+    }
+
     Box(
         modifier = Modifier.fillMaxSize()
             .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFF164E63), Color(0xFF0B1220)),
-                    center = Offset(900f, 0f), radius = 1400f
+                Brush.verticalGradient(
+                    listOf(Color(0xFF0C1524), Color(0xFF0B1220))
                 )
             )
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(24.dp),
+            .navigationBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = "🔒", fontSize = 44.sp)
+            // دایره خط‌چین قفل، بدون هیچ کادری دور بخش بالا.
+            Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val dash = size.minDimension * 0.09f
+                    drawCircle(
+                        color = Color(0xFF22D3EE),
+                        radius = size.minDimension / 2f - 3f,
+                        style = Stroke(
+                            width = size.minDimension * 0.028f,
+                            pathEffect = PathEffect.dashPathEffect(
+                                floatArrayOf(dash, dash * 0.75f)
+                            )
+                        )
+                    )
+                }
+                Text(text = "🔒", fontSize = 34.sp)
+            }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "اسنپ‌کپی قفله", fontFamily = Estedad, fontSize = 22.sp,
-                fontWeight = FontWeight.Bold, color = Color.White
+                text = "اسنپ‌کپی قفله", fontFamily = Estedad, fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold, color = Color.White
             )
-            Spacer(modifier = Modifier.height(18.dp))
-            ProField(pin, "رمز رو بزن", numeric = true, password = true) {
-                pin = it.filter { ch -> ch.isDigit() }.take(8)
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            ProButton("باز کردن") {
-                val prefs = ProState.prefs(context)
-                // نسخه‌های قبلی رمز قفل و خزانه یکی بود؛ همان هم پذیرفته می‌شود.
-                val saved = prefs.getString("app_lock_pin_hash", null)
-                    ?: prefs.getString("vault_pin_hash", "")
-                if (pin.length >= 4 && saved == VaultCrypto.hashPin(pin)) {
-                    onUnlock()
-                } else {
-                    toast(context, "رمز اشتباهه")
-                    pin = ""
-                }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            ProButton("اثر انگشت / قفل گوشی", primary = false) {
-                try {
-                    val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE)
-                        as KeyguardManager
-                    val intent = keyguard.createConfirmDeviceCredentialIntent(
-                        "باز کردن اسنپ‌کپی", "با قفل گوشی بازش کن"
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "رمز رو بزن یا روی اثر انگشت بزن",
+                fontFamily = Estedad, fontSize = 15.sp, color = Color(0xFFCBD5E1)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val dotCount = maxOf(4, pin.length)
+                repeat(dotCount) { index ->
+                    Text(
+                        text = if (index < pin.length) "●" else "○",
+                        fontSize = 28.sp,
+                        color = if (index < pin.length) Color(0xFF67E8F9)
+                        else Color(0xFF2A4A5E)
                     )
-                    if (intent != null) {
-                        deviceLauncher.launch(intent)
-                    } else {
-                        toast(context, "قفل گوشی فعال نیست")
-                    }
-                } catch (e: Exception) {
-                    toast(context, "قفل گوشی باز نشد")
                 }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            // صفحه‌کلید عددی خود برنامه با رقم‌های درشت انگلیسی، چپ‌به‌راست.
+            val keyRows = listOf(
+                listOf("1", "2", "3"),
+                listOf("4", "5", "6"),
+                listOf("7", "8", "9"),
+                listOf("⌫", "0", "✓")
+            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                keyRows.forEach { rowKeys ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        rowKeys.forEach { key ->
+                            Box(
+                                modifier = Modifier.weight(1f).height(68.dp)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                Color(0xFF164E63), Color(0xFF0B1220)
+                                            ),
+                                            center = Offset(60f, 40f), radius = 260f
+                                        ),
+                                        RoundedCornerShape(24.dp)
+                                    )
+                                    .border(2.dp, Color(0xFF22D3EE), RoundedCornerShape(24.dp))
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .clickable {
+                                        when (key) {
+                                            "⌫" -> pin = pin.dropLast(1)
+                                            "✓" -> confirmPin()
+                                            else -> if (pin.length < 8) pin += key
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = key, fontFamily = Estedad, fontSize = 26.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (key == "✓") Color(0xFF4ADE80) else Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            // اثر انگشت خطی؛ خاکستری و خاموش تا وقتی رویش زده شود.
+            Column(
+                modifier = Modifier.clip(RoundedCornerShape(24.dp))
+                    .clickable {
+                        if (!biometricActive) {
+                            biometricActive = true
+                            try {
+                                val keyguard = context.getSystemService(
+                                    Context.KEYGUARD_SERVICE
+                                ) as KeyguardManager
+                                val intent = keyguard.createConfirmDeviceCredentialIntent(
+                                    "باز کردن اسنپ‌کپی", "با قفل گوشی بازش کن"
+                                )
+                                if (intent != null) {
+                                    deviceLauncher.launch(intent)
+                                } else {
+                                    biometricActive = false
+                                    toast(context, "قفل گوشی فعال نیست")
+                                }
+                            } catch (e: Exception) {
+                                biometricActive = false
+                                toast(context, "قفل گوشی باز نشد")
+                            }
+                        }
+                    }
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val fingerColor = if (biometricActive) Color(0xFF4ADE80)
+                else Color(0xFF64748B)
+                Canvas(modifier = Modifier.width(82.dp).height(98.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val stroke = Stroke(width = w * 0.05f, cap = StrokeCap.Round)
+                    // هر ردیف: فاصله از چپ، بالای قوس، پایین سمت چپ، پایین سمت راست.
+                    val ridges = listOf(
+                        floatArrayOf(0.05f, 0.04f, 0.48f, 0.62f),
+                        floatArrayOf(0.19f, 0.16f, 0.62f, 0.78f),
+                        floatArrayOf(0.33f, 0.30f, 0.76f, 0.92f),
+                        floatArrayOf(0.435f, 0.42f, 0.86f, 0.98f)
+                    )
+                    ridges.forEach { ridge ->
+                        val left = w * ridge[0]
+                        val right = w - left
+                        val top = h * ridge[1]
+                        val centerY = top + (right - left) / 2f
+                        val path = Path().apply {
+                            moveTo(left, h * ridge[2])
+                            lineTo(left, centerY)
+                            arcTo(
+                                rect = androidx.compose.ui.geometry.Rect(
+                                    left, top, right, top + (right - left)
+                                ),
+                                startAngleDegrees = 180f,
+                                sweepAngleDegrees = 180f,
+                                forceMoveTo = false
+                            )
+                            lineTo(right, h * ridge[3])
+                        }
+                        drawPath(path = path, color = fingerColor, style = stroke)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (biometricActive) "انگشتت رو بذار" else "بزن روش تا روشن بشه",
+                    fontFamily = Estedad, fontSize = 13.sp,
+                    color = if (biometricActive) Color(0xFF4ADE80) else Color(0xFF94A3B8)
+                )
             }
         }
     }
