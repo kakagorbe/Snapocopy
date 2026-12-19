@@ -17,6 +17,12 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -86,6 +92,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -338,6 +345,36 @@ private data class ProChipInfo(
     val usage: String
 )
 
+@Composable
+private fun ProFloatingChip(chip: ProChipInfo, index: Int, onClick: () -> Unit) {
+    val transition = rememberInfiniteTransition(label = "chipFloat$index")
+    val floatY by transition.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 1500 + (index % 5) * 160,
+                easing = FastOutSlowInEasing
+            ),
+            repeatMode = RepeatMode.Reverse,
+            initialStartOffset = StartOffset(index * 170)
+        ),
+        label = "chipFloatY$index"
+    )
+    Text(
+        text = chip.label, fontFamily = Estedad, fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FB),
+        maxLines = 1,
+        modifier = Modifier
+            .graphicsLayer { translationY = floatY }
+            .clip(RoundedCornerShape(99.dp))
+            .background(Color(0x1F22D3EE), RoundedCornerShape(99.dp))
+            .border(1.dp, Color(0xFF0E7490), RoundedCornerShape(99.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 9.dp, vertical = 4.dp)
+    )
+}
+
 /**
  * اشتراک پرو، دقیقاً نمونهٔ تأییدشدهٔ ترکیب ۳+۶ سایت:
  * هیروی تیره (سرمه‌ای و فیروزه‌ای، الماس، چیپ قابلیت‌ها، ردیف‌های شیشه‌ای)
@@ -385,7 +422,25 @@ fun ProScreen(
             "استفاده: تنظیمات، «پشتیبان‌گیری» رو بزن"),
         ProChipInfo("قفل برنامه", "🔒", "قفل برنامه",
             "ورود به اسنپ‌کپی با رمز یا اثر انگشت و قفل گوشی انجام می‌شه.",
-            "استفاده: تنظیمات، «قفل برنامه» رو بزن")
+            "استفاده: تنظیمات، «قفل برنامه» رو بزن"),
+        ProChipInfo("یادداشت و برچسب", "🏷️", "یادداشت و برچسب",
+            "برای هر رکورد یادداشت و برچسب می‌ذاری تا سریع‌تر پیداش کنی.",
+            "استفاده: روی هر رکورد، «برچسب» رو بزن"),
+        ProChipInfo("جستجوی پیشرفته", "⌕", "جستجوی پیشرفته",
+            "بر اساس متن، دسته، زمان و بازه مبلغ دقیق جستجو می‌کنی.",
+            "استفاده: صفحه اصلی، «جستجوی پیشرفته» رو بزن"),
+        ProChipInfo("حذف خودکار", "🧹", "حذف خودکار",
+            "اسکرین‌شات اصلی سر وقت از گالری پاک می‌شه و رکوردش می‌مونه.",
+            "استفاده: تنظیمات یا روی هر رکورد، «حذف از گالری» رو بزن"),
+        ProChipInfo("اشتراک تمیز", "✦", "اشتراک تمیز",
+            "وسط شماره‌های بلند رو می‌پوشونه تا امن‌تر بفرستیش.",
+            "استفاده: روی هر رکورد، «اشتراک تمیز» رو بزن"),
+        ProChipInfo("کپی مخاطب", "👤", "کپی مخاطب",
+            "اسم و شماره رو با هم کپی می‌کنی یا مستقیم به مخاطب‌ها اضافه می‌کنی.",
+            "استفاده: روی هر رکورد، «کپی مخاطب» رو بزن"),
+        ProChipInfo("خاطره امروز", "🗓️", "خاطره امروز",
+            "رکوردهای همین روز در سال‌های قبل رو نشونت می‌ده.",
+            "استفاده: صفحه اصلی، «خاطره امروز» رو بزن")
     )
     var info by remember { mutableStateOf<ProChipInfo?>(null) }
 
@@ -498,23 +553,14 @@ fun ProScreen(
                     )
                     Spacer(modifier = Modifier.height(13.dp))
                     FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(
-                            7.dp, Alignment.CenterHorizontally
+                            6.dp, Alignment.CenterHorizontally
                         ),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        chips.forEach { chip ->
-                            Text(
-                                text = chip.label, fontFamily = Estedad, fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FB),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(Color(0x17FFFFFF), RoundedCornerShape(99.dp))
-                                    .border(1.dp, Color(0xFF155E75), RoundedCornerShape(99.dp))
-                                    .clickable { info = chip }
-                                    .padding(horizontal = 11.dp, vertical = 5.dp)
-                            )
+                        chips.forEachIndexed { index, chip ->
+                            ProFloatingChip(chip, index) { info = chip }
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
