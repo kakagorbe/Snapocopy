@@ -680,12 +680,12 @@ private fun ProPillButton(
                 if (gold) Brush.horizontalGradient(
                     listOf(Color(0xFFB8860B), Color(0xFFF6D365))
                 ) else Brush.horizontalGradient(
-                    listOf(Color(0xFF16A34A), Color(0xFF22C55E))
+                    listOf(Color(0xFF101013), Color(0xFF101013))
                 )
             )
             .border(
-                1.dp,
-                if (gold) Color(0xFFF6D365) else Color(0xFF86EFAC),
+                1.5.dp,
+                Color(0xFFF6D365),
                 RoundedCornerShape(99.dp)
             )
             .clickable { onClick() }
@@ -694,8 +694,8 @@ private fun ProPillButton(
     ) {
         Text(
             text = text, fontFamily = Estedad, fontSize = 14.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (gold) Color(0xFF231A00) else Color.White,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (gold) Color(0xFF231A00) else Color(0xFFF7D154),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
         )
@@ -708,16 +708,24 @@ private fun ProToggle(on: Boolean, onClick: () -> Unit) {
         modifier = Modifier.width(48.dp).height(28.dp)
             .clip(RoundedCornerShape(99.dp))
             .background(
-                if (on) Color(0xFF22C55E) else Color(0xFF475569),
+                if (on) Brush.horizontalGradient(
+                    listOf(Color(0xFFB8860B), Color(0xFFF6D365))
+                ) else Brush.horizontalGradient(
+                    listOf(Color(0xFF475569), Color(0xFF475569))
+                ),
                 RoundedCornerShape(99.dp)
             )
+            .border(1.dp, Color(0x66F6D365), RoundedCornerShape(99.dp))
             .clickable { onClick() }
             .padding(3.dp),
         contentAlignment = if (on) Alignment.CenterStart else Alignment.CenterEnd
     ) {
         Box(
             modifier = Modifier.size(22.dp)
-                .background(Color.White, RoundedCornerShape(99.dp))
+                .background(
+                    if (on) Color(0xFF231A00) else Color.White,
+                    RoundedCornerShape(99.dp)
+                )
         )
     }
 }
@@ -742,12 +750,12 @@ private fun ProManageRow(
         Box(
             modifier = Modifier.size(40.dp)
                 .background(
-                    if (danger) Color(0x26F87171) else Color(0x1F22D3EE),
+                    if (danger) Color(0x26F87171) else Color(0x1AF6D365),
                     RoundedCornerShape(14.dp)
                 )
                 .border(
                     1.dp,
-                    if (danger) Color(0x66F87171) else Color(0xFF155E75),
+                    if (danger) Color(0x66F87171) else Color(0x66F6D365),
                     RoundedCornerShape(14.dp)
                 ),
             contentAlignment = Alignment.Center
@@ -757,12 +765,13 @@ private fun ProManageRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title, fontFamily = Estedad, fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (danger) Color(0xFFFCA5A5) else Color(0xFFEAF2FB)
+                fontWeight = FontWeight.ExtraBold,
+                color = if (danger) Color(0xFFFDA4AF) else Color.White
             )
             Text(
                 text = subtitle, fontFamily = Estedad, fontSize = 12.sp,
-                color = Color(0xFFA9C2DA), lineHeight = 20.sp
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFCBBD93), lineHeight = 20.sp
             )
         }
         trailing()
@@ -771,10 +780,12 @@ private fun ProManageRow(
 
 @Composable
 private fun ProManageDialog(
+    icon: String,
     title: String,
     body: String,
     confirmText: String?,
     danger: Boolean = false,
+    matteConfirm: Boolean = false,
     onConfirm: () -> Unit,
     onClose: () -> Unit,
     content: @Composable () -> Unit = {}
@@ -784,24 +795,31 @@ private fun ProManageDialog(
             modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF155E75), Color(0xFF0C1524))
+                    Brush.radialGradient(
+                        listOf(
+                            Color(0xFF3A2A05), Color(0xFF0D0D10),
+                            Color(0xFF05070C)
+                        )
                     )
                 )
-                .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(28.dp))
+                .border(2.dp, Color(0xFFF6D365), RoundedCornerShape(28.dp))
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Text(text = icon, fontSize = 30.sp)
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = title, fontFamily = Estedad, fontSize = 19.sp,
-                fontWeight = FontWeight.Bold, color = Color.White,
+                text = title, fontFamily = Estedad, fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (danger) Color(0xFFFDA4AF) else Color(0xFFF7D154),
                 textAlign = TextAlign.Center
             )
             if (body.isNotBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = body, fontFamily = Estedad, fontSize = 13.5.sp,
-                    color = Color(0xFFE2E8F0), textAlign = TextAlign.Center,
+                    text = body, fontFamily = Estedad, fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White, textAlign = TextAlign.Center,
                     lineHeight = 24.sp
                 )
             }
@@ -810,18 +828,24 @@ private fun ProManageDialog(
                 Spacer(modifier = Modifier.height(16.dp))
                 Box(
                     modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(99.dp))
                         .background(
-                            if (danger) Brush.horizontalGradient(
-                                listOf(Color(0xFFDC2626), Color(0xFFEF4444))
-                            ) else Brush.horizontalGradient(
-                                listOf(Color(0xFF16A34A), Color(0xFF22C55E))
-                            )
+                            when {
+                                danger -> Brush.horizontalGradient(
+                                    listOf(Color(0xFF1A0505), Color(0xFF1A0505))
+                                )
+                                matteConfirm -> Brush.horizontalGradient(
+                                    listOf(Color(0xFF101013), Color(0xFF101013))
+                                )
+                                else -> Brush.horizontalGradient(
+                                    listOf(Color(0xFFB8860B), Color(0xFFF6D365))
+                                )
+                            }
                         )
                         .border(
-                            1.dp,
-                            if (danger) Color(0xFFFCA5A5) else Color(0xFF86EFAC),
-                            RoundedCornerShape(18.dp)
+                            1.5.dp,
+                            if (danger) Color(0xFFFDA4AF) else Color(0xFFF6D365),
+                            RoundedCornerShape(99.dp)
                         )
                         .clickable { onConfirm() }
                         .padding(vertical = 13.dp),
@@ -829,15 +853,19 @@ private fun ProManageDialog(
                 ) {
                     Text(
                         text = confirmText, fontFamily = Estedad,
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                        color = when {
+                            danger -> Color(0xFFFDA4AF)
+                            matteConfirm -> Color(0xFFF7D154)
+                            else -> Color(0xFF231A00)
+                        }
                     )
                 }
             }
             Spacer(modifier = Modifier.height(11.dp))
             Text(
-                text = "بستن", fontFamily = Estedad, fontSize = 13.sp,
-                color = Color(0xFF94A3B8),
+                text = "بستن", fontFamily = Estedad, fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold, color = Color(0xFF94A3B8),
                 modifier = Modifier.clip(RoundedCornerShape(99.dp))
                     .clickable { onClose() }
                     .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -902,33 +930,33 @@ private fun SubscriptionManagement(
     // ردیف پلن و قیمت نمونهٔ ۳.
     Row(
         modifier = Modifier.fillMaxWidth()
-            .background(Color(0x14FFFFFF), RoundedCornerShape(20.dp))
-            .border(1.5.dp, Color(0xFF155E75), RoundedCornerShape(20.dp))
+            .background(Color(0x0DFFFFFF), RoundedCornerShape(22.dp))
+            .border(1.5.dp, Color(0xFFB8860B), RoundedCornerShape(22.dp))
             .padding(horizontal = 16.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
             Text(
-                text = "پلن", fontFamily = Estedad, fontSize = 12.sp,
-                color = Color(0xFFA9C2DA)
+                text = "پلن", fontFamily = Estedad, fontSize = 12.5.sp,
+                color = Color(0xFFCBBD93)
             )
             Text(
                 text = if (lifetime) "مادام‌العمر ◆" else "ماهانه",
                 fontFamily = Estedad, fontSize = 15.sp,
-                fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FB)
+                fontWeight = FontWeight.ExtraBold, color = Color.White
             )
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = "قیمت", fontFamily = Estedad, fontSize = 12.sp,
-                color = Color(0xFFA9C2DA)
+                text = "قیمت", fontFamily = Estedad, fontSize = 12.5.sp,
+                color = Color(0xFFCBBD93)
             )
             Text(
                 text = if (lifetime) "۱۹۹٬۰۰۰ تومان، یک‌بار"
                     else "۴۹٬۰۰۰ تومان / ماه",
                 fontFamily = Estedad, fontSize = 15.sp,
-                fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FB)
+                fontWeight = FontWeight.ExtraBold, color = Color(0xFFF7D154)
             )
         }
     }
@@ -936,8 +964,8 @@ private fun SubscriptionManagement(
     // لیست مدیریت زیر کارت.
     Column(
         modifier = Modifier.fillMaxWidth()
-            .background(Color(0x0FFFFFFF), RoundedCornerShape(24.dp))
-            .border(1.5.dp, Color(0xFF155E75), RoundedCornerShape(24.dp))
+            .background(Color(0x0DFFFFFF), RoundedCornerShape(24.dp))
+            .border(1.5.dp, Color(0xFFB8860B), RoundedCornerShape(24.dp))
             .padding(vertical = 6.dp)
     ) {
         if (!lifetime && !expired) {
@@ -952,7 +980,7 @@ private fun SubscriptionManagement(
             Box(
                 modifier = Modifier.fillMaxWidth().height(1.dp)
                     .padding(horizontal = 14.dp)
-                    .background(Color(0x1FFFFFFF))
+                    .background(Color(0x40F6D365))
             )
             ProManageRow(
                 icon = "↻",
@@ -966,7 +994,7 @@ private fun SubscriptionManagement(
             Box(
                 modifier = Modifier.fillMaxWidth().height(1.dp)
                     .padding(horizontal = 14.dp)
-                    .background(Color(0x1FFFFFFF))
+                    .background(Color(0x40F6D365))
             )
         }
         ProManageRow(
@@ -976,14 +1004,14 @@ private fun SubscriptionManagement(
             trailing = {
                 Text(
                     text = "‹", fontFamily = Estedad, fontSize = 20.sp,
-                    color = Color(0xFF94A3B8)
+                    color = Color(0xFFF7D154)
                 )
             }
         ) { dialog = "history" }
         Box(
             modifier = Modifier.fillMaxWidth().height(1.dp)
                 .padding(horizontal = 14.dp)
-                .background(Color(0x1FFFFFFF))
+                .background(Color(0x40F6D365))
         )
         ProManageRow(
             icon = "♻️",
@@ -992,7 +1020,7 @@ private fun SubscriptionManagement(
             trailing = {
                 Text(
                     text = "‹", fontFamily = Estedad, fontSize = 20.sp,
-                    color = Color(0xFF94A3B8)
+                    color = Color(0xFFF7D154)
                 )
             }
         ) {
@@ -1003,7 +1031,7 @@ private fun SubscriptionManagement(
             Box(
                 modifier = Modifier.fillMaxWidth().height(1.dp)
                     .padding(horizontal = 14.dp)
-                    .background(Color(0x1FFFFFFF))
+                    .background(Color(0x40F6D365))
             )
             ProManageRow(
                 icon = "✕",
@@ -1024,6 +1052,7 @@ private fun SubscriptionManagement(
 
     when (dialog) {
         "renew" -> ProManageDialog(
+            icon = "↻",
             title = if (expired) "فعال‌سازی ماهانه" else "تمدید ماهانه",
             body = if (expired)
                 "۴۹٬۰۰۰ تومان؛ از امروز ۳۰ روز فعال می‌شه و تا " +
@@ -1039,10 +1068,12 @@ private fun SubscriptionManagement(
             onClose = { dialog = null }
         )
         "upgrade" -> ProManageDialog(
+            icon = "◆",
             title = if (expired) "خرید مادام‌العمر" else "ارتقا به مادام‌العمر",
             body = "۱۹۹٬۰۰۰ تومان، یک‌بار؛ هر ۱۵ قابلیت پرو برای همیشه " +
                 "فعال می‌شن و دیگه تمدیدی در کار نیست.",
-            confirmText = if (expired) "خرید مادام‌العمر" else "ارتقا بده",
+            confirmText = if (expired) "◆ خرید مادام‌العمر" else "◆ ارتقا بده",
+            matteConfirm = true,
             onConfirm = {
                 dialog = null
                 onUpgrade()
@@ -1050,6 +1081,7 @@ private fun SubscriptionManagement(
             onClose = { dialog = null }
         )
         "cancel" -> ProManageDialog(
+            icon = "✕",
             title = "لغو تمدید خودکار",
             body = if (autoRenew)
                 "تمدید خودکار خاموش می‌شه؛ اشتراکت تا " + expiryText +
@@ -1066,6 +1098,7 @@ private fun SubscriptionManagement(
             onClose = { dialog = null }
         )
         "history" -> ProManageDialog(
+            icon = "🧾",
             title = "سابقه پرداخت",
             body = if (history.isEmpty()) "هنوز پرداختی ثبت نشده." else "",
             confirmText = null,
@@ -1090,7 +1123,7 @@ private fun SubscriptionManagement(
                                 Text(
                                     text = payment.title,
                                     fontFamily = Estedad, fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.ExtraBold,
                                     color = Color.White
                                 )
                                 Text(
@@ -1098,7 +1131,8 @@ private fun SubscriptionManagement(
                                         jalaliDateText(jalaliFromMillis(payment.at))
                                     else "—",
                                     fontFamily = Estedad, fontSize = 12.sp,
-                                    color = Color(0xFFA9C2DA)
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFCBBD93)
                                 )
                             }
                             Text(
@@ -1106,19 +1140,20 @@ private fun SubscriptionManagement(
                                     String.format(Locale.US, "%,d", payment.amount)
                                 ).replace(",", "٬") + " تومان",
                                 fontFamily = Estedad, fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFF5E7C1)
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFF7D154)
                             )
                         }
                         Box(
                             modifier = Modifier.fillMaxWidth().height(1.dp)
-                                .background(Color(0x1FFFFFFF))
+                                .background(Color(0x40F6D365))
                         )
                     }
                 }
             }
         }
         "restore" -> ProManageDialog(
+            icon = "♻️",
             title = "بازیابی خرید",
             body = when (restoreResult) {
                 "active" -> "خریدت پیدا شد و پرو فعاله ◆"
