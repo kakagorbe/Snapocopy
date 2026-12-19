@@ -330,6 +330,14 @@ private fun ProPlanRow(
     }
 }
 
+private data class ProChipInfo(
+    val label: String,
+    val icon: String,
+    val title: String,
+    val description: String,
+    val usage: String
+)
+
 /**
  * اشتراک پرو، دقیقاً نمونهٔ تأییدشدهٔ ترکیب ۳+۶ سایت:
  * هیروی تیره (سرمه‌ای و فیروزه‌ای، الماس، چیپ قابلیت‌ها، ردیف‌های شیشه‌ای)
@@ -349,11 +357,37 @@ fun ProScreen(
     var lifetime by remember { mutableStateOf(true) }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
+    // چیپ‌ها ظاهرشان عوض نمی‌شود؛ زدن هر کدام پاپ‌آپ توضیح وسط صفحه می‌آورد.
     val chips = listOf(
-        "🔒 گاوصندوق", "خروجی Excel و PDF", "محو نامحدود",
-        "یادآور", "آمار خرج", "گزارش ماهانه",
-        "پوشه‌ی هوشمند", "پشتیبان‌گیری", "قفل برنامه"
+        ProChipInfo("🔒 گاوصندوق", "🔐", "گاوصندوق",
+            "رکوردهای حساس قفل و از لیست و جستجو پنهان می‌شن؛ فقط با رمز خودت باز می‌شن.",
+            "استفاده: روی هر رکورد، «خزانه» رو بزن"),
+        ProChipInfo("خروجی Excel و PDF", "📄", "خروجی Excel و PDF",
+            "رکوردها رو دسته‌بندی‌شده خروجی می‌گیری؛ PDF می‌تونه عکس‌ها رو هم داشته باشه.",
+            "استفاده: بالای لیست، «Excel و PDF» رو بزن"),
+        ProChipInfo("محو نامحدود", "🫥", "محو نامحدود",
+            "بخش حساس عکس رو محو می‌کنی؛ رایگان روزی ۲ بار، با پرو نامحدود.",
+            "استفاده: روی عکس هر رکورد، «محو عکس» رو بزن"),
+        ProChipInfo("یادآور", "⏰", "یادآور",
+            "برای هر رکورد تاریخ و ساعت دلخواه می‌ذاری و سر وقت خبرت می‌کنه.",
+            "استفاده: روی هر رکورد، «یادآور» رو بزن"),
+        ProChipInfo("آمار خرج", "📊", "آمار خرج",
+            "جمع خرج ماه، میانگین و بانک پرخرج رو با نمودار نشون می‌ده.",
+            "استفاده: صفحه اصلی، «آمار خرج» رو بزن"),
+        ProChipInfo("گزارش ماهانه", "📈", "گزارش ماهانه",
+            "خلاصه کامل ماه رو می‌سازه و می‌تونی متنی یا PDF بفرستیش.",
+            "استفاده: صفحه اصلی، «گزارش ماهانه» رو بزن"),
+        ProChipInfo("پوشه‌ی هوشمند", "🗂️", "پوشه هوشمند",
+            "رکوردها خودکار بر اساس بانک، شخص، برنامه و برچسب دسته‌بندی می‌شن.",
+            "استفاده: صفحه اصلی، «پوشه هوشمند» رو بزن"),
+        ProChipInfo("پشتیبان‌گیری", "💾", "پشتیبان‌گیری",
+            "از همه رکوردها و تنظیمات فایل پشتیبان می‌سازی و هر وقت خواستی برمی‌گردونی.",
+            "استفاده: تنظیمات، «پشتیبان‌گیری» رو بزن"),
+        ProChipInfo("قفل برنامه", "🔒", "قفل برنامه",
+            "ورود به اسنپ‌کپی با رمز یا اثر انگشت و قفل گوشی انجام می‌شه.",
+            "استفاده: تنظیمات، «قفل برنامه» رو بزن")
     )
+    var info by remember { mutableStateOf<ProChipInfo?>(null) }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -472,11 +506,13 @@ fun ProScreen(
                     ) {
                         chips.forEach { chip ->
                             Text(
-                                text = chip, fontFamily = Estedad, fontSize = 12.5.sp,
+                                text = chip.label, fontFamily = Estedad, fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FB),
                                 modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
                                     .background(Color(0x17FFFFFF), RoundedCornerShape(99.dp))
                                     .border(1.dp, Color(0xFF155E75), RoundedCornerShape(99.dp))
+                                    .clickable { info = chip }
                                     .padding(horizontal = 11.dp, vertical = 5.dp)
                             )
                         }
@@ -544,6 +580,104 @@ fun ProScreen(
                         fontFamily = Estedad, fontSize = 11.5.sp,
                         color = Color(0xFF7E97B2), textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+        info?.let { chip ->
+            Box(
+                modifier = Modifier.fillMaxSize()
+                    .background(Color(0x8C061426))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { info = null }
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF155E75), Color(0xFF0C1524))
+                            )
+                        )
+                        .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(28.dp))
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) { }
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Canvas(modifier = Modifier.size(58.dp)) {
+                            drawCircle(
+                                color = Color(0xFF22D3EE),
+                                radius = size.minDimension / 2f - 2.dp.toPx(),
+                                style = Stroke(
+                                    width = 2.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(
+                                        floatArrayOf(7.dp.toPx(), 5.dp.toPx())
+                                    )
+                                )
+                            )
+                        }
+                        Text(text = chip.icon, fontSize = 26.sp)
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = chip.title, fontFamily = Estedad, fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold, color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(7.dp))
+                    Text(
+                        text = chip.description, fontFamily = Estedad, fontSize = 13.5.sp,
+                        color = Color(0xFFE2E8F0), textAlign = TextAlign.Center,
+                        lineHeight = 24.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = chip.usage, fontFamily = Estedad, fontSize = 12.5.sp,
+                        color = Color(0xFF67E8F9), textAlign = TextAlign.Center
+                    )
+                    if (!pro) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Box(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF16A34A), Color(0xFF22C55E))
+                                    )
+                                )
+                                .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(18.dp))
+                                .clickable {
+                                    // فعال‌سازی آزمایشی تا فاز هشتم و لایسنس واقعی.
+                                    ProState.setPro(context, true)
+                                    pro = true
+                                    info = null
+                                    toast(context, "پرو فعال شد ◆")
+                                }
+                                .padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "فعال‌سازی پرو", fontFamily = Estedad,
+                                fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(11.dp))
+                    Text(
+                        text = "بستن", fontFamily = Estedad, fontSize = 13.sp,
+                        color = Color(0xFF94A3B8),
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp))
+                            .clickable { info = null }
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                 }
             }
