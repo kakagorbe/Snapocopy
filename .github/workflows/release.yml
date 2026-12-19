@@ -3,6 +3,9 @@ name: Release Android
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   release:
     name: Build Release
@@ -63,3 +66,10 @@ jobs:
           name: SnapCopy-Release-AAB
           path: app/build/outputs/bundle/release/SnapCopy.aab
           if-no-files-found: error
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vc${{ github.run_number }}
+          name: SnapCopy vc${{ github.run_number }}
+          files: app/build/outputs/apk/release/SnapCopy.apk
