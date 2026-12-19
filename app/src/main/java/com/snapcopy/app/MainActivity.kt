@@ -2642,6 +2642,8 @@ private fun HomeScreen(
         Box(
             modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
                 .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { settingsOpen = false }.statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(top = 72.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
             contentAlignment = Alignment.TopCenter
         ) {

@@ -23,6 +23,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,13 +40,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -72,10 +78,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -910,6 +918,7 @@ private fun reminderWhenText(atMillis: Long): String {
 // انتخابگر تاریخ شمسی ایران و ساعت دلخواه؛ یادآور و حذف خودکار هر دو از
 // همین استفاده می‌کنند تا تقویم و ساعت در همه‌جا یکدست باشد.
 // وقت انتخاب‌شده با onChosenChange برمی‌گردد؛ ساعت نامعتبر یعنی null.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun JalaliDateTimePicker(
     initialMillis: Long,
@@ -943,6 +952,16 @@ private fun JalaliDateTimePicker(
                 )
             )
         )
+    }
+    // وقتی کیبورد باز می‌شود، ردیف ساعت و دقیقه خودش بالای کیبورد
+    // اسکرول می‌شود تا زیر کیبورد نماند؛ برای یادآور و حذف خودکار هر دو.
+    val timeBringIntoView = remember { BringIntoViewRequester() }
+    var timeFocused by remember { mutableStateOf(false) }
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(timeFocused, imeBottom) {
+        if (timeFocused && imeBottom > 0) {
+            timeBringIntoView.bringIntoView()
+        }
     }
     val hour = latinDigits(hourText).toIntOrNull()
     val minute = latinDigits(minuteText).toIntOrNull()
@@ -1062,7 +1081,9 @@ private fun JalaliDateTimePicker(
         }
         Spacer(modifier = Modifier.height(12.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth()
+                .bringIntoViewRequester(timeBringIntoView)
+                .onFocusEvent { timeFocused = it.hasFocus },
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -1121,7 +1142,10 @@ private fun JalaliReminderDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         Box(
             modifier = Modifier.fillMaxSize()
@@ -1131,6 +1155,7 @@ private fun JalaliReminderDialog(
                 ) { onDismiss() }
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 18.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -1694,7 +1719,10 @@ private fun JalaliAutoDeleteDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         Box(
             modifier = Modifier.fillMaxSize()
@@ -1704,6 +1732,7 @@ private fun JalaliAutoDeleteDialog(
                 ) { onDismiss() }
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 18.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center
         ) {
