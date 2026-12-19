@@ -50,7 +50,7 @@ jobs:
 
       - name: Rename outputs
         run: |
-          mv app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/SnapCopy.apk
+          mv app/build/outputs/apk/release/app-arm64-v8a-release.apk app/build/outputs/apk/release/SnapCopy.apk
           mv app/build/outputs/bundle/release/app-release.aab app/build/outputs/bundle/release/SnapCopy.aab
 
       - name: Upload Release APK
