@@ -1,4 +1,5 @@
 import java.io.File
+import java.util.Properties
 import java.net.URI
 import java.security.MessageDigest
 import org.gradle.api.DefaultTask
@@ -11,6 +12,28 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+
+// امضای انتشار از key.properties (کنار پروژه، بیرون از گیت) یا متغیرهای محیطی خوانده می‌شود.
+// هیچ رمز یا کلیدی در کد نیست. اگر هیچ‌کدام نباشد، بیلد انتشار بدون امضا ساخته می‌شود
+// تا R8 قابل تست باشد؛ نسخه نهایی فروشگاه حتماً باید با کلید انتشار امضا شود.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+fun signingValue(propertyName: String, envName: String): String? =
+    keystoreProperties.getProperty(propertyName)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(envName)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("storeFile", "SNAPCOPY_STORE_FILE")
+val releaseStorePassword = signingValue("storePassword", "SNAPCOPY_STORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "SNAPCOPY_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "SNAPCOPY_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword
+).all { !it.isNullOrBlank() }
 
 android {
     namespace = "com.snapcopy.app"
@@ -33,9 +56,33 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                val store = File(releaseStoreFile!!)
+                storeFile = if (store.isAbsolute) store else rootProject.file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                logger.warn(
+                    "SnapCopy: key.properties / SNAPCOPY_* env not set; " +
+                        "release build will be UNSIGNED (test only, not for stores)."
+                )
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -111,7 +158,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
+    debugImplementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     debugImplementation("androidx.compose.ui:ui-tooling")
 

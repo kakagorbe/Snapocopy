@@ -1,0 +1,7 @@
+# Copy this file to key.properties (never commit key.properties) and fill it in,
+# or set SNAPCOPY_STORE_FILE / SNAPCOPY_STORE_PASSWORD / SNAPCOPY_KEY_ALIAS /
+# SNAPCOPY_KEY_PASSWORD environment variables instead.
+storeFile=snapcopy-release.jks
+storePassword=
+keyAlias=snapcopy
+keyPassword=

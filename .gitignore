@@ -40,3 +40,15 @@ Thumbs.db
 # Snapshot sync metadata
 *.muse-github-snapshot-sync.json
 *.muse-github-snapshot-sync.json.tmp-*
+
+# Release signing / secrets (never commit)
+key.properties
+signing.properties
+*.p12
+*.pfx
+*.bin
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+.env
+.env.*
+!.env.example
