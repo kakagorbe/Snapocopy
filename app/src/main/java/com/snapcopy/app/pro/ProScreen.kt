@@ -17,12 +17,6 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -42,8 +36,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -93,7 +85,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -347,34 +338,93 @@ private data class ProChipInfo(
     val usage: String
 )
 
+/**
+ * کادر قابلیت‌ها، دقیقاً نمونهٔ «پنل لیست دو ستونه» سایت بر اساس نمونهٔ ۴
+ * طلایی لوکس: پنل یکپارچه با سربرگ طلایی و ردیف‌های دو ستونه با تیک ◆.
+ */
 @Composable
-private fun ProFloatingChip(chip: ProChipInfo, index: Int, onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "chipFloat$index")
-    val floatY by transition.animateFloat(
-        initialValue = -2.5f,
-        targetValue = 2.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 1500 + (index % 5) * 160,
-                easing = FastOutSlowInEasing
-            ),
-            repeatMode = RepeatMode.Reverse,
-            initialStartOffset = StartOffset(index * 170)
-        ),
-        label = "chipFloatY$index"
+private fun ProFeatureListPanel(
+    chips: List<ProChipInfo>,
+    proActive: Boolean,
+    onClick: (ProChipInfo) -> Unit
+) {
+    val names = listOf(
+        "گاوصندوق", "خروجی Excel و PDF", "محو نامحدود", "یادآور",
+        "آمار خرج", "گزارش ماهانه", "پوشه‌ی هوشمند", "پشتیبان‌گیری",
+        "قفل برنامه", "یادداشت و برچسب", "جستجوی پیشرفته", "حذف خودکار",
+        "اشتراک تمیز", "کپی مخاطب", "خاطره امروز"
     )
-    Text(
-        text = chip.label, fontFamily = Estedad, fontSize = 11.5.sp,
-        fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FB),
-        maxLines = 1,
-        modifier = Modifier
-            .graphicsLayer { translationY = floatY }
-            .clip(RoundedCornerShape(99.dp))
-            .background(Color(0x1F22D3EE), RoundedCornerShape(99.dp))
-            .border(1.dp, Color(0xFF0E7490), RoundedCornerShape(99.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 9.dp, vertical = 4.dp)
-    )
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xB8101014))
+            .border(1.5.dp, Color(0x80F5C518), RoundedCornerShape(22.dp))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0x38F5C518), Color(0x0DF5C518))
+                    )
+                )
+                .padding(horizontal = 16.dp, vertical = 11.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "◆ قابلیت‌های پرو", fontFamily = Estedad,
+                fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
+                color = Color(0xFFF7D154)
+            )
+            Text(
+                text = if (proActive) "۱۵ از ۱۵ فعال" else "۰ از ۱۵ فعال",
+                fontFamily = Estedad, fontSize = 12.sp,
+                fontWeight = FontWeight.Bold, color = Color(0xFFCBBD93)
+            )
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth().height(1.dp)
+                .background(Color(0x59F5C518))
+        )
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            chips.chunked(2).forEachIndexed { rowIndex, pair ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    pair.forEachIndexed { colIndex, chip ->
+                        Row(
+                            modifier = Modifier.weight(1f)
+                                .heightIn(min = 42.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onClick(chip) }
+                                .padding(horizontal = 9.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "◆", fontFamily = Estedad,
+                                fontSize = 12.sp, color = Color(0xFFF5C518)
+                            )
+                            Spacer(modifier = Modifier.width(7.dp))
+                            Text(
+                                text = names.getOrElse(rowIndex * 2 + colIndex) {
+                                    chip.title
+                                },
+                                fontFamily = Estedad, fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF5EFE0),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(1.dp)
+                        .background(Color(0x21F5C518))
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -1037,12 +1087,11 @@ private fun SubscriptionManagement(
 }
 
 /**
- * اشتراک پرو، دقیقاً نمونهٔ تأییدشدهٔ ترکیب ۳+۶ سایت:
- * هیروی تیره (سرمه‌ای و فیروزه‌ای، الماس، چیپ قابلیت‌ها، ردیف‌های شیشه‌ای)
- * به شکل شیت از پایین روی صفحهٔ اصلی، با اسکریم و دستگیره.
+ * اشتراک پرو، دقیقاً نمونهٔ ۴ سایت «طلایی لوکس» با کادر قابلیت‌های
+ * «پنل لیست دو ستونه»: مشکی و طلایی سرتاسری، الماس توی هالهٔ نور،
+ * پنل دو ستونه با سربرگ طلایی، به شکل شیت از پایین با اسکریم و دستگیره.
  * قیمت فقط روی کاشی‌هاست، نه روی دکمهٔ فعال‌سازی.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProScreen(
     records: List<RecordsDb.Record>,
@@ -1087,7 +1136,7 @@ fun ProScreen(
     }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
-    // چیپ‌ها ظاهرشان عوض نمی‌شود؛ زدن هر کدام پاپ‌آپ توضیح وسط صفحه می‌آورد.
+    // زدن هر ردیف پنل قابلیت‌ها پاپ‌آپ توضیح وسط صفحه می‌آورد.
     val chips = listOf(
         ProChipInfo("🔒 گاوصندوق", "🔐", "گاوصندوق",
             "رکوردهای حساس قفل و از لیست و جستجو پنهان می‌شن؛ فقط با رمز خودت باز می‌شن.",
@@ -1153,8 +1202,6 @@ fun ProScreen(
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
             ) {
-                val density = LocalDensity.current
-                val sheetWidthPx = with(density) { maxWidth.toPx() }
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .heightIn(max = 760.dp)
@@ -1164,22 +1211,24 @@ fun ProScreen(
                         )
                         .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                         .background(
-                            Brush.radialGradient(
+                            Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0f to Color(0xFF123A5E),
-                                    0.55f to Color(0xFF0A1F3D),
-                                    1f to Color(0xFF061426)
-                                ),
-                                center = Offset(sheetWidthPx / 2f, 0f),
-                                radius = sheetWidthPx * 1.3f
+                                    0f to Color(0xFF241A02),
+                                    0.42f to Color(0xFF0D0D10),
+                                    1f to Color(0xFF05070C)
+                                )
                             )
+                        )
+                        .border(
+                            1.5.dp, Color(0x8CF5C518),
+                            RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                         )
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() }
                         ) { }
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = 14.dp)
                         .padding(top = 12.dp, bottom = 18.dp)
                         .navigationBarsPadding()
                 ) {
@@ -1200,7 +1249,26 @@ fun ProScreen(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.size(64.dp)) {
+                      Box(
+                        modifier = Modifier.size(104.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(
+                                Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0f to Color(0x52F5C518),
+                                        0.68f to Color(0x0DF5C518),
+                                        0.72f to Color(0x00F5C518),
+                                        1f to Color(0x00F5C518)
+                                    )
+                                )
+                            )
+                            .border(
+                                1.dp, Color(0x66F5C518),
+                                RoundedCornerShape(99.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                      ) {
+                        Canvas(modifier = Modifier.size(62.dp)) {
                             val w = size.width
                             val h = size.height
                             val diamond = Path().apply {
@@ -1210,9 +1278,9 @@ fun ProScreen(
                                 lineTo(w * 0.08f, h * 0.38f)
                                 close()
                             }
-                            drawPath(diamond, Color(0xFFFACC15))
+                            drawPath(diamond, Color(0xFFF5C518))
                             drawPath(
-                                diamond, Color(0xFFFDE68A),
+                                diamond, Color(0xFF8A6100),
                                 style = Stroke(width = 3f)
                             )
                             val facets = Path().apply {
@@ -1225,37 +1293,28 @@ fun ProScreen(
                                 lineTo(w * 0.50f, h * 0.04f)
                             }
                             drawPath(
-                                facets, Color(0xFF713F12),
+                                facets, Color(0xFF8A6100),
                                 style = Stroke(width = 2.5f)
                             )
                         }
+                      }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "اسکرین‌شات‌هات لایق پروئن", fontFamily = Estedad,
-                        fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                        color = Color(0xFFEAF2FB), textAlign = TextAlign.Center,
+                        fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                        color = Color(0xFFF7D154), textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(3.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "۱۵ قابلیت حرفه‌ای؛ همه آفلاین، همه روی گوشی خودت",
-                        fontFamily = Estedad, fontSize = 13.sp,
-                        color = Color(0xFFA9C2DA), textAlign = TextAlign.Center,
+                        fontFamily = Estedad, fontSize = 12.5.sp,
+                        color = Color(0xFFCBBD93), textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(13.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            6.dp, Alignment.CenterHorizontally
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        chips.forEachIndexed { index, chip ->
-                            ProFloatingChip(chip, index) { info = chip }
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    ProFeatureListPanel(chips, pro) { info = it }
                     Spacer(modifier = Modifier.height(16.dp))
                     if (hasSubscription && !showPlans) {
                         SubscriptionManagement(
