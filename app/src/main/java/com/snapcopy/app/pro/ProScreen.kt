@@ -1,8 +1,6 @@
 package com.snapcopy.app.pro
 
-import android.app.DatePickerDialog
 import android.app.KeyguardManager
-import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -20,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +76,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.snapcopy.app.data.RecordsDb
 import com.snapcopy.app.ui.theme.Estedad
 import java.util.Calendar
@@ -390,7 +391,8 @@ fun ProFeaturePanel(
     focusValue: String? = null,
     initialImageUri: String? = null,
     onChanged: () -> Unit,
-    onApplyFilter: (String, String) -> Unit
+    onApplyFilter: (String, String) -> Unit,
+    onClose: () -> Unit = {}
 ) {
     val visible = records.filter { !it.vault }
     if (!pro && featureId != "redact") {
@@ -411,7 +413,7 @@ fun ProFeaturePanel(
         "folders" -> FoldersPanel(records, onApplyFilter)
         "stats" -> StatsPanel(records, monthly = false)
         "backup" -> BackupPanel(records, onChanged)
-        "autodelete" -> AutoDeletePanel()
+        "autodelete" -> AutoDeletePanel(onClose)
         "share" -> SharePanel(visible, focusValue)
         "contact" -> ContactPanel(visible, focusValue)
         "onthisday" -> OnThisDayPanel(records)
@@ -740,7 +742,116 @@ private fun faDigits(text: String): String {
         .joinToString("")
 }
 
-// متن خوانای وقت یادآور: امروز/فردا ساعت …، وگرنه تاریخ و ساعت کامل.
+// ---------- تاریخ شمسی (جلالی) ایران، بدون وابستگی تازه ----------
+// الگوریتم تبدیل میلادی <-> شمسی؛ با تاریخ‌های معلوم آزمایش شد:
+// 2024-03-20 = ۱ فروردین ۱۴۰۳، 2025-03-20 = ۳۰ اسفند ۱۴۰۳ (کبیسه)،
+// 2025-03-21 = ۱ فروردین ۱۴۰۴ و رفت‌وبرگشت روزانهٔ ۲۰۱۵ تا ۲۰۳۵ بدون خطا.
+private data class JalaliDate(val year: Int, val month: Int, val day: Int)
+
+private val jalaliMonthNames = listOf(
+    "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+    "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+)
+
+private data class JalCal(val leap: Int, val gregorianYear: Int, val marchDay: Int)
+
+private fun jalCal(jalaliYear: Int): JalCal {
+    val breaks = intArrayOf(
+        -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210,
+        1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178
+    )
+    val gregorianYear = jalaliYear + 621
+    var leapJalali = -14
+    var previousBreak = breaks[0]
+    var jump = 0
+    for (i in 1 until breaks.size) {
+        val currentBreak = breaks[i]
+        jump = currentBreak - previousBreak
+        if (jalaliYear < currentBreak) break
+        leapJalali += (jump / 33) * 8 + ((jump % 33) / 4)
+        previousBreak = currentBreak
+    }
+    var n = jalaliYear - previousBreak
+    leapJalali += (n / 33) * 8 + (((n % 33) + 3) / 4)
+    if (jump % 33 == 4 && jump - n == 4) leapJalali += 1
+    val leapGregorian = gregorianYear / 4 -
+        (((gregorianYear / 100) + 1) * 3) / 4 - 150
+    val marchDay = 20 + leapJalali - leapGregorian
+    if (jump - n < 6) n = n - jump + ((jump + 4) / 33) * 33
+    var leap = (((n + 1) % 33) - 1) % 4
+    if (leap == -1) leap = 4
+    return JalCal(leap, gregorianYear, marchDay)
+}
+
+private fun gregorianDayNumber(year: Int, month: Int, day: Int): Int {
+    var result = ((year + (month - 8) / 6 + 100100) * 1461) / 4 +
+        (153 * ((month + 9) % 12) + 2) / 5 + day - 34840408
+    result = result - (((year + 100100 + (month - 8) / 6) / 100) * 3) / 4 + 752
+    return result
+}
+
+private fun dayNumberToGregorian(dayNumber: Int): Triple<Int, Int, Int> {
+    var j = 4 * dayNumber + 139361631
+    j += (((4 * dayNumber + 183187720) / 146097) * 3) / 4 * 4 - 3908
+    val i = ((j % 1461) / 4) * 5 + 308
+    val day = ((i % 153) / 5) + 1
+    val month = ((i / 153) % 12) + 1
+    val year = j / 1461 - 100100 + (8 - month) / 6
+    return Triple(year, month, day)
+}
+
+private fun jalaliDayNumber(date: JalaliDate): Int {
+    val cal = jalCal(date.year)
+    return gregorianDayNumber(cal.gregorianYear, 3, cal.marchDay) +
+        (date.month - 1) * 31 - (date.month / 7) * (date.month - 7) + date.day - 1
+}
+
+private fun dayNumberToJalali(dayNumber: Int): JalaliDate {
+    val gregorianYear = dayNumberToGregorian(dayNumber).first
+    var jalaliYear = gregorianYear - 621
+    val cal = jalCal(jalaliYear)
+    var k = dayNumber - gregorianDayNumber(gregorianYear, 3, cal.marchDay)
+    if (k >= 0) {
+        if (k <= 185) return JalaliDate(jalaliYear, 1 + k / 31, (k % 31) + 1)
+        k -= 186
+    } else {
+        jalaliYear -= 1
+        k += 179
+        if (cal.leap == 1) k += 1
+    }
+    return JalaliDate(jalaliYear, 7 + k / 30, (k % 30) + 1)
+}
+
+private fun jalaliFromMillis(millis: Long): JalaliDate {
+    val cal = Calendar.getInstance().apply { timeInMillis = millis }
+    return dayNumberToJalali(
+        gregorianDayNumber(
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH)
+        )
+    )
+}
+
+private fun millisFromJalali(date: JalaliDate, hour: Int, minute: Int): Long {
+    val (year, month, day) = dayNumberToGregorian(jalaliDayNumber(date))
+    return Calendar.getInstance().apply {
+        clear()
+        set(year, month - 1, day, hour, minute, 0)
+    }.timeInMillis
+}
+
+private fun jalaliMonthLength(year: Int, month: Int): Int = when {
+    month <= 6 -> 31
+    month <= 11 -> 30
+    jalCal(year).leap == 0 -> 30
+    else -> 29
+}
+
+private fun jalaliDateText(date: JalaliDate): String =
+    faDigits("${date.day} ${jalaliMonthNames[date.month - 1]} ${date.year}")
+
+// متن خوانای وقت یادآور: امروز/فردا ساعت …، وگرنه تاریخ شمسی و ساعت کامل.
 private fun reminderWhenText(atMillis: Long): String {
     val cal = Calendar.getInstance().apply { timeInMillis = atMillis }
     val time = "%02d:%02d".format(
@@ -760,77 +871,296 @@ private fun reminderWhenText(atMillis: Long): String {
         (startOfDay(cal) - startOfDay(Calendar.getInstance())) /
             (24 * 3600_000.0)
     )
-    val date = "%04d/%02d/%02d".format(
-        cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1,
-        cal.get(Calendar.DAY_OF_MONTH)
-    )
     return faDigits(
         when (dayDiff) {
             0L -> "امروز ساعت $time"
             1L -> "فردا ساعت $time"
-            else -> "$date ساعت $time"
+            else -> jalaliDateText(jalaliFromMillis(atMillis)) + " ساعت $time"
         }
     )
 }
 
-// انتخاب تاریخ و ساعت دلخواه با تقویم و ساعت خود گوشی؛ اول تاریخ، بعد ساعت.
-private fun showCustomReminderPicker(
-    context: Context,
+// پاپ‌آپ وسط صفحه برای یادآور، با تقویم شمسی ایران و ساعت دلخواه.
+@Composable
+private fun JalaliReminderDialog(
     record: RecordsDb.Record,
+    onDismiss: () -> Unit,
     onChanged: () -> Unit
 ) {
-    val now = System.currentTimeMillis()
+    val context = LocalContext.current
+    val now = remember(record.value) { System.currentTimeMillis() }
     // شروع انتخاب از یادآور فعال فعلی، وگرنه یک ساعت دیگر.
-    val initial = Calendar.getInstance().apply {
-        timeInMillis = if (record.reminder > now) record.reminder else now + 3600_000L
+    val initialMillis = remember(record.value) {
+        if (record.reminder > now) record.reminder else now + 3600_000L
     }
-    val startOfToday = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    DatePickerDialog(
-        context,
-        { _, year, month, day ->
-            TimePickerDialog(
-                context,
-                { _, hour, minute ->
-                    val chosen = Calendar.getInstance().apply {
-                        clear()
-                        set(year, month, day, hour, minute, 0)
+    val initialDate = remember(record.value) { jalaliFromMillis(initialMillis) }
+    val today = remember(record.value) { jalaliFromMillis(now) }
+    val todayNumber = remember(record.value) { jalaliDayNumber(today) }
+    var viewYear by remember(record.value) { mutableStateOf(initialDate.year) }
+    var viewMonth by remember(record.value) { mutableStateOf(initialDate.month) }
+    var selected by remember(record.value) { mutableStateOf(initialDate) }
+    var hourText by remember(record.value) {
+        mutableStateOf(
+            faDigits(
+                "%02d".format(
+                    Calendar.getInstance().apply { timeInMillis = initialMillis }
+                        .get(Calendar.HOUR_OF_DAY)
+                )
+            )
+        )
+    }
+    var minuteText by remember(record.value) {
+        mutableStateOf(
+            faDigits(
+                "%02d".format(
+                    Calendar.getInstance().apply { timeInMillis = initialMillis }
+                        .get(Calendar.MINUTE)
+                )
+            )
+        )
+    }
+    val hour = latinDigits(hourText).toIntOrNull()
+    val minute = latinDigits(minuteText).toIntOrNull()
+    val monthLength = jalaliMonthLength(viewYear, viewMonth)
+    // ستون اول تقویم ایران شنبه است؛ شنبه در Calendar هفتمین روز است.
+    val firstWeekdayOffset = remember(viewYear, viewMonth) {
+        val (year, month, day) =
+            dayNumberToGregorian(jalaliDayNumber(JalaliDate(viewYear, viewMonth, 1)))
+        val cal = Calendar.getInstance().apply {
+            clear()
+            set(year, month - 1, day)
+        }
+        cal.get(Calendar.DAY_OF_WEEK) % 7
+    }
+    val cells: List<Int?> =
+        List(firstWeekdayOffset) { null } + (1..monthLength).toList()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) { onDismiss() }
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 430.dp)
+                    .heightIn(max = 720.dp)
+                    .shadow(
+                        28.dp, RoundedCornerShape(26.dp),
+                        ambientColor = Color(0xFF22D3EE),
+                        spotColor = Color(0xFF22D3EE)
+                    )
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xF712263F), Color(0xF70B1220))
+                        ),
+                        RoundedCornerShape(26.dp)
+                    )
+                    .border(1.dp, Color(0x7367E8F9), RoundedCornerShape(26.dp))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { }
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "◷ یادآور", fontFamily = Estedad, fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9)
+                    )
+                    Text(
+                        text = "✕", fontFamily = Estedad, fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8),
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp))
+                            .clickable { onDismiss() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+                RecordLine(record)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ProChip("ماه قبل", false) {
+                        if (viewMonth == 1) {
+                            viewMonth = 12
+                            viewYear -= 1
+                        } else viewMonth -= 1
                     }
-                    if (chosen.timeInMillis <= System.currentTimeMillis()) {
-                        toast(context, "این وقت گذشته؛ یه وقت آینده انتخاب کن ⏰")
-                    } else {
-                        ProEngine.scheduleReminder(
-                            context, record, chosen.timeInMillis
-                        )
-                        toast(
-                            context,
-                            "یادآور گذاشته شد ⏰ " +
-                                reminderWhenText(chosen.timeInMillis)
-                        )
-                        onChanged()
+                    Text(
+                        text = jalaliMonthNames[viewMonth - 1] + " " +
+                            faDigits(viewYear.toString()),
+                        fontFamily = Estedad, fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold, color = Color.White
+                    )
+                    ProChip("ماه بعد", false) {
+                        if (viewMonth == 12) {
+                            viewMonth = 1
+                            viewYear += 1
+                        } else viewMonth += 1
                     }
-                },
-                initial.get(Calendar.HOUR_OF_DAY),
-                initial.get(Calendar.MINUTE),
-                true
-            ).show()
-        },
-        initial.get(Calendar.YEAR),
-        initial.get(Calendar.MONTH),
-        initial.get(Calendar.DAY_OF_MONTH)
-    ).apply {
-        // تاریخ‌های گذشته اصلاً انتخاب نمی‌شوند.
-        datePicker.minDate = startOfToday
-    }.show()
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { label ->
+                        Text(
+                            text = label, fontFamily = Estedad, fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                cells.chunked(7).forEach { week ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        week.forEach { day ->
+                            if (day == null) {
+                                Spacer(modifier = Modifier.weight(1f).height(40.dp))
+                            } else {
+                                val date = JalaliDate(viewYear, viewMonth, day)
+                                val isPast = jalaliDayNumber(date) < todayNumber
+                                val isSelected = date == selected
+                                val isToday = date == today
+                                Box(
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                        .padding(2.dp)
+                                        .then(
+                                            if (isSelected) Modifier.background(
+                                                Brush.horizontalGradient(
+                                                    listOf(
+                                                        Color(0xFF0891B2),
+                                                        Color(0xFF22C55E)
+                                                    )
+                                                ),
+                                                RoundedCornerShape(99.dp)
+                                            ) else Modifier
+                                        )
+                                        .then(
+                                            if (isToday && !isSelected) Modifier.border(
+                                                1.dp, Color(0xFF22D3EE),
+                                                RoundedCornerShape(99.dp)
+                                            ) else Modifier
+                                        )
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .clickable(enabled = !isPast) {
+                                            selected = date
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = faDigits(day.toString()),
+                                        fontFamily = Estedad, fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when {
+                                            isSelected -> Color.White
+                                            isPast -> Color(0xFF475569)
+                                            else -> Color(0xFFE2E8F0)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        repeat(7 - week.size) {
+                            Spacer(modifier = Modifier.weight(1f).height(40.dp))
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "🕐 ساعت", fontFamily = Estedad, fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold, color = Color(0xFFCBD5E1)
+                        )
+                        Spacer(modifier = Modifier.height(5.dp))
+                        ProField(hourText, "ساعت", numeric = true) {
+                            hourText = faDigits(
+                                latinDigits(it).filter { ch -> ch.isDigit() }.take(2)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "دقیقه", fontFamily = Estedad, fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold, color = Color(0xFFCBD5E1)
+                        )
+                        Spacer(modifier = Modifier.height(5.dp))
+                        ProField(minuteText, "دقیقه", numeric = true) {
+                            minuteText = faDigits(
+                                latinDigits(it).filter { ch -> ch.isDigit() }.take(2)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "⏰ " + jalaliDateText(selected) +
+                        if (hour != null && minute != null) {
+                            " · ساعت " + faDigits("%02d:%02d".format(hour, minute))
+                        } else "",
+                    fontFamily = Estedad, fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold, color = Color(0xFF4ADE80),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ProButton("ثبت یادآور") {
+                        if (hour == null || minute == null ||
+                            hour !in 0..23 || minute !in 0..59
+                        ) {
+                            toast(context, "ساعت رو درست بزن؛ ساعت ۰ تا ۲۳ و دقیقه ۰ تا ۵۹ ⏰")
+                        } else {
+                            val chosenMillis = millisFromJalali(selected, hour, minute)
+                            if (chosenMillis <= System.currentTimeMillis()) {
+                                toast(context, "این وقت گذشته؛ یه وقت آینده انتخاب کن ⏰")
+                            } else {
+                                ProEngine.scheduleReminder(context, record, chosenMillis)
+                                toast(
+                                    context,
+                                    "یادآور گذاشته شد ⏰ " + reminderWhenText(chosenMillis)
+                                )
+                                onChanged()
+                                onDismiss()
+                            }
+                        }
+                    }
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                        .padding(top = 4.dp)
+                ) {
+                    Text(text = "انصراف", fontFamily = Estedad, color = Color(0xFF94A3B8))
+                }
+            }
+        }
+    }
 }
 
 @Composable
 private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit, focusValue: String? = null) {
     val context = LocalContext.current
+    var pickerRecord by remember { mutableStateOf<RecordsDb.Record?>(null) }
     PanelTitle("◷ یادآور")
     if (records.isEmpty()) {
         Text(text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1))
@@ -849,21 +1179,19 @@ private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit
                 modifier = Modifier.horizontalScroll(rememberScrollState())
             ) {
                 ProChip("۱ ساعت دیگه", false) {
-                    ProEngine.scheduleReminder(
-                        context, record, System.currentTimeMillis() + 3600_000L
-                    )
-                    toast(context, "یادآور گذاشته شد ⏰")
+                    val at = System.currentTimeMillis() + 3600_000L
+                    ProEngine.scheduleReminder(context, record, at)
+                    toast(context, "یادآور گذاشته شد ⏰ " + reminderWhenText(at))
                     onChanged()
                 }
                 ProChip("فردا همین وقت", false) {
-                    ProEngine.scheduleReminder(
-                        context, record, System.currentTimeMillis() + 24 * 3600_000L
-                    )
-                    toast(context, "یادآور گذاشته شد ⏰")
+                    val at = System.currentTimeMillis() + 24 * 3600_000L
+                    ProEngine.scheduleReminder(context, record, at)
+                    toast(context, "یادآور گذاشته شد ⏰ " + reminderWhenText(at))
                     onChanged()
                 }
                 ProChip("📅 تاریخ و ساعت دلخواه", false) {
-                    showCustomReminderPicker(context, record, onChanged)
+                    pickerRecord = record
                 }
                 if (record.reminder > 0) {
                     ProChip("لغو", false) {
@@ -874,6 +1202,13 @@ private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit
                 }
             }
         }
+    }
+    pickerRecord?.let { record ->
+        JalaliReminderDialog(
+            record = record,
+            onDismiss = { pickerRecord = null },
+            onChanged = onChanged
+        )
     }
 }
 
@@ -1157,34 +1492,135 @@ private fun BackupPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) 
     }
 }
 
+// پاپ‌آپ وسط صفحه برای حذف خودکار، هم‌استایل پاپ‌آپ یادآور.
 @Composable
-private fun AutoDeletePanel() {
+private fun AutoDeletePanel(onClose: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { ProState.prefs(context) }
     var enabled by remember { mutableStateOf(prefs.getBoolean("pro_autodelete", false)) }
-    var hours by remember { mutableStateOf(prefs.getInt("pro_autodelete_hours", 1)) }
-    PanelTitle("🧹 حذف خودکار")
-    Text(
-        text = "اسکرین‌شات اصلی بعد از شکار، خودکار از گالری پاک می‌شه تا گالری تمیز بمونه. رکوردش تو اسنپ‌کپی می‌مونه.",
-        fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
-    )
-    Spacer(modifier = Modifier.height(14.dp))
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.horizontalScroll(rememberScrollState())
+    var hours by remember {
+        mutableStateOf(prefs.getInt("pro_autodelete_hours", 1).coerceIn(1, 168))
+    }
+
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        ProChip(if (enabled) "● روشنه" else "○ خاموشه", enabled) {
-            enabled = !enabled
-            prefs.edit().putBoolean("pro_autodelete", enabled).apply()
-            toast(context, if (enabled) "حذف خودکار روشن شد" else "حذف خودکار خاموش شد")
-        }
-        listOf(1, 6, 24).forEach { value ->
-            ProChip(
-                ProEngine.faDigits(value.toString()) + " ساعت",
-                hours == value
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) { onClose() }
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 430.dp)
+                    .heightIn(max = 720.dp)
+                    .shadow(
+                        28.dp, RoundedCornerShape(26.dp),
+                        ambientColor = Color(0xFF22D3EE),
+                        spotColor = Color(0xFF22D3EE)
+                    )
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xF712263F), Color(0xF70B1220))
+                        ),
+                        RoundedCornerShape(26.dp)
+                    )
+                    .border(1.dp, Color(0x7367E8F9), RoundedCornerShape(26.dp))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { }
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp)
             ) {
-                hours = value
-                prefs.edit().putInt("pro_autodelete_hours", value).apply()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "🧹 حذف خودکار", fontFamily = Estedad, fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9)
+                    )
+                    Text(
+                        text = "✕", fontFamily = Estedad, fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8),
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp))
+                            .clickable { onClose() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "اسکرین‌شات اصلی بعد از شکار، خودکار از گالری پاک می‌شه تا گالری تمیز بمونه. رکوردش تو اسنپ‌کپی می‌مونه.",
+                    fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = if (enabled) {
+                        "● روشنه · بعد از " + ProEngine.faDigits(hours.toString()) + " ساعت"
+                    } else {
+                        "○ خاموشه"
+                    },
+                    fontFamily = Estedad, fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (enabled) Color(0xFF4ADE80) else Color(0xFF94A3B8),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(1, 6, 24).forEach { value ->
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            ProChip(
+                                ProEngine.faDigits(value.toString()) + " ساعت",
+                                enabled && hours == value
+                            ) {
+                                hours = value
+                                enabled = true
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ProChip("خاموش کردن", !enabled) { enabled = false }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ProButton("ثبت حذف خودکار") {
+                        prefs.edit()
+                            .putBoolean("pro_autodelete", enabled)
+                            .putInt("pro_autodelete_hours", hours)
+                            .apply()
+                        toast(
+                            context,
+                            if (enabled) {
+                                "حذف خودکار روشن شد · بعد از " +
+                                    ProEngine.faDigits(hours.toString()) + " ساعت"
+                            } else {
+                                "حذف خودکار خاموش شد"
+                            }
+                        )
+                        onClose()
+                    }
+                }
+                TextButton(
+                    onClick = onClose,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                        .padding(top = 4.dp)
+                ) {
+                    Text(text = "انصراف", fontFamily = Estedad, color = Color(0xFF94A3B8))
+                }
             }
         }
     }

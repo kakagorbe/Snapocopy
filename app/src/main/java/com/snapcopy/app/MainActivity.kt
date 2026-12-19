@@ -2533,6 +2533,18 @@ private fun HomeScreen(
     }
 
     proFeatureOpen?.let { featureId ->
+        if (featureId == "autodelete") {
+            // حذف خودکار پاپ‌آپ مرکزی اختصاصی خودش را دارد؛
+            // کادر عمومی دورش نمی‌آید تا دو پاپ‌آپ روی هم نیفتند.
+            com.snapcopy.app.pro.ProFeaturePanel(
+                featureId = featureId,
+                records = emptyList(),
+                pro = proActive,
+                onChanged = {},
+                onApplyFilter = { _, _ -> },
+                onClose = { proFeatureOpen = null }
+            )
+        } else {
         // پنل قابلیت در جای درست خودش باز می‌شود و لمسش به زیر آن نمی‌رسد.
         Box(
             modifier = Modifier.fillMaxSize()
@@ -2618,6 +2630,7 @@ private fun HomeScreen(
                     Text(text = "بستن", fontFamily = Estedad, color = Color(0xFF94A3B8))
                 }
             }
+        }
         }
     }
 
