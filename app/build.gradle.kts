@@ -56,6 +56,17 @@ android {
         }
     }
 
+    // هر نوع گوشی فایل خودش را دانلود می‌کند تا حجم دانلود کمتر شود؛
+    // نسخه universal هم برای وقتی ساخته می‌شود که نوع گوشی معلوم نیست.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
+    }
+
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
