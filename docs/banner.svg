@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-label="SnapCopy banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071426"/>
+      <stop offset="0.55" stop-color="#0B2A4A"/>
+      <stop offset="1" stop-color="#123B2A"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F6D365"/>
+      <stop offset="1" stop-color="#B8860B"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#34D399"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="420" rx="36" fill="url(#bg)"/>
+
+  <!-- floating sparkles -->
+  <g fill="#F6D365">
+    <circle cx="120" cy="80" r="5"><animate attributeName="cy" values="80;55;80" dur="4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;.3;1" dur="4s" repeatCount="indefinite"/></circle>
+    <circle cx="250" cy="330" r="4"><animate attributeName="cy" values="330;300;330" dur="5s" repeatCount="indefinite"/><animate attributeName="opacity" values=".4;1;.4" dur="5s" repeatCount="indefinite"/></circle>
+    <circle cx="1080" cy="90" r="6"><animate attributeName="cy" values="90;60;90" dur="4.5s" repeatCount="indefinite"/></circle>
+    <circle cx="980" cy="350" r="4"><animate attributeName="cy" values="350;320;350" dur="3.5s" repeatCount="indefinite"/></circle>
+    <path d="M70 210 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z"><animateTransform attributeName="transform" type="rotate" from="0 70 232" to="360 70 232" dur="12s" repeatCount="indefinite"/></path>
+    <path d="M1130 220 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z"><animateTransform attributeName="transform" type="rotate" from="360 1130 242" to="0 1130 242" dur="14s" repeatCount="indefinite"/></path>
+  </g>
+
+  <!-- phone -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -12;0 0" dur="5s" repeatCount="indefinite"/>
+    <rect x="880" y="55" width="185" height="315" rx="34" fill="#0D1526" stroke="url(#cyan)" stroke-width="4" filter="url(#glow)"/>
+    <rect x="900" y="92" width="145" height="58" rx="16" fill="#13263F"/>
+    <text x="972" y="118" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="21" fill="#F6D365">🧾 رسید بانکی</text>
+    <text x="972" y="141" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="16" fill="#E5F4FF">۱٬۲۰۰٬۰۰۰ تومان</text>
+    <rect x="900" y="164" width="145" height="58" rx="16" fill="#13263F"/>
+    <text x="972" y="190" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="21" fill="#67E8F9">💳 شماره کارت</text>
+    <text x="972" y="213" text-anchor="middle" font-family="monospace" font-size="15" fill="#E5F4FF">6037 •••• ••••</text>
+    <rect x="900" y="236" width="145" height="58" rx="16" fill="#13263F"/>
+    <text x="972" y="262" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="21" fill="#6EE7B7">💬 چت‌ها</text>
+    <text x="972" y="285" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="15" fill="#E5F4FF">جستجو با اسم 🔍</text>
+    <circle cx="972" cy="332" r="13" fill="none" stroke="url(#gold)" stroke-width="4"/>
+  </g>
+
+  <!-- title -->
+  <text x="430" y="145" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="82" font-weight="bold" fill="#FFFFFF">📸 اسنپ‌کپی</text>
+  <text x="430" y="205" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="31" fill="#F6D365">موتور جستجو و دستیار هوشمند حافظهٔ بصری</text>
+  <text x="430" y="258" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="24" fill="#CDEBFF">اسکرین‌شات بگیر؛ خودش می‌خواند، دسته‌بندی می‌کند و پیدایش می‌کند</text>
+
+  <g font-family="Tahoma, Arial, sans-serif" font-size="21" font-weight="bold">
+    <rect x="150" y="292" width="170" height="46" rx="23" fill="#0EA5E9"/>
+    <text x="235" y="323" text-anchor="middle" fill="#FFFFFF">کاملاً آفلاین</text>
+    <rect x="340" y="292" width="170" height="46" rx="23" fill="#059669"/>
+    <text x="425" y="323" text-anchor="middle" fill="#FFFFFF">خواندن فارسی</text>
+    <rect x="530" y="292" width="170" height="46" rx="23" fill="url(#gold)"/>
+    <text x="615" y="323" text-anchor="middle" fill="#231A00">◆ اشتراک پرو</text>
+  </g>
+
+  <rect x="0" y="408" width="1200" height="12" fill="url(#cyan)">
+    <animate attributeName="opacity" values="1;.45;1" dur="3s" repeatCount="indefinite"/>
+  </rect>
+</svg>
