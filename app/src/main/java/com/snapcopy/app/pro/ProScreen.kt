@@ -101,6 +101,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.snapcopy.app.data.RecordsDb
 import com.snapcopy.app.ui.theme.Estedad
 import java.util.Calendar
+import java.util.GregorianCalendar
+import java.util.TimeZone
 
 private data class ProFeature(
     val id: String,
@@ -779,7 +781,15 @@ private fun faDigits(text: String): String {
 // ---------- تاریخ شمسی (جلالی) ایران، بدون وابستگی تازه ----------
 // الگوریتم تبدیل میلادی <-> شمسی؛ با تاریخ‌های معلوم آزمایش شد:
 // 2024-03-20 = ۱ فروردین ۱۴۰۳، 2025-03-20 = ۳۰ اسفند ۱۴۰۳ (کبیسه)،
-// 2025-03-21 = ۱ فروردین ۱۴۰۴ و رفت‌وبرگشت روزانهٔ ۲۰۱۵ تا ۲۰۳۵ بدون خطا.
+// 2025-03-21 = ۱ فروردین ۱۴۰۴، 2026-12-19 = ۲۸ آذر ۱۴۰۵ و
+// رفت‌وبرگشت روزانهٔ ۲۰۱۵ تا ۲۰۳۵ بدون خطا.
+// روز شمسی ایران با ساعت تهران حساب می‌شود، نه منطقهٔ زمانی گوشی؛
+// وگرنه نزدیک نیمه‌شب یا با ساعت گوشیِ عقب، تاریخ یک روز عقب می‌افتد.
+// تقویم میلادی صریح است تا زبان/تقویم پیش‌فرض گوشی (مثلاً فارسی)
+// سال و ماه میلادی را جابه‌جا نکند.
+private fun tehranCalendar(): Calendar =
+    GregorianCalendar(TimeZone.getTimeZone("Asia/Tehran"))
+
 private data class JalaliDate(val year: Int, val month: Int, val day: Int)
 
 private val jalaliMonthNames = listOf(
@@ -857,7 +867,7 @@ private fun dayNumberToJalali(dayNumber: Int): JalaliDate {
 }
 
 private fun jalaliFromMillis(millis: Long): JalaliDate {
-    val cal = Calendar.getInstance().apply { timeInMillis = millis }
+    val cal = tehranCalendar().apply { timeInMillis = millis }
     return dayNumberToJalali(
         gregorianDayNumber(
             cal.get(Calendar.YEAR),
@@ -869,7 +879,7 @@ private fun jalaliFromMillis(millis: Long): JalaliDate {
 
 private fun millisFromJalali(date: JalaliDate, hour: Int, minute: Int): Long {
     val (year, month, day) = dayNumberToGregorian(jalaliDayNumber(date))
-    return Calendar.getInstance().apply {
+    return tehranCalendar().apply {
         clear()
         set(year, month - 1, day, hour, minute, 0)
     }.timeInMillis
@@ -887,12 +897,12 @@ private fun jalaliDateText(date: JalaliDate): String =
 
 // متن خوانای وقت یادآور: امروز/فردا ساعت …، وگرنه تاریخ شمسی و ساعت کامل.
 private fun reminderWhenText(atMillis: Long): String {
-    val cal = Calendar.getInstance().apply { timeInMillis = atMillis }
+    val cal = tehranCalendar().apply { timeInMillis = atMillis }
     val time = "%02d:%02d".format(
         cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)
     )
     val startOfDay = { c: Calendar ->
-        Calendar.getInstance().apply {
+        tehranCalendar().apply {
             timeInMillis = c.timeInMillis
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
@@ -902,7 +912,7 @@ private fun reminderWhenText(atMillis: Long): String {
     }
     // گرد کردن برای روزهایی که ساعت رسمی جابه‌جا می‌شود.
     val dayDiff = Math.round(
-        (startOfDay(cal) - startOfDay(Calendar.getInstance())) /
+        (startOfDay(cal) - startOfDay(tehranCalendar())) /
             (24 * 3600_000.0)
     )
     return faDigits(
@@ -937,7 +947,7 @@ private fun JalaliDateTimePicker(
         mutableStateOf(
             faDigits(
                 "%02d".format(
-                    Calendar.getInstance().apply { timeInMillis = initialMillis }
+                    tehranCalendar().apply { timeInMillis = initialMillis }
                         .get(Calendar.HOUR_OF_DAY)
                 )
             )
@@ -947,7 +957,7 @@ private fun JalaliDateTimePicker(
         mutableStateOf(
             faDigits(
                 "%02d".format(
-                    Calendar.getInstance().apply { timeInMillis = initialMillis }
+                    tehranCalendar().apply { timeInMillis = initialMillis }
                         .get(Calendar.MINUTE)
                 )
             )
@@ -970,7 +980,7 @@ private fun JalaliDateTimePicker(
     val firstWeekdayOffset = remember(viewYear, viewMonth) {
         val (year, month, day) =
             dayNumberToGregorian(jalaliDayNumber(JalaliDate(viewYear, viewMonth, 1)))
-        val cal = Calendar.getInstance().apply {
+        val cal = tehranCalendar().apply {
             clear()
             set(year, month - 1, day)
         }
