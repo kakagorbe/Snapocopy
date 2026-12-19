@@ -2242,6 +2242,47 @@ private fun BackupPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) 
     }
 }
 
+// سربرگ تأییدشدهٔ حذف از گالری: جارو داخل دایرهٔ خط‌چین، تیتر و زیرمتن وسط‌چین.
+@Composable
+private fun GalleryDeleteHeader() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(modifier = Modifier.size(62.dp), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color(0xFF22D3EE),
+                    radius = size.minDimension / 2f - 2.dp.toPx(),
+                    style = Stroke(
+                        width = 2.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(7.dp.toPx(), 5.dp.toPx())
+                        )
+                    )
+                )
+            }
+            Text(text = "🧹", fontSize = 30.sp, textAlign = TextAlign.Center)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "حذف از گالری", fontFamily = Estedad, fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold, color = Color.White,
+            textAlign = TextAlign.Center, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "فقط عکس همین رکورد پاک می‌شه، رکورد می‌مونه",
+            fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+    Spacer(modifier = Modifier.height(13.dp))
+}
+
 // حذف انتخابی اسکرین‌شات همین رکورد از گالری؛ رکورد و متنش در برنامه می‌ماند.
 // کاربر خودش انتخاب می‌کند کدام عکس و کی پاک شود؛ جدا از حذف خودکار کلی تنظیمات.
 @Composable
@@ -2265,87 +2306,124 @@ private fun RecordAutoDeletePanel(
             toast(context, "حذف انجام نشد")
         }
     }
-    PanelTitle("🧹 حذف از گالری")
+    GalleryDeleteHeader()
     if (record == null) {
         Text(
-            text = "این رکورد پیدا نشد",
-            fontFamily = Estedad, color = Color(0xFFCBD5E1)
-        )
-        return
-    }
-    RecordLine(record)
-    if (record.imageUri.isBlank()) {
-        Text(
-            text = "برای این رکورد اسکرین‌شاتی تو گالری نیست که حذف بشه.",
-            fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8)
+            text = "این رکورد پیدا نشد", fontFamily = Estedad,
+            color = Color(0xFFCBD5E1), textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
         return
     }
     Text(
-        text = "فقط اسکرین‌شات همین رکورد از گالری پاک می‌شه؛ خود رکورد و متنش " +
-            "تو اسنپ‌کپی می‌مونه. عکس کوچیک رکورد هم برداشته می‌شه.",
-        fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8)
+        text = record.kind +
+            if (record.detail.isNotBlank()) " · " + record.detail else "",
+        fontFamily = Estedad, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        color = Color.White, textAlign = TextAlign.Center, maxLines = 1,
+        overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth()
+    )
+    Text(
+        text = record.display, fontFamily = Estedad, fontSize = 12.5.sp,
+        color = Color(0xFFCBD5E1), textAlign = TextAlign.Center, maxLines = 1,
+        overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth()
     )
     Spacer(modifier = Modifier.height(10.dp))
-    when {
-        record.autoDelete > System.currentTimeMillis() -> Text(
-            text = "🧹 حذف از گالری · " + reminderWhenText(record.autoDelete),
-            fontFamily = Estedad, fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold, color = Color(0xFF4ADE80)
+    if (record.imageUri.isBlank()) {
+        Text(
+            text = "برای این رکورد اسکرین‌شاتی تو گالری نیست که حذف بشه.",
+            fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8),
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
-        record.autoDelete > 0L -> Text(
-            text = "وقت حذفش رسیده؛ «همین حالا حذف کن» رو بزن و تأیید کن.",
-            fontFamily = Estedad, fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold, color = Color(0xFFFBBF24)
-        )
-        else -> Text(
-            text = "○ برای این رکورد حذفی زمان‌بندی نشده",
-            fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8)
-        )
+        return
     }
+    Text(
+        text = when {
+            record.autoDelete > System.currentTimeMillis() ->
+                "🧹 حذف از گالری · " + reminderWhenText(record.autoDelete)
+            record.autoDelete > 0L ->
+                "وقت حذفش رسیده؛ «همین حالا حذف کن» رو بزن و تأیید کن."
+            else -> "○ برای این رکورد حذفی زمان‌بندی نشده"
+        },
+        fontFamily = Estedad, fontSize = 12.5.sp,
+        fontWeight = FontWeight.Bold,
+        color = when {
+            record.autoDelete > System.currentTimeMillis() -> Color(0xFF4ADE80)
+            record.autoDelete > 0L -> Color(0xFFFBBF24)
+            else -> Color(0xFF94A3B8)
+        },
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+    )
     if (ProState.prefs(context).getBoolean("pro_autodelete", false)) {
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "حذف خودکار کلی تو تنظیمات هم روشنه و ممکنه زودتر پاکش کنه.",
-            fontFamily = Estedad, fontSize = 12.sp, color = Color(0xFFFBBF24)
+            fontFamily = Estedad, fontSize = 12.sp, color = Color(0xFFFBBF24),
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
     }
-    Spacer(modifier = Modifier.height(12.dp))
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.horizontalScroll(rememberScrollState())
-    ) {
-        ProChip("همین حالا حذف کن", false) {
-            if (Build.VERSION.SDK_INT >= 30) {
-                try {
-                    val request = MediaStore.createDeleteRequest(
-                        context.contentResolver, listOf(Uri.parse(record.imageUri))
-                    )
-                    consentLauncher.launch(
-                        IntentSenderRequest.Builder(request.intentSender).build()
-                    )
-                } catch (e: Exception) {
-                    toast(context, "حذف انجام نشد")
-                }
-            } else {
-                val deleted = try {
-                    context.contentResolver.delete(
-                        Uri.parse(record.imageUri), null, null
-                    )
-                } catch (e: Exception) {
-                    0
-                }
-                if (deleted > 0) {
-                    RecordsDb(context).clearImage(record.imageUri)
-                    toast(context, "اسکرین‌شات از گالری حذف شد؛ رکوردش موند 🧹")
-                    onChanged()
+    Spacer(modifier = Modifier.height(13.dp))
+    // حذف فوری: دکمهٔ قرمز تمام‌عرض نمونهٔ تأییدشده.
+    Box(
+        modifier = Modifier.fillMaxWidth()
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFFDC2626), Color(0xFFEF4444))
+                ),
+                RoundedCornerShape(20.dp)
+            )
+            .border(1.dp, Color(0xFFFCA5A5), RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .clickable {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    try {
+                        val request = MediaStore.createDeleteRequest(
+                            context.contentResolver, listOf(Uri.parse(record.imageUri))
+                        )
+                        consentLauncher.launch(
+                            IntentSenderRequest.Builder(request.intentSender).build()
+                        )
+                    } catch (e: Exception) {
+                        toast(context, "حذف انجام نشد")
+                    }
                 } else {
-                    toast(context, "حذف انجام نشد")
+                    val deleted = try {
+                        context.contentResolver.delete(
+                            Uri.parse(record.imageUri), null, null
+                        )
+                    } catch (e: Exception) {
+                        0
+                    }
+                    if (deleted > 0) {
+                        RecordsDb(context).clearImage(record.imageUri)
+                        toast(context, "اسکرین‌شات از گالری حذف شد؛ رکوردش موند 🧹")
+                        onChanged()
+                    } else {
+                        toast(context, "حذف انجام نشد")
+                    }
                 }
             }
-        }
+            .padding(horizontal = 12.dp, vertical = 15.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "همین حالا حذف کن", fontFamily = Estedad, fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold, color = Color.White,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+    Spacer(modifier = Modifier.height(9.dp))
+    // سه کاشی هم‌اندازه؛ دیگر ردیف اسکرولی نیست تا چیزی بریده نشود.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
         listOf(1L, 6L, 24L).forEach { hours ->
-            ProChip(ProEngine.faDigits(hours.toString()) + " ساعت دیگه", false) {
+            AutoDeleteTile(
+                text = ProEngine.faDigits(hours.toString()) + " ساعت دیگه",
+                selected = false,
+                modifier = Modifier.weight(1f)
+            ) {
                 val at = System.currentTimeMillis() + hours * 3600_000L
                 if (ProEngine.scheduleRecordAutoDelete(context, record, at)) {
                     toast(
@@ -2358,13 +2436,43 @@ private fun RecordAutoDeletePanel(
                 }
             }
         }
-        ProChip("📅 تاریخ و ساعت دلخواه", false) { pickerOpen = true }
-        if (record.autoDelete > 0L) {
-            ProChip("لغو حذف", false) {
-                ProEngine.cancelRecordAutoDelete(context, record)
-                toast(context, "حذف از گالری لغو شد")
-                onChanged()
-            }
+    }
+    Spacer(modifier = Modifier.height(9.dp))
+    Box(
+        modifier = Modifier.fillMaxWidth()
+            .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { pickerOpen = true }
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "📅 تاریخ و ساعت دلخواه", fontFamily = Estedad,
+            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+    if (record.autoDelete > 0L) {
+        Spacer(modifier = Modifier.height(9.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .border(1.5.dp, Color(0xFFFCA5A5), RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(18.dp))
+                .clickable {
+                    ProEngine.cancelRecordAutoDelete(context, record)
+                    toast(context, "حذف از گالری لغو شد")
+                    onChanged()
+                }
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "لغو حذف", fontFamily = Estedad, fontSize = 14.sp,
+                fontWeight = FontWeight.Bold, color = Color(0xFFFCA5A5),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
         }
     }
     if (pickerOpen) {
