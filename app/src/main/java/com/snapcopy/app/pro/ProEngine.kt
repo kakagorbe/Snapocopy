@@ -88,18 +88,6 @@ object ProState {
         return expiresAt in 1..System.currentTimeMillis()
     }
 
-    fun setPro(context: Context, value: Boolean) {
-        val editor = prefs(context).edit().putBoolean("pro_enabled", value)
-        if (!value) {
-            editor.remove("pro_plan")
-                .remove("pro_started_at")
-                .remove("pro_expires_at")
-                .remove("pro_auto_renew")
-        }
-        editor.apply()
-        if (!value) ProEngine.cancelSubscriptionReminder(context)
-    }
-
     private fun recordPayment(context: Context, title: String, amount: Long) {
         val prefs = prefs(context)
         val history = try {

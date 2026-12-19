@@ -51,6 +51,8 @@ android {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // برنامه فارسی است؛ ترجمه‌های زبان‌های دیگر کتابخانه‌ها حجم بی‌خود می‌گیرند.
+        resourceConfigurations += listOf("en", "fa")
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -135,16 +137,6 @@ abstract class DownloadFontsTask : DefaultTask() {
                 target.outputStream().use { output -> input.copyTo(output) }
             }
         }
-        File(fontDir, "estedad.xml").writeText(
-            """
-            <?xml version="1.0" encoding="utf-8"?>
-            <font-family xmlns:android="http://schemas.android.com/apk/res/android">
-                <font android:fontStyle="normal" android:fontWeight="400" android:font="@font/estedad_variable" android:fontVariationSettings="'wght' 400" />
-                <font android:fontStyle="normal" android:fontWeight="500" android:font="@font/estedad_variable" android:fontVariationSettings="'wght' 500" />
-                <font android:fontStyle="normal" android:fontWeight="700" android:font="@font/estedad_variable" android:fontVariationSettings="'wght' 700" />
-            </font-family>
-            """.trimIndent()
-        )
     }
 }
 

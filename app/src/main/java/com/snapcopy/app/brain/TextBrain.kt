@@ -107,8 +107,6 @@ object TextBrain {
         "080" to "مؤسسه اعتباری نور"
     )
 
-    fun analyze(rawText: String): Found? = analyzeAll(rawText).firstOrNull()
-
     // همهٔ شماره‌های یک اسکرین‌شات برگردانده می‌شوند، نه فقط اولی؛
     // شمارهٔ تکراری در همان عکس فقط یک بار می‌آید.
     fun analyzeAll(rawText: String): List<Found> {
