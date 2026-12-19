@@ -529,17 +529,193 @@ private fun VaultPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit, f
 }
 
 @Composable
+private fun ExportCategoryButton(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .background(
+                when {
+                    selected -> Color(0xFF052E16)
+                    enabled -> Color(0xFF12263F)
+                    else -> Color(0xFF0F172A)
+                },
+                RoundedCornerShape(99.dp)
+            )
+            .border(
+                1.5.dp,
+                when {
+                    selected -> Color(0xFF22C55E)
+                    enabled -> Color(0xFF155E75)
+                    else -> Color(0xFF1E293B)
+                },
+                RoundedCornerShape(99.dp)
+            )
+            .clip(RoundedCornerShape(99.dp))
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 10.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (selected) "✓ $label" else label,
+            fontFamily = Estedad, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            color = when {
+                selected -> Color.White
+                enabled -> Color(0xFFCBD5E1)
+                else -> Color(0xFF64748B)
+            },
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun ExportFormatButton(
+    label: String,
+    color: Color,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .background(color, RoundedCornerShape(99.dp))
+            .clip(RoundedCornerShape(99.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label, fontFamily = Estedad, fontSize = 15.sp,
+            fontWeight = FontWeight.Bold, color = Color.White,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
 private fun ExportPanel(records: List<RecordsDb.Record>) {
     val context = LocalContext.current
-    PanelTitle("📄 Excel و PDF")
+    val categories = listOf(
+        "رسید بانکی", "شماره کارت", "چت‌ها",
+        "کد رهگیری", "شماره موبایل", "متفرقه"
+    )
+    // «همه» پیش‌فرض انتخاب است؛ تا وقتی روشن است، دسته‌های جدا خاموش و
+    // غیرقابل‌زدن‌اند، چون دیگر معنایی ندارد چیزی جدا انتخاب شود.
+    var allSelected by remember { mutableStateOf(true) }
+    var selectedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // عکس فقط داخل PDF می‌آید؛ Excel عکس پشتیبانی نمی‌کند.
+    var includePhotosInPdf by remember { mutableStateOf(true) }
+    val selectedRecords = if (allSelected) {
+        records
+    } else {
+        records.filter { it.category in selectedCategories }
+    }
+
+    fun noSelectionMessage(): Boolean {
+        if (!allSelected && selectedCategories.isEmpty()) {
+            toast(context, "اول یه دسته انتخاب کن")
+            return true
+        }
+        if (selectedRecords.isEmpty()) {
+            toast(context, "تو دسته انتخاب‌شده رکوردی نیست")
+            return true
+        }
+        return false
+    }
+
+    PanelTitle("📄 خروجی")
     Text(
-        text = "همه رکوردها مرتب خروجی گرفته و تو دانلودها ذخیره می‌شن.",
+        text = "دسته و فرمت رو انتخاب کن؛ فایل تو دانلودها ذخیره می‌شه.",
         fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
     )
     Spacer(modifier = Modifier.height(14.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ProButton("خروجی Excel") {
-            val uri = ProEngine.exportExcel(context, records)
+
+    (listOf("همه") + categories).chunked(2).forEach { rowCategories ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            rowCategories.forEach { category ->
+                val isAll = category == "همه"
+                ExportCategoryButton(
+                    label = category,
+                    selected = if (isAll) allSelected else category in selectedCategories,
+                    enabled = isAll || !allSelected,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (isAll) {
+                        allSelected = !allSelected
+                        if (allSelected) selectedCategories = emptySet()
+                    } else {
+                        val next = if (category in selectedCategories) {
+                            selectedCategories - category
+                        } else {
+                            selectedCategories + category
+                        }
+                        if (next.size == categories.size) {
+                            // هر شش دسته جدا انتخاب شده‌اند؛ همان «همه» است.
+                            allSelected = true
+                            selectedCategories = emptySet()
+                        } else {
+                            selectedCategories = next
+                        }
+                    }
+                }
+            }
+            if (rowCategories.size == 1) Spacer(modifier = Modifier.weight(1f))
+        }
+        Spacer(modifier = Modifier.height(9.dp))
+    }
+
+    Text(
+        text = ProEngine.faDigits(selectedRecords.size.toString()) +
+            " رکورد برای خروجی انتخاب شده",
+        fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF94A3B8)
+    )
+    Spacer(modifier = Modifier.height(12.dp))
+
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .background(Color(0xFF12263F), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0xFF155E75), RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { includePhotosInPdf = !includePhotosInPdf }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "عکس‌ها هم تو PDF باشن",
+                fontFamily = Estedad, fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold, color = Color.White
+            )
+            Text(
+                text = "Excel عکس پشتیبانی نمی‌کنه",
+                fontFamily = Estedad, fontSize = 11.5.sp, color = Color(0xFF94A3B8)
+            )
+        }
+        Text(
+            text = if (includePhotosInPdf) "روشن" else "خاموش",
+            fontFamily = Estedad, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            color = if (includePhotosInPdf) Color(0xFF4ADE80) else Color(0xFF94A3B8)
+        )
+    }
+    Spacer(modifier = Modifier.height(14.dp))
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        ExportFormatButton("Excel", Color(0xFF16A34A), Modifier.weight(1f)) {
+            if (noSelectionMessage()) return@ExportFormatButton
+            val uri = ProEngine.exportExcel(context, selectedRecords)
             if (uri != null) {
                 toast(context, "Excel ذخیره شد")
                 ProEngine.shareFile(
@@ -548,29 +724,17 @@ private fun ExportPanel(records: List<RecordsDb.Record>) {
                 )
             } else toast(context, "خروجی Excel نشد")
         }
-        ProButton("خروجی PDF") {
-            val uri = ProEngine.exportPdf(context, records)
+        ExportFormatButton("PDF", Color(0xFFDC2626), Modifier.weight(1f)) {
+            if (noSelectionMessage()) return@ExportFormatButton
+            val uri = ProEngine.exportPdf(
+                context, selectedRecords,
+                includePhotos = includePhotosInPdf
+            )
             if (uri != null) {
                 toast(context, "PDF ذخیره شد")
                 ProEngine.shareFile(context, uri, "application/pdf")
             } else toast(context, "خروجی PDF نشد")
         }
-    }
-    Spacer(modifier = Modifier.height(10.dp))
-    ProButton("فقط رسیدها", primary = false) {
-        val receipts = records.filter { it.category == "رسید بانکی" }
-        if (receipts.isEmpty()) {
-            toast(context, "هنوز رسیدی نیست")
-            return@ProButton
-        }
-        val uri = ProEngine.exportExcel(context, receipts)
-        if (uri != null) {
-            toast(context, "Excel رسیدها ذخیره شد")
-            ProEngine.shareFile(
-                context, uri,
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            )
-        } else toast(context, "خروجی نشد")
     }
 }
 

@@ -8,6 +8,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -448,12 +449,57 @@ object ProEngine {
         }
     }
 
+    // عکس رکورد برای PDF با نمونه‌برداری خوانده می‌شود تا اسکرین‌شات بزرگ
+    // حافظه را پر نکند؛ اگر عکس از گالری پاک شده باشد، فقط متن می‌آید.
+    private fun loadPdfBitmap(context: Context, imageUri: String): Bitmap? {
+        return try {
+            val uri = Uri.parse(imageUri)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1000) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val loaded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, options)
+            } ?: return null
+            val maxSide = maxOf(loaded.width, loaded.height)
+            if (maxSide <= 1000) {
+                loaded
+            } else {
+                val scale = 1000f / maxSide
+                Bitmap.createScaledBitmap(
+                    loaded,
+                    maxOf(1, (loaded.width * scale).toInt()),
+                    maxOf(1, (loaded.height * scale).toInt()),
+                    true
+                )
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun exportPdf(
         context: Context,
         records: List<RecordsDb.Record>,
-        title: String = "گزارش اسنپ‌کپی"
+        title: String = "گزارش اسنپ‌کپی",
+        includePhotos: Boolean = false
     ): Uri? {
         val document = PdfDocument()
+        var page: PdfDocument.Page? = null
+        var pageBitmaps = mutableListOf<Bitmap>()
+        fun finishPage() {
+            page?.let { document.finishPage(it) }
+            page = null
+            // بیت‌مپ تا تمام شدن صفحه نگه داشته و بعد آزاد می‌شود.
+            pageBitmaps.forEach { if (!it.isRecycled) it.recycle() }
+            pageBitmaps = mutableListOf()
+        }
         return try {
             val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(11, 18, 32)
@@ -466,6 +512,9 @@ object ProEngine {
                 textSize = 12.5f
                 textAlign = Paint.Align.RIGHT
             }
+            val imagePaint = Paint(
+                Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG
+            )
             // شکستن خط بر اساس پهنای واقعی صفحه؛ برش ۷۰ نویسه‌ای قبلی
             // متن فارسی بلند را از لبهٔ صفحه بیرون می‌انداخت و می‌برید.
             fun wrap(text: String): List<String> {
@@ -492,45 +541,82 @@ object ProEngine {
                 }
                 return result
             }
-            val lines = mutableListOf<String>()
-            records.filter { !it.vault }.forEach { record ->
-                lines.addAll(wrap(record.category + " · " + record.kind +
-                    if (record.detail.isNotBlank()) " · " + record.detail else ""))
-                lines.addAll(wrap(record.display))
-                if (record.name.isNotBlank() || record.note.isNotBlank()) {
-                    lines.addAll(wrap(listOf(record.name, record.note)
-                        .filter { it.isNotBlank() }.joinToString(" · ")))
-                }
-                lines.add("—")
-            }
-            if (lines.isEmpty()) lines.add("رکوردی نیست")
+
             var pageNumber = 1
-            var index = 0
-            while (index < lines.size) {
-                val page = document.startPage(
+            var y = 95f
+            fun startPage() {
+                val newPage = document.startPage(
                     PdfDocument.PageInfo.Builder(595, 842, pageNumber).create()
                 )
-                try {
-                    val canvas = page.canvas
-                    canvas.drawColor(Color.WHITE)
-                    canvas.drawText(title, 545f, 55f, titlePaint)
-                    var y = 95f
-                    while (index < lines.size && y < 790f) {
-                        canvas.drawText(lines[index], 545f, y, paint)
-                        y += 22f
-                        index++
-                    }
-                } finally {
-                    document.finishPage(page)
-                }
+                page = newPage
                 pageNumber++
+                newPage.canvas.drawColor(Color.WHITE)
+                newPage.canvas.drawText(title, 545f, 55f, titlePaint)
+                y = 95f
             }
+            fun ensureSpace(height: Float) {
+                if (page == null) startPage()
+                if (y + height > 790f) {
+                    finishPage()
+                    startPage()
+                }
+            }
+            fun drawLine(line: String) {
+                ensureSpace(22f)
+                page!!.canvas.drawText(line, 545f, y, paint)
+                y += 22f
+            }
+
+            val visibleRecords = records.filter { !it.vault }
+            if (visibleRecords.isEmpty()) drawLine("رکوردی نیست")
+            // چند رکورد از یک اسکرین‌شات آمده باشند، عکسش فقط یک بار می‌آید.
+            val drawnImageUris = mutableSetOf<String>()
+            visibleRecords.forEach { record ->
+                wrap(
+                    record.category + " · " + record.kind +
+                        if (record.detail.isNotBlank()) " · " + record.detail else ""
+                ).forEach { drawLine(it) }
+                wrap(record.display).forEach { drawLine(it) }
+                if (record.name.isNotBlank() || record.note.isNotBlank()) {
+                    wrap(
+                        listOf(record.name, record.note)
+                            .filter { it.isNotBlank() }.joinToString(" · ")
+                    ).forEach { drawLine(it) }
+                }
+                if (includePhotos && record.imageUri.isNotBlank() &&
+                    drawnImageUris.add(record.imageUri)
+                ) {
+                    val bitmap = loadPdfBitmap(context, record.imageUri)
+                    if (bitmap != null) {
+                        // نسبت واقعی عکس حفظ می‌شود و از قاب صفحه بیرون نمی‌زند.
+                        val scale = minOf(
+                            495f / bitmap.width,
+                            430f / bitmap.height
+                        )
+                        val width = bitmap.width * scale
+                        val height = bitmap.height * scale
+                        ensureSpace(height + 18f)
+                        val left = (595f - width) / 2f
+                        page!!.canvas.drawBitmap(
+                            bitmap, null,
+                            RectF(left, y, left + width, y + height),
+                            imagePaint
+                        )
+                        pageBitmaps.add(bitmap)
+                        y += height + 14f
+                    }
+                }
+                drawLine("—")
+            }
+            finishPage()
             val out = ByteArrayOutputStream()
             document.writeTo(out)
             saveBytes(context, "snapcopy-" + stamp() + ".pdf", "application/pdf", out.toByteArray())
         } catch (e: Exception) {
             null
         } finally {
+            // اگر وسط کار خطا شد، صفحهٔ باز هم بسته می‌شود تا سند خراب نماند.
+            try { finishPage() } catch (ignored: Exception) {}
             document.close()
         }
     }
