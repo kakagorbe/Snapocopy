@@ -28,7 +28,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -741,88 +742,172 @@ private fun ExportPanel(records: List<RecordsDb.Record>) {
 @Composable
 private fun RedactPanel(pro: Boolean, initialImageUri: String? = null) {
     val context = LocalContext.current
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var boxes by remember { mutableStateOf<List<RectF>>(emptyList()) }
-    var current by remember { mutableStateOf<RectF?>(null) }
+    // وضعیت با عکس رکورد کلید می‌خورد تا اگر پنل برای رکورد دیگری باز شد،
+    // عکس و انتخاب‌های رکورد قبلی روی آن نماند.
+    var bitmap by remember(initialImageUri) { mutableStateOf<Bitmap?>(null) }
+    var boxes by remember(initialImageUri) { mutableStateOf<List<RectF>>(emptyList()) }
+    var current by remember(initialImageUri) { mutableStateOf<RectF?>(null) }
+    var loading by remember(initialImageUri) {
+        mutableStateOf(!initialImageUri.isNullOrBlank())
+    }
+    var loadError by remember(initialImageUri) { mutableStateOf<String?>(null) }
+    var fromRecord by remember(initialImageUri) {
+        mutableStateOf(!initialImageUri.isNullOrBlank())
+    }
+    val saveRequester = remember { BringIntoViewRequester() }
+
+    fun loadUri(uri: Uri, recordPhoto: Boolean) {
+        loading = true
+        loadError = null
+        try {
+            // اول اندازه خوانده و نمونه‌برداری می‌شود تا عکس بزرگ گوشی را خفه نکند.
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            }
+            var sample = 1
+            while (bounds.outWidth > 0 && bounds.outHeight > 0 &&
+                (bounds.outWidth / (sample * 2) >= 1600 ||
+                    bounds.outHeight / (sample * 2) >= 1600)
+            ) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val loaded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, options)
+            }
+            if (loaded != null) {
+                val scale = maxOf(loaded.width, loaded.height).toFloat() / 1600f
+                bitmap = if (scale > 1f) {
+                    Bitmap.createScaledBitmap(
+                        loaded,
+                        maxOf(1, (loaded.width / scale).toInt()),
+                        maxOf(1, (loaded.height / scale).toInt()),
+                        true
+                    )
+                } else loaded
+                boxes = emptyList()
+                current = null
+                fromRecord = recordPhoto
+            } else {
+                bitmap = null
+                loadError = if (recordPhoto) {
+                    "عکس این رکورد خوانده نشد؛ خودت انتخابش کن"
+                } else {
+                    "عکس خوانده نشد"
+                }
+            }
+        } catch (e: Exception) {
+            bitmap = null
+            loadError = if (recordPhoto) {
+                "عکس این رکورد خوانده نشد؛ خودت انتخابش کن"
+            } else {
+                "عکس خوانده نشد"
+            }
+        } finally {
+            loading = false
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                // اول اندازه خوانده و نمونه‌برداری می‌شود تا عکس بزرگ گوشی را خفه نکند.
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, bounds)
-                }
-                var sample = 1
-                while (bounds.outWidth / (sample * 2) >= 1600 ||
-                    bounds.outHeight / (sample * 2) >= 1600
-                ) {
-                    sample *= 2
-                }
-                val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                val loaded = context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, options)
-                }
-                if (loaded != null) {
-                    val maxSide = 1600
-                    val scale = maxOf(loaded.width, loaded.height).toFloat() / maxSide
-                    bitmap = if (scale > 1f) {
-                        Bitmap.createScaledBitmap(
-                            loaded,
-                            (loaded.width / scale).toInt(),
-                            (loaded.height / scale).toInt(),
-                            true
-                        )
-                    } else loaded
-                    boxes = emptyList()
-                } else {
-                    toast(context, "عکس خوانده نشد")
-                }
-            } catch (e: Exception) {
-                toast(context, "عکس خوانده نشد")
-            }
-        }
+        if (uri != null) loadUri(uri, recordPhoto = false)
     }
+
+    // وقتی از روی رکورد باز می‌شود، اسکرین‌شات همان رکورد خودکار عکس پنل است
+    // و کاربر لازم نیست دوباره از گالری انتخابش کند.
     LaunchedEffect(initialImageUri) {
-        if (!initialImageUri.isNullOrBlank() && bitmap == null) {
+        if (!initialImageUri.isNullOrBlank()) {
+            loadUri(Uri.parse(initialImageUri), recordPhoto = true)
+        } else {
+            loading = false
+        }
+    }
+
+    // بعد از اولین انتخاب، دکمهٔ ذخیره خودش جلوی چشم می‌آید؛ زیر عکس بلند
+    // از صفحه بیرون نمی‌ماند.
+    LaunchedEffect(boxes.size) {
+        if (boxes.size == 1) {
             try {
-                val uri = Uri.parse(initialImageUri)
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, bounds)
-                }
-                var sample = 1
-                while (bounds.outWidth / (sample * 2) >= 1600 ||
-                    bounds.outHeight / (sample * 2) >= 1600
-                ) sample *= 2
-                val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                val loaded = context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, options)
-                }
-                if (loaded != null) {
-                    val scale = maxOf(loaded.width, loaded.height).toFloat() / 1600f
-                    bitmap = if (scale > 1f) Bitmap.createScaledBitmap(
-                        loaded, (loaded.width / scale).toInt(),
-                        (loaded.height / scale).toInt(), true
-                    ) else loaded
-                    boxes = emptyList()
-                }
+                saveRequester.bringIntoView()
             } catch (e: Exception) {
-                toast(context, "عکس رکورد خوانده نشد؛ خودت انتخابش کن")
+                // اگر پنل هنوز آماده نباشد، دکمه زیر عکس در دسترس است.
             }
         }
     }
+
+    fun saveRedacted() {
+        val bmp = bitmap ?: return
+        if (boxes.isEmpty()) {
+            toast(context, "اول روی بخش حساس بکش")
+            return
+        }
+        val prefs = ProState.prefs(context)
+        val calendar = Calendar.getInstance()
+        val today = calendar.get(Calendar.YEAR) * 1000 +
+            calendar.get(Calendar.DAY_OF_YEAR)
+        val usedDay = prefs.getInt("redact_day", -1)
+        // مقدار قدیمی فقط روز سال بود؛ همان روزِ امسال حساب می‌شود.
+        val used = if (usedDay == today ||
+            usedDay == calendar.get(Calendar.DAY_OF_YEAR)
+        ) prefs.getInt("redact_count", 0) else 0
+        if (!pro && used >= 2) {
+            toast(context, "سهم رایگان امروز تموم شد؛ پرو نامحدوده ◆")
+            return
+        }
+        val cleaned = ProEngine.redactBitmap(bmp, boxes)
+        val uri = ProEngine.saveBitmap(context, cleaned)
+        if (uri != null) {
+            prefs.edit().putInt("redact_day", today)
+                .putInt("redact_count", used + 1).apply()
+            toast(context, "عکس تمیز ذخیره شد")
+            ProEngine.shareFile(context, uri, "image/jpeg")
+        } else toast(context, "ذخیره نشد")
+    }
+
     PanelTitle("🫥 محو اطلاعات")
     Text(
-        text = if (pro) "عکس رو انتخاب کن و روی بخش حساس بکش تا محو بشه."
-        else "رایگان روزی ۲ بار؛ پرو نامحدود. عکس رو انتخاب کن و روی بخش حساس بکش.",
+        text = when {
+            loading -> "عکس همین رکورد داره میاد..."
+            bitmap != null && fromRecord ->
+                "عکس همین رکورد انتخاب شده؛ روی بخش حساس بکش تا محو بشه."
+            pro -> "عکس رو انتخاب کن و روی بخش حساس بکش تا محو بشه."
+            else -> "رایگان روزی ۲ بار؛ پرو نامحدود. عکس رو انتخاب کن و روی بخش حساس بکش."
+        },
         fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
     )
+    loadError?.let { message ->
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = message,
+            fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFFCA5A5)
+        )
+    }
     Spacer(modifier = Modifier.height(12.dp))
-    ProButton("انتخاب عکس") { picker.launch("image/*") }
+    if (bitmap == null) {
+        if (!loading) {
+            ProButton("انتخاب عکس") { picker.launch("image/*") }
+        }
+    } else {
+        ProButton("تغییر عکس", primary = false) { picker.launch("image/*") }
+    }
+
     val bmp = bitmap
     if (bmp != null) {
+        if (boxes.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "${faDigits(boxes.size.toString())} بخش انتخاب شد",
+                fontFamily = Estedad, fontSize = 13.sp,
+                fontWeight = FontWeight.Bold, color = Color(0xFF4ADE80)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProButton("محو و ذخیره") { saveRedacted() }
+                ProButton("پاک کردن انتخاب", primary = false) { boxes = emptyList() }
+            }
+        }
         Spacer(modifier = Modifier.height(14.dp))
         // عکس با نسبت واقعی خودش وسط پنل می‌نشیند؛ قاب ثابت قبلی اسکرین‌شات
         // بلند را می‌کشید و له می‌کرد. کادر انتخاب هم دقیقاً روی خود عکس است.
@@ -834,104 +919,89 @@ private fun RedactPanel(pro: Boolean, initialImageUri: String? = null) {
             val displayWidth = minOf(maxWidth, 520.dp * imageRatio)
             val displayHeight = displayWidth / imageRatio
             Box(
-            modifier = Modifier.size(displayWidth, displayHeight)
-                .clip(RoundedCornerShape(18.dp))
-                .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(18.dp))
-                .pointerInput(bmp) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            val x = (offset.x / size.width).coerceIn(0f, 1f)
-                            val y = (offset.y / size.height).coerceIn(0f, 1f)
-                            current = RectF(x, y, x, y)
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            val start = current ?: return@detectDragGestures
-                            val x = (change.position.x / size.width).coerceIn(0f, 1f)
-                            val y = (change.position.y / size.height).coerceIn(0f, 1f)
-                            current = RectF(start.left, start.top, x, y)
-                        },
-                        onDragEnd = {
+                modifier = Modifier.size(displayWidth, displayHeight)
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(1.dp, Color(0x4D67E8F9), RoundedCornerShape(18.dp))
+                    .pointerInput(bmp, boxes) {
+                        // لمس روی عکس کامل مصرف می‌شود تا اسکرول پنل،
+                        // کشیدن برای انتخاب بخش حساس را ندزدد.
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            down.consume()
+                            val startX = (down.position.x / size.width).coerceIn(0f, 1f)
+                            val startY = (down.position.y / size.height).coerceIn(0f, 1f)
+                            current = RectF(startX, startY, startX, startY)
+                            var finished = false
+                            while (!finished) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull {
+                                    it.id == down.id
+                                } ?: break
+                                change.consume()
+                                val x = (change.position.x / size.width).coerceIn(0f, 1f)
+                                val y = (change.position.y / size.height).coerceIn(0f, 1f)
+                                current = RectF(startX, startY, x, y)
+                                if (!change.pressed) finished = true
+                            }
                             current?.let { box ->
                                 val normalized = RectF(
-                                    minOf(box.left, box.right), minOf(box.top, box.bottom),
-                                    maxOf(box.left, box.right), maxOf(box.top, box.bottom)
+                                    minOf(box.left, box.right),
+                                    minOf(box.top, box.bottom),
+                                    maxOf(box.left, box.right),
+                                    maxOf(box.top, box.bottom)
                                 )
-                                if (normalized.width() > 0.02f && normalized.height() > 0.01f) {
+                                if (normalized.width() > 0.01f &&
+                                    normalized.height() > 0.005f
+                                ) {
                                     boxes = boxes + normalized
                                 }
                             }
                             current = null
-                        },
-                        onDragCancel = { current = null }
-                    )
-                }
-        ) {
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val all = boxes + listOfNotNull(current)
-                all.forEach { box ->
-                    drawRect(
-                        color = Color(0x6622D3EE),
-                        topLeft = Offset(
-                            minOf(box.left, box.right) * size.width,
-                            minOf(box.top, box.bottom) * size.height
-                        ),
-                        size = Size(
-                            kotlin.math.abs(box.right - box.left) * size.width,
-                            kotlin.math.abs(box.bottom - box.top) * size.height
+                        }
+                    }
+            ) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val all = boxes + listOfNotNull(current)
+                    all.forEach { box ->
+                        drawRect(
+                            color = Color(0x6622D3EE),
+                            topLeft = Offset(
+                                minOf(box.left, box.right) * size.width,
+                                minOf(box.top, box.bottom) * size.height
+                            ),
+                            size = Size(
+                                kotlin.math.abs(box.right - box.left) * size.width,
+                                kotlin.math.abs(box.bottom - box.top) * size.height
+                            )
                         )
-                    )
-                    drawRect(
-                        color = Color(0xFF22D3EE),
-                        topLeft = Offset(
-                            minOf(box.left, box.right) * size.width,
-                            minOf(box.top, box.bottom) * size.height
-                        ),
-                        size = Size(
-                            kotlin.math.abs(box.right - box.left) * size.width,
-                            kotlin.math.abs(box.bottom - box.top) * size.height
-                        ),
-                        style = Stroke(width = 2.dp.toPx())
-                    )
+                        drawRect(
+                            color = Color(0xFF22D3EE),
+                            topLeft = Offset(
+                                minOf(box.left, box.right) * size.width,
+                                minOf(box.top, box.bottom) * size.height
+                            ),
+                            size = Size(
+                                kotlin.math.abs(box.right - box.left) * size.width,
+                                kotlin.math.abs(box.bottom - box.top) * size.height
+                            ),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
                 }
-            }
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ProButton("محو و ذخیره") {
-                if (boxes.isEmpty()) {
-                    toast(context, "اول روی بخش حساس بکش")
-                    return@ProButton
-                }
-                val prefs = ProState.prefs(context)
-                val calendar = Calendar.getInstance()
-                val today = calendar.get(Calendar.YEAR) * 1000 +
-                    calendar.get(Calendar.DAY_OF_YEAR)
-                val usedDay = prefs.getInt("redact_day", -1)
-                // مقدار قدیمی فقط روز سال بود؛ همان روزِ امسال حساب می‌شود.
-                val used = if (usedDay == today ||
-                    usedDay == calendar.get(Calendar.DAY_OF_YEAR)
-                ) prefs.getInt("redact_count", 0) else 0
-                if (!pro && used >= 2) {
-                    toast(context, "سهم رایگان امروز تموم شد؛ پرو نامحدوده ◆")
-                    return@ProButton
-                }
-                val cleaned = ProEngine.redactBitmap(bmp, boxes)
-                val uri = ProEngine.saveBitmap(context, cleaned)
-                if (uri != null) {
-                    prefs.edit().putInt("redact_day", today)
-                        .putInt("redact_count", used + 1).apply()
-                    toast(context, "عکس تمیز ذخیره شد")
-                    ProEngine.shareFile(context, uri, "image/jpeg")
-                } else toast(context, "ذخیره نشد")
-            }
+        Row(
+            modifier = Modifier.bringIntoViewRequester(saveRequester),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ProButton("محو و ذخیره") { saveRedacted() }
             ProButton("پاک کردن انتخاب", primary = false) { boxes = emptyList() }
         }
     }
