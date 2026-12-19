@@ -890,6 +890,7 @@ private fun ExportPanel(records: List<RecordsDb.Record>) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RedactPanel(pro: Boolean, initialImageUri: String? = null) {
     val context = LocalContext.current
