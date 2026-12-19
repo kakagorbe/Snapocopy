@@ -17,6 +17,10 @@ import com.snapcopy.app.debug.DebugLog
 // خود رکورد و متنش در برنامه می‌ماند.
 class AutoDeleteReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.getBooleanExtra("globalBatch", false)) {
+            ProEngine.processDueGlobalAutoDeletes(context)
+            return
+        }
         val imageUri = intent.getStringExtra("imageUri") ?: return
         if (imageUri.isBlank()) return
         val deleted = try {

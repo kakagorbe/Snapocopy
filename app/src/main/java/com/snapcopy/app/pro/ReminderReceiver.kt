@@ -9,6 +9,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.snapcopy.app.MainActivity
 import com.snapcopy.app.R
+import com.snapcopy.app.data.RecordsDb
 
 // یادآور پرو: سر وقت، اعلان رکورد را نشان می‌دهد.
 class ReminderReceiver : BroadcastReceiver() {
@@ -42,5 +43,9 @@ class ReminderReceiver : BroadcastReceiver() {
         var id = intent.getIntExtra("id", 0)
         if (id == 0) id = (System.currentTimeMillis() % 100000).toInt() + 1
         manager.notify(id, notification)
+        // یادآور انجام شد؛ دیگر در پنل فعال نشان داده نمی‌شود.
+        intent.getStringExtra("value")?.let { value ->
+            if (value.isNotBlank()) RecordsDb(context).setReminder(value, 0L)
+        }
     }
 }

@@ -28,8 +28,10 @@ class BootReceiver : BroadcastReceiver() {
         // حتی اگر نگهبان خاموش باشد، وقت حذفشان از دست نمی‌رود.
         try {
             ProEngine.restoreRecordAutoDeletes(context)
+            ProEngine.restoreGlobalAutoDeletes(context)
+            ProEngine.restoreReminders(context)
         } catch (e: Exception) {
-            DebugLog.log(context, "برگرداندن حذف‌های انتخابی خطا داد: ${e.message}")
+            DebugLog.log(context, "برگرداندن یادآور و حذف‌ها خطا داد: ${e.message}")
         }
 
         val prefs = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)

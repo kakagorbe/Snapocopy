@@ -2133,6 +2133,10 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
         if (savedAt > System.currentTimeMillis()) savedAt
         else System.currentTimeMillis() + 24 * 3600_000L
     }
+    val wasEnabled = remember { prefs.getBoolean("pro_autodelete", false) }
+    val previousMode = remember {
+        if (prefs.getString("pro_autodelete_mode", "delay") == "at") "at" else "delay"
+    }
 
     fun save(atMillis: Long) {
         prefs.edit()
@@ -2141,6 +2145,19 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
             .putInt("pro_autodelete_hours", hours)
             .putLong("pro_autodelete_at", atMillis)
             .apply()
+        when {
+            // خاموش کردن، صف حذف‌های کلی قبلی را هم لغو می‌کند.
+            !enabled -> ProEngine.cancelGlobalAutoDeletes(context)
+            // تاریخ دلخواه شامل اسکرین‌شات‌های قبلی هم می‌شود، نه فقط
+            // شکارهایی که بعد از روشن کردن گرفته می‌شوند.
+            mode == "at" ->
+                ProEngine.enqueueExistingForGlobalAutoDelete(context, atMillis)
+            // برگشتن از تاریخ دلخواه به حالت چندساعته، صف وقت قبلی را
+            // پاک می‌کند؛ ذخیرهٔ دوبارهٔ همان حالت چندساعته صف شکارهای
+            // قبلی را نگه می‌دارد.
+            !wasEnabled || previousMode == "at" ->
+                ProEngine.cancelGlobalAutoDeletes(context)
+        }
         toast(
             context,
             when {

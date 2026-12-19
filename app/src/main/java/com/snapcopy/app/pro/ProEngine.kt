@@ -1,6 +1,8 @@
 package com.snapcopy.app.pro
 
 import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -21,7 +23,11 @@ import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
+import com.snapcopy.app.MainActivity
+import com.snapcopy.app.R
+import com.snapcopy.app.debug.DebugLog
 import com.snapcopy.app.data.RecordsDb
 import org.json.JSONArray
 import org.json.JSONObject
@@ -754,6 +760,18 @@ object ProEngine {
                 editor.putLong("pro_autodelete_at", root.optLong("autoDeleteAt", 0L))
             }
             editor.apply()
+            // تنظیم حذف کلیِ برگشته هم واقعاً در صف می‌رود؛ در حالت
+            // تاریخ دلخواه عکس‌های رکوردهای برگشته هم شاملش می‌شوند.
+            val restoredPrefs = ProState.prefs(context)
+            val restoredAt = restoredPrefs.getLong("pro_autodelete_at", 0L)
+            if (restoredPrefs.getBoolean("pro_autodelete", false) &&
+                restoredPrefs.getString("pro_autodelete_mode", "delay") == "at" &&
+                restoredAt > System.currentTimeMillis()
+            ) {
+                enqueueExistingForGlobalAutoDelete(context, restoredAt)
+            } else {
+                restoreGlobalAutoDeletes(context)
+            }
         } catch (e: Exception) {
             // تعداد واقعیِ برگشته گزارش می‌شود، نه صفرِ دروغین.
         }
@@ -770,6 +788,7 @@ object ProEngine {
             putExtra("text", plain.display)
             // شناسهٔ ثابت اعلان، تا یادآورها روی هم نیفتند و همدیگر را پاک نکنند.
             putExtra("id", record.value.hashCode())
+            putExtra("value", record.value)
         }
         val pending = PendingIntent.getBroadcast(
             context, record.value.hashCode(), intent,
@@ -794,6 +813,210 @@ object ProEngine {
         alarm.cancel(pending)
         pending.cancel()
         RecordsDb(context).setReminder(record.value, 0L)
+    }
+
+
+    // زنگ یادآورها با خاموش شدن گوشی از بین می‌رود؛ بعد از روشن شدن،
+    // آینده‌ها دوباره گذاشته می‌شوند و عقب‌افتاده‌ها کمی بعد خبر می‌دهند
+    // تا پنل «یادآور فعاله» نگوید ولی اعلانی نیاید.
+    fun restoreReminders(context: Context) {
+        val now = System.currentTimeMillis()
+        RecordsDb(context).all()
+            .filter { it.reminder > 0L }
+            .forEach { record ->
+                if (record.vault) {
+                    // یادآور رکورد خزانه نباید متن خوانا را در اعلان نشان بدهد.
+                    RecordsDb(context).setReminder(record.value, 0L)
+                } else {
+                    val at = if (record.reminder > now) record.reminder else now + 5000L
+                    scheduleReminder(context, record, at)
+                }
+            }
+    }
+
+    // حذف خودکار کلیِ کشوی تنظیمات: وقت حذف هر عکس ذخیره می‌شود و یک
+    // زنگ برای نزدیک‌ترین وقت گذاشته می‌شود؛ پس به زنده ماندن نگهبان
+    // یا روشن ماندن گوشی وابسته نیست و بعد از ری‌استارت هم برمی‌گردد.
+    private fun globalAutoDeletePending(context: Context): MutableMap<String, Long> {
+        val saved = ProState.prefs(context)
+            .getStringSet("pro_autodelete_pending", emptySet()) ?: emptySet()
+        val result = mutableMapOf<String, Long>()
+        saved.forEach { entry ->
+            val parts = entry.split("|", limit = 2)
+            val at = parts.getOrNull(0)?.toLongOrNull()
+            val uri = parts.getOrNull(1)
+            if (at != null && !uri.isNullOrEmpty()) result[uri] = at
+        }
+        return result
+    }
+
+    private fun saveGlobalAutoDeletePending(context: Context, pending: Map<String, Long>) {
+        ProState.prefs(context).edit()
+            .putStringSet(
+                "pro_autodelete_pending",
+                pending.entries.map { (uri, at) -> "$at|$uri" }.toSet()
+            )
+            .apply()
+    }
+
+    private fun globalAutoDeleteAlarmPending(context: Context): PendingIntent {
+        val intent = Intent(context, AutoDeleteReceiver::class.java).apply {
+            data = Uri.parse("snapcopy://global-autodelete")
+            putExtra("globalBatch", true)
+        }
+        return PendingIntent.getBroadcast(
+            context, 0x5A17, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun scheduleGlobalAutoDeleteAlarm(context: Context) {
+        val pending = globalAutoDeletePending(context)
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val alarmPending = globalAutoDeleteAlarmPending(context)
+        val nextAt = pending.values.minOrNull()
+        if (nextAt == null) {
+            alarm.cancel(alarmPending)
+            return
+        }
+        val at = maxOf(nextAt, System.currentTimeMillis() + 1000L)
+        try {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarmPending)
+        } catch (e: Exception) {
+            alarm.set(AlarmManager.RTC_WAKEUP, at, alarmPending)
+        }
+    }
+
+    fun scheduleGlobalAutoDelete(context: Context, imageUri: String, atMillis: Long) {
+        if (imageUri.isBlank() || atMillis <= System.currentTimeMillis()) return
+        val pending = globalAutoDeletePending(context)
+        pending[imageUri] = atMillis
+        saveGlobalAutoDeletePending(context, pending)
+        scheduleGlobalAutoDeleteAlarm(context)
+    }
+
+    // حالت تاریخ دلخواه کشو: عکس‌های رکوردهای قبلی هم تا آن وقت گرفته
+    // شده‌اند، پس همه‌شان همان وقت در صف حذف می‌روند، نه فقط شکارهای بعدی.
+    fun enqueueExistingForGlobalAutoDelete(context: Context, atMillis: Long) {
+        if (atMillis <= System.currentTimeMillis()) return
+        val pending = globalAutoDeletePending(context)
+        RecordsDb(context).all()
+            .map { it.imageUri }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .forEach { pending[it] = atMillis }
+        // وقت قبلیِ عکس‌های در صف هم به وقت تازه منتقل می‌شود.
+        pending.keys.toList().forEach { pending[it] = atMillis }
+        saveGlobalAutoDeletePending(context, pending)
+        scheduleGlobalAutoDeleteAlarm(context)
+    }
+
+    fun cancelGlobalAutoDeletes(context: Context) {
+        saveGlobalAutoDeletePending(context, emptyMap())
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarm.cancel(globalAutoDeleteAlarmPending(context))
+    }
+
+    fun restoreGlobalAutoDeletes(context: Context) {
+        val prefs = ProState.prefs(context)
+        if (!prefs.getBoolean("pro_enabled", false) ||
+            !prefs.getBoolean("pro_autodelete", false)
+        ) {
+            cancelGlobalAutoDeletes(context)
+            return
+        }
+        scheduleGlobalAutoDeleteAlarm(context)
+    }
+
+    // سر وقت حذف کلی: هر عکس جدا تلاش می‌شود. اندرویدهای تازه برای عکس
+    // برنامه‌های دیگر تأیید کاربر می‌خواهند؛ در آن حالت شکست بی‌صدا
+    // نمی‌ماند و یک اعلان جمعی می‌آید تا داخل برنامه تأیید شود.
+    fun processDueGlobalAutoDeletes(context: Context) {
+        val prefs = ProState.prefs(context)
+        if (!prefs.getBoolean("pro_enabled", false) ||
+            !prefs.getBoolean("pro_autodelete", false)
+        ) {
+            cancelGlobalAutoDeletes(context)
+            return
+        }
+        val now = System.currentTimeMillis()
+        val pending = globalAutoDeletePending(context)
+        val due = pending.filterValues { it <= now }
+        if (due.isEmpty()) {
+            scheduleGlobalAutoDeleteAlarm(context)
+            return
+        }
+        due.keys.forEach { pending.remove(it) }
+        saveGlobalAutoDeletePending(context, pending)
+        var needsConsent = 0
+        due.keys.forEach { imageUri ->
+            val deleted = try {
+                context.contentResolver.delete(Uri.parse(imageUri), null, null)
+            } catch (e: Exception) {
+                -1
+            }
+            if (deleted > 0) {
+                RecordsDb(context).clearImage(imageUri)
+            } else {
+                val stillThere = try {
+                    context.contentResolver.openInputStream(Uri.parse(imageUri))
+                        ?.use { true } ?: false
+                } catch (e: Exception) {
+                    false
+                }
+                if (!stillThere) {
+                    RecordsDb(context).clearImage(imageUri)
+                } else {
+                    needsConsent++
+                }
+            }
+        }
+        if (needsConsent > 0) {
+            DebugLog.log(context, "حذف خودکار کلی تأیید کاربر می‌خواهد")
+            notifyGlobalAutoDeleteNeedsConsent(context, needsConsent)
+        } else {
+            DebugLog.log(context, "اسکرین‌شات‌های حذف خودکار کلی از گالری پاک شدند")
+        }
+        // اگر وقت دلخواه گذشته، حذف خودکار خاموش می‌شود تا شکار تازه
+        // همان لحظه پاک نشود؛ حالت چندساعته برای شکارهای بعدی روشن می‌ماند.
+        if (prefs.getString("pro_autodelete_mode", "delay") == "at" &&
+            prefs.getLong("pro_autodelete_at", 0L) <= now
+        ) {
+            prefs.edit().putBoolean("pro_autodelete", false).apply()
+            cancelGlobalAutoDeletes(context)
+        } else {
+            scheduleGlobalAutoDeleteAlarm(context)
+        }
+    }
+
+    private fun notifyGlobalAutoDeleteNeedsConsent(context: Context, count: Int) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    "autodelete", "حذف از گالری", NotificationManager.IMPORTANCE_DEFAULT
+                )
+            )
+        }
+        val open = PendingIntent.getActivity(
+            context, 0x5A18,
+            Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val text = "وقت حذف خودکار " + faDigits(count.toString()) +
+            " اسکرین‌شات رسیده، ولی گوشی برای پاک کردنشون تأییدت رو می‌خواد؛ " +
+            "تو اسنپ‌کپی روی رکوردشون «حذف از گالری» رو بزن و تأیید کن. رکوردها می‌مونن."
+        val notification = NotificationCompat.Builder(context, "autodelete")
+            .setSmallIcon(R.drawable.ic_stat_snapcopy)
+            .setContentTitle("🧹 حذف خودکار")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(0x5A18, notification)
     }
 
     // حذف انتخابی اسکرین‌شات یک رکورد از گالری؛ خود رکورد در برنامه می‌ماند.
