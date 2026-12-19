@@ -270,14 +270,12 @@ private fun ProPlanRow(
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .then(
-                    if (selected) Modifier.shadow(
-                        10.dp, RoundedCornerShape(24.dp),
-                        ambientColor = Color(0xFF22C55E), spotColor = Color(0xFF22C55E)
-                    ) else Modifier
-                )
                 .background(
-                    if (selected) Color(0x2E22C55E) else Color(0x14FFFFFF),
+                    if (selected) Brush.verticalGradient(
+                        listOf(Color(0xFF14532D), Color(0xFF052E16))
+                    ) else Brush.verticalGradient(
+                        listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))
+                    ),
                     RoundedCornerShape(24.dp)
                 )
                 .border(
