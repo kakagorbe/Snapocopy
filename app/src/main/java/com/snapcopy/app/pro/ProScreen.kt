@@ -3076,22 +3076,133 @@ private fun BackupPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit) 
             }
         }
     }
-    PanelTitle("💾 پشتیبان‌گیری")
-    Text(
-        text = "از همه رکوردها و تنظیمات پرو یه فایل امن ساخته می‌شه؛ هر وقت خواستی برگردونش.",
-        fontFamily = Estedad, fontSize = 13.sp, color = Color(0xFFCBD5E1)
-    )
-    Spacer(modifier = Modifier.height(14.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ProButton("ساختن پشتیبان") {
-            val uri = ProEngine.saveBackup(context, records)
-            if (uri != null) {
-                toast(context, "پشتیبان ذخیره شد")
-                ProEngine.shareFile(context, uri, "application/json")
-            } else toast(context, "پشتیبان نشد")
-        }
-        ProButton("برگرداندن", primary = false) {
-            importer.launch(arrayOf("application/json", "text/plain", "*/*"))
+    // ظاهر تأییدشدهٔ پشتیبان‌گیری: کارت تیرهٔ فیروزه‌ای، آیکون داخل دایرهٔ
+    // خط‌چین، هشدار خوانا بودن فایل و دکمه‌های قرصی تمام‌عرض.
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val density = LocalDensity.current
+        val cardWidthPx = with(density) { maxWidth.coerceAtMost(390.dp).toPx() }
+        Column(
+            modifier = Modifier.widthIn(max = 390.dp).fillMaxWidth()
+                .shadow(
+                    22.dp, RoundedCornerShape(30.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.55f),
+                    spotColor = Color.Black.copy(alpha = 0.55f)
+                )
+                .background(
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color(0xFF0E7490),
+                            0.64f to Color(0xFF0C1524),
+                            1f to Color(0xFF0C1524)
+                        ),
+                        center = Offset(cardWidthPx / 2f, -cardWidthPx * 0.15f),
+                        radius = cardWidthPx * 1.05f
+                    ),
+                    RoundedCornerShape(30.dp)
+                )
+                .border(2.dp, Color(0xFF22D3EE), RoundedCornerShape(30.dp))
+                .clip(RoundedCornerShape(30.dp))
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier.size(62.dp)
+                    .background(
+                        Color(0xFF22D3EE).copy(alpha = 0.10f),
+                        RoundedCornerShape(99.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = Color(0xFF22D3EE),
+                        radius = size.minDimension / 2f - 2.dp.toPx(),
+                        style = Stroke(
+                            width = 2.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(
+                                floatArrayOf(7.dp.toPx(), 5.dp.toPx())
+                            )
+                        )
+                    )
+                }
+                Text(text = "💾", fontSize = 30.sp, textAlign = TextAlign.Center)
+            }
+            Spacer(modifier = Modifier.height(13.dp))
+            Text(
+                text = "پشتیبان‌گیری", fontFamily = Estedad, fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold, color = Color.White,
+                textAlign = TextAlign.Center, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(13.dp))
+            Text(
+                text = "از رکوردها و گاوصندوق یه فایل پشتیبان بگیر",
+                fontFamily = Estedad, fontSize = 13.5.sp,
+                color = Color(0xFFE2E8F0), textAlign = TextAlign.Center,
+                lineHeight = 22.sp, modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(13.dp))
+            Text(
+                text = "⚠️ فایل پشتیبان خواناست؛ برای کسی نفرستش",
+                fontFamily = Estedad, fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold, color = Color(0xFFFDE68A),
+                textAlign = TextAlign.Center, lineHeight = 21.sp,
+                modifier = Modifier.fillMaxWidth()
+                    .background(
+                        Color(0xFFFDE68A).copy(alpha = 0.12f),
+                        RoundedCornerShape(18.dp)
+                    )
+                    .border(1.5.dp, Color(0xFFF59E0B), RoundedCornerShape(18.dp))
+                    .padding(13.dp)
+            )
+            Spacer(modifier = Modifier.height(13.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF16A34A), Color(0xFF22C55E))
+                        ),
+                        RoundedCornerShape(99.dp)
+                    )
+                    .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(99.dp))
+                    .clip(RoundedCornerShape(99.dp))
+                    .clickable {
+                        val uri = ProEngine.saveBackup(context, records)
+                        if (uri != null) {
+                            toast(context, "پشتیبان ذخیره شد")
+                            ProEngine.shareFile(context, uri, "application/json")
+                        } else toast(context, "پشتیبان نشد")
+                    }
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "گرفتن پشتیبان", fontFamily = Estedad, fontSize = 15.5.sp,
+                    fontWeight = FontWeight.ExtraBold, color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+            }
+            Spacer(modifier = Modifier.height(13.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth()
+                    .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(99.dp))
+                    .clip(RoundedCornerShape(99.dp))
+                    .clickable {
+                        importer.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    }
+                    .padding(horizontal = 16.dp, vertical = 15.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "بازیابی از فایل", fontFamily = Estedad, fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold, color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
