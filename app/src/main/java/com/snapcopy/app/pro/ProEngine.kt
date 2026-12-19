@@ -558,6 +558,7 @@ object ProEngine {
                 put("tags", record.tags)
                 put("vault", record.vault)
                 put("reminder", record.reminder)
+                put("autoDelete", record.autoDelete)
             })
         }
         val prefs = ProState.prefs(context)
@@ -568,6 +569,8 @@ object ProEngine {
             put("pro", prefs.getBoolean("pro_enabled", false))
             put("autoDelete", prefs.getBoolean("pro_autodelete", false))
             put("autoDeleteHours", prefs.getInt("pro_autodelete_hours", 1))
+            put("autoDeleteMode", prefs.getString("pro_autodelete_mode", "delay"))
+            put("autoDeleteAt", prefs.getLong("pro_autodelete_at", 0L))
         }.toString()
     }
 
@@ -606,7 +609,8 @@ object ProEngine {
                     note = item.optString("note"),
                     tags = item.optString("tags"),
                     vault = vault,
-                    reminder = item.optLong("reminder")
+                    reminder = item.optLong("reminder"),
+                    autoDelete = item.optLong("autoDelete")
                 )
                 if (record.value.isBlank() || record.kind.isBlank()) continue
                 if (record.value in existing) continue
@@ -637,6 +641,10 @@ object ProEngine {
                     if (!vault && record.reminder > System.currentTimeMillis()) {
                         scheduleReminder(context, record, record.reminder)
                     }
+                    // حذف زمان‌بندی‌شدهٔ اسکرین‌شات این رکورد هم دوباره گذاشته می‌شود.
+                    if (record.autoDelete > System.currentTimeMillis()) {
+                        scheduleRecordAutoDelete(context, record, record.autoDelete)
+                    }
                 }
             }
             // فقط اگر پشتیبان این تنظیم را دارد بازنویسی می‌شود.
@@ -649,6 +657,15 @@ object ProEngine {
                     "pro_autodelete_hours",
                     root.optInt("autoDeleteHours", 1).coerceIn(1, 168)
                 )
+            }
+            if (root.has("autoDeleteMode")) {
+                editor.putString(
+                    "pro_autodelete_mode",
+                    if (root.optString("autoDeleteMode") == "at") "at" else "delay"
+                )
+            }
+            if (root.has("autoDeleteAt")) {
+                editor.putLong("pro_autodelete_at", root.optLong("autoDeleteAt", 0L))
             }
             editor.apply()
         } catch (e: Exception) {
@@ -691,6 +708,75 @@ object ProEngine {
         alarm.cancel(pending)
         pending.cancel()
         RecordsDb(context).setReminder(record.value, 0L)
+    }
+
+    // حذف انتخابی اسکرین‌شات یک رکورد از گالری؛ خود رکورد در برنامه می‌ماند.
+    // واحد زمان‌بندی خودِ عکس است، چون چند رکورد می‌توانند از یک اسکرین‌شات باشند.
+    // این انتخاب جدا از حذف خودکار کلیِ تنظیمات است و با خاموش بودن آن هم انجام می‌شود.
+    private fun recordAutoDeletePending(
+        context: Context,
+        imageUri: String
+    ): PendingIntent {
+        val intent = Intent(context, AutoDeleteReceiver::class.java).apply {
+            // شناسه از روی نشانی عکس است، نه متن رکورد؛ چیزی حساس در آن نیست.
+            data = Uri.parse("snapcopy://autodelete/" + imageUri.hashCode())
+            putExtra("imageUri", imageUri)
+        }
+        return PendingIntent.getBroadcast(
+            context, imageUri.hashCode() xor 0x5A17, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    fun scheduleRecordAutoDelete(
+        context: Context,
+        record: RecordsDb.Record,
+        atMillis: Long
+    ): Boolean {
+        if (record.imageUri.isBlank()) return false
+        if (atMillis <= System.currentTimeMillis()) return false
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pending = recordAutoDeletePending(context, record.imageUri)
+        try {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+        } catch (e: Exception) {
+            alarm.set(AlarmManager.RTC_WAKEUP, atMillis, pending)
+        }
+        RecordsDb(context).setAutoDeleteForImage(record.imageUri, atMillis)
+        return true
+    }
+
+    fun cancelRecordAutoDelete(context: Context, record: RecordsDb.Record) {
+        cancelRecordAutoDelete(context, record.imageUri)
+    }
+
+    fun cancelRecordAutoDelete(context: Context, imageUri: String) {
+        if (imageUri.isBlank()) return
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pending = recordAutoDeletePending(context, imageUri)
+        alarm.cancel(pending)
+        pending.cancel()
+        RecordsDb(context).setAutoDeleteForImage(imageUri, 0L)
+    }
+
+    // بعد از روشن شدن گوشی زنگ‌های حذف از بین می‌روند؛ آینده‌ها دوباره
+    // گذاشته می‌شوند و عقب‌افتاده‌ها کمی بعد اجرا می‌شوند.
+    fun restoreRecordAutoDeletes(context: Context) {
+        val now = System.currentTimeMillis()
+        RecordsDb(context).all()
+            .filter { it.imageUri.isNotBlank() && it.autoDelete > 0L }
+            .distinctBy { it.imageUri }
+            .forEach { record ->
+                val at = if (record.autoDelete > now) record.autoDelete else now + 5000L
+                val alarm =
+                    context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val pending = recordAutoDeletePending(context, record.imageUri)
+                try {
+                    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                } catch (e: Exception) {
+                    alarm.set(AlarmManager.RTC_WAKEUP, at, pending)
+                }
+            }
     }
 
     // محو کردن بخش‌های انتخاب‌شده عکس با پیکسلی کردن؛ boxes نسبت به اندازه عکس‌اند (۰ تا ۱).

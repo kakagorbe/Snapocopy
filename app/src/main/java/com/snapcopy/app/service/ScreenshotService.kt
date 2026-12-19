@@ -391,13 +391,27 @@ class ScreenshotService : Service() {
         val prefs = getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("pro_enabled", false)) return
         if (!prefs.getBoolean("pro_autodelete", false)) return
-        val hours = prefs.getInt("pro_autodelete_hours", 1).coerceIn(1, 168)
+        val now = System.currentTimeMillis()
+        // دو حالت: بعد از چند ساعت از شکار، یا در تاریخ و ساعت دلخواه.
+        // اگر وقت دلخواه گذشته باشد حذف خودکار خاموش می‌شود تا
+        // اسکرین‌شات تازه همان لحظه پاک نشود.
+        val deleteAt = if (prefs.getString("pro_autodelete_mode", "delay") == "at") {
+            val at = prefs.getLong("pro_autodelete_at", 0L)
+            if (at <= now) {
+                prefs.edit().putBoolean("pro_autodelete", false).apply()
+                return
+            }
+            at
+        } else {
+            val hours = prefs.getInt("pro_autodelete_hours", 1).coerceIn(1, 168)
+            now + hours * 3600_000L
+        }
         val uri = ContentUris.withAppendedId(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI, image.id
         ).toString()
-        val delay = hours * 3600_000L
+        val delay = deleteAt - now
         val pending = pendingAutoDeletes()
-        pending[uri] = System.currentTimeMillis() + delay
+        pending[uri] = deleteAt
         savePendingAutoDeletes(pending)
         mainHandler.postDelayed({ runAutoDelete(uri) }, autoDeleteToken, delay)
     }

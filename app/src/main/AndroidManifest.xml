@@ -91,6 +91,12 @@
             android:enabled="true"
             android:exported="false" />
 
+        <!-- حذف انتخابی اسکرین‌شات رکورد از گالری -->
+        <receiver
+            android:name=".pro.AutoDeleteReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
     </application>
 
 </manifest>

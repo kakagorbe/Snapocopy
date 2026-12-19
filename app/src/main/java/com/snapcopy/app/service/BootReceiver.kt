@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.snapcopy.app.debug.DebugLog
+import com.snapcopy.app.pro.ProEngine
 
 // بعد از روشن شدن گوشی یا به‌روزرسانی برنامه، اگر نگهبان روشن بوده و
 // دسترسی‌های اصلی کامل‌اند، خودش دوباره شروع می‌شود.
@@ -21,6 +22,14 @@ class BootReceiver : BroadcastReceiver() {
             action != "android.intent.action.QUICKBOOT_POWERON"
         ) {
             return
+        }
+
+        // حذف‌های انتخابی اسکرین‌شات رکوردها جدا از نگهبان‌اند؛
+        // حتی اگر نگهبان خاموش باشد، وقت حذفشان از دست نمی‌رود.
+        try {
+            ProEngine.restoreRecordAutoDeletes(context)
+        } catch (e: Exception) {
+            DebugLog.log(context, "برگرداندن حذف‌های انتخابی خطا داد: ${e.message}")
         }
 
         val prefs = context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)

@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 // دیتابیس واقعی اسنپ‌کپی روی خود گوشی؛ هیچ داده‌ای جایی ارسال نمی‌شود.
 class RecordsDb(context: Context) :
-    SQLiteOpenHelper(context, "snapcopy.db", null, 4) {
+    SQLiteOpenHelper(context, "snapcopy.db", null, 5) {
 
     companion object {
         // سرویس و صفحهٔ اصلی در یک پروسه‌اند؛ تغییر دیتابیس به صفحه خبر داده می‌شود
@@ -47,7 +47,9 @@ class RecordsDb(context: Context) :
         val note: String = "",
         val tags: String = "",
         val vault: Boolean = false,
-        val reminder: Long = 0L
+        val reminder: Long = 0L,
+        // وقت حذف اسکرین‌شات همین رکورد از گالری؛ صفر یعنی زمان‌بندی نشده.
+        val autoDelete: Long = 0L
     )
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -55,7 +57,7 @@ class RecordsDb(context: Context) :
             "CREATE TABLE records (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                 "kind TEXT, value TEXT UNIQUE, display TEXT, detail TEXT," +
-                "category TEXT, time INTEGER, image_uri TEXT, source_app TEXT, name TEXT, note TEXT, tags TEXT, vault INTEGER, reminder INTEGER)"
+                "category TEXT, time INTEGER, image_uri TEXT, source_app TEXT, name TEXT, note TEXT, tags TEXT, vault INTEGER, reminder INTEGER, auto_delete INTEGER)"
         )
     }
 
@@ -84,6 +86,10 @@ class RecordsDb(context: Context) :
             addColumnIfMissing(db, "tags", "TEXT")
             addColumnIfMissing(db, "vault", "INTEGER")
             addColumnIfMissing(db, "reminder", "INTEGER")
+        }
+        if (oldVersion < 5) {
+            // حذف اسکرین‌شات انتخابی هر رکورد از گالری.
+            addColumnIfMissing(db, "auto_delete", "INTEGER")
         }
         if (oldVersion < 3) {
             // شماره‌های موبایل قدیمی که در متفرقه بودند به دستهٔ خودشان می‌روند.
@@ -129,6 +135,35 @@ class RecordsDb(context: Context) :
         }
     }
 
+    // زمان حذف از گالری برای همهٔ رکوردهای یک اسکرین‌شات یکی است؛
+    // چند رکورد ممکن است از یک عکس آمده باشند.
+    fun setAutoDeleteForImage(imageUri: String, at: Long) {
+        if (imageUri.isBlank()) return
+        val values = ContentValues().apply { put("auto_delete", at) }
+        if (writableDatabase.update(
+                "records", values, "image_uri = ?", arrayOf(imageUri)
+            ) > 0
+        ) {
+            notifyChanged()
+        }
+    }
+
+    // اسکرین‌شات از گالری پاک شده؛ رکورد می‌ماند ولی عکس کوچک و
+    // زمان‌بندی حذفش برداشته می‌شود تا به عکسِ نیست اشاره نکند.
+    fun clearImage(imageUri: String) {
+        if (imageUri.isBlank()) return
+        val values = ContentValues().apply {
+            put("image_uri", "")
+            put("auto_delete", 0L)
+        }
+        if (writableDatabase.update(
+                "records", values, "image_uri = ?", arrayOf(imageUri)
+            ) > 0
+        ) {
+            notifyChanged()
+        }
+    }
+
     // جایگزینی کامل یک رکورد؛ برای بردن به خزانه و برگرداندنش.
     fun replaceRecord(oldValue: String, record: Record): Boolean {
         val values = ContentValues().apply {
@@ -145,6 +180,7 @@ class RecordsDb(context: Context) :
             put("tags", record.tags)
             put("vault", if (record.vault) 1 else 0)
             put("reminder", record.reminder)
+            put("auto_delete", record.autoDelete)
         }
         val ok = try {
             writableDatabase.update("records", values, "value = ?", arrayOf(oldValue)) > 0
@@ -171,6 +207,7 @@ class RecordsDb(context: Context) :
             put("tags", record.tags)
             put("vault", if (record.vault) 1 else 0)
             put("reminder", record.reminder)
+            put("auto_delete", record.autoDelete)
         }
         val id = writableDatabase.insertWithOnConflict(
             "records", null, values, SQLiteDatabase.CONFLICT_IGNORE
@@ -210,7 +247,8 @@ class RecordsDb(context: Context) :
                         note = text("note"),
                         tags = text("tags"),
                         vault = number("vault") == 1L,
-                        reminder = number("reminder")
+                        reminder = number("reminder"),
+                        autoDelete = number("auto_delete")
                     )
                 )
             }

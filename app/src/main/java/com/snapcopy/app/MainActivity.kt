@@ -15,6 +15,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -437,7 +439,7 @@ private fun SnapCopyApp(
                     CatchRecord(
                         record.kind, record.value, record.display, record.detail,
                         record.category, record.time, record.imageUri, record.sourceApp,
-                        record.name, record.note, record.tags, record.vault, record.reminder
+                        record.name, record.note, record.tags, record.vault, record.reminder, record.autoDelete
                     )
                 }
             }
@@ -1140,7 +1142,8 @@ private data class CatchRecord(
     val note: String = "",
     val tags: String = "",
     val vault: Boolean = false,
-    val reminder: Long = 0L
+    val reminder: Long = 0L,
+    val autoDelete: Long = 0L
 )
 
 private fun parseRecords(json: String?): List<CatchRecord> {
@@ -1504,6 +1507,18 @@ private fun HomeScreen(
                                     RoundedCornerShape(99.dp)
                                 )
                                 .clickable {
+                                    // اگر این تنها رکوردِ آن اسکرین‌شات است،
+                                    // حذف زمان‌بندی‌شدهٔ عکسش هم لغو می‌شود.
+                                    if (record.imageUri.isNotBlank() &&
+                                        localRecords.count {
+                                            it.imageUri == record.imageUri
+                                        } <= 1
+                                    ) {
+                                        com.snapcopy.app.pro.ProEngine
+                                            .cancelRecordAutoDelete(
+                                                context, record.imageUri
+                                            )
+                                    }
                                     com.snapcopy.app.data.RecordsDb(context).delete(record.value)
                                     localRecords = localRecords.filter { it.value != record.value }
                                     deleting = null
@@ -2507,7 +2522,7 @@ private fun HomeScreen(
                 com.snapcopy.app.data.RecordsDb.Record(
                     record.kind, record.value, record.display, record.detail,
                     record.category, record.time, record.imageUri, record.sourceApp,
-                    record.name, record.note, record.tags, record.vault, record.reminder
+                    record.name, record.note, record.tags, record.vault, record.reminder, record.autoDelete
                 )
             },
             onClose = {
@@ -2519,7 +2534,7 @@ private fun HomeScreen(
                     CatchRecord(
                         record.kind, record.value, record.display, record.detail,
                         record.category, record.time, record.imageUri, record.sourceApp,
-                        record.name, record.note, record.tags, record.vault, record.reminder
+                        record.name, record.note, record.tags, record.vault, record.reminder, record.autoDelete
                     )
                 }
             },
@@ -2533,18 +2548,6 @@ private fun HomeScreen(
     }
 
     proFeatureOpen?.let { featureId ->
-        if (featureId == "autodelete") {
-            // حذف خودکار پاپ‌آپ مرکزی اختصاصی خودش را دارد؛
-            // کادر عمومی دورش نمی‌آید تا دو پاپ‌آپ روی هم نیفتند.
-            com.snapcopy.app.pro.ProFeaturePanel(
-                featureId = featureId,
-                records = emptyList(),
-                pro = proActive,
-                onChanged = {},
-                onApplyFilter = { _, _ -> },
-                onClose = { proFeatureOpen = null }
-            )
-        } else {
         // پنل قابلیت در جای درست خودش باز می‌شود و لمسش به زیر آن نمی‌رسد.
         Box(
             modifier = Modifier.fillMaxSize()
@@ -2582,7 +2585,7 @@ private fun HomeScreen(
                             record.kind, record.value, record.display, record.detail,
                             record.category, record.time, record.imageUri,
                             record.sourceApp, record.name, record.note, record.tags,
-                            record.vault, record.reminder
+                            record.vault, record.reminder, record.autoDelete
                         )
                     },
                     pro = proActive,
@@ -2596,7 +2599,7 @@ private fun HomeScreen(
                                     record.detail, record.category, record.time,
                                     record.imageUri, record.sourceApp, record.name,
                                     record.note, record.tags, record.vault,
-                                    record.reminder
+                                    record.reminder, record.autoDelete
                                 )
                             }
                     },
@@ -2631,11 +2634,11 @@ private fun HomeScreen(
                 }
             }
         }
-        }
     }
 
     if (settingsOpen) {
         var settingsRecording by remember { mutableStateOf(DebugLog.isRecording(context)) }
+        var autoDeleteExpanded by remember { mutableStateOf(false) }
         Box(
             modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
                 .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { settingsOpen = false }.statusBarsPadding()
@@ -2643,7 +2646,7 @@ private fun HomeScreen(
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp).heightIn(max = 560.dp)
+                modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp).heightIn(max = 700.dp)
                     .shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = Color(0xFF22D3EE), spotColor = Color(0xFF22D3EE))
                     .background(Brush.linearGradient(listOf(Color(0xF212263F), Color(0xF20B1220))), RoundedCornerShape(28.dp))
                     .border(1.dp, Color(0x8067E8F9), RoundedCornerShape(28.dp))
@@ -2721,29 +2724,65 @@ private fun HomeScreen(
                         "autodelete" to "🧹 حذف خودکار",
                         "backup" to "💾 پشتیبان‌گیری"
                     ).forEach { (featureId, label) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .background(Color(0x1422D3EE), RoundedCornerShape(16.dp))
-                                .border(1.dp, Color(0x4067E8F9), RoundedCornerShape(16.dp))
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    settingsOpen = false
-                                    openProFeature(featureId)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(Color(0x1422D3EE), RoundedCornerShape(16.dp))
+                                    .border(1.dp, Color(0x4067E8F9), RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        if (featureId == "autodelete") {
+                                            // حذف خودکار کشویی است: زیر همین ردیف
+                                            // در تنظیمات باز و بسته می‌شود، نه پاپ‌آپ.
+                                            proActive =
+                                                com.snapcopy.app.pro.ProState.isPro(context)
+                                            if (proActive) {
+                                                autoDeleteExpanded = !autoDeleteExpanded
+                                            } else {
+                                                settingsOpen = false
+                                                proOpen = true
+                                            }
+                                        } else {
+                                            settingsOpen = false
+                                            openProFeature(featureId)
+                                        }
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = label, fontFamily = Estedad, fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold, color = Color.White
+                                )
+                                Text(
+                                    text = when {
+                                        !proActive -> "🔒"
+                                        featureId == "autodelete" && autoDeleteExpanded -> "⌃ ◆"
+                                        featureId == "autodelete" -> "⌄ ◆"
+                                        else -> "◆"
+                                    },
+                                    fontSize = 14.sp,
+                                    color = if (proActive) Color(0xFFFACC15)
+                                    else Color(0xFF94A3B8)
+                                )
+                            }
+                            if (featureId == "autodelete") {
+                                AnimatedVisibility(
+                                    visible = autoDeleteExpanded,
+                                    enter = expandVertically(tween(300)) + fadeIn(tween(300)),
+                                    exit = shrinkVertically(tween(250)) + fadeOut(tween(200))
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .padding(top = 8.dp)
+                                    ) {
+                                        com.snapcopy.app.pro.AutoDeleteDrawer(
+                                            onClose = { autoDeleteExpanded = false }
+                                        )
+                                    }
                                 }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = label, fontFamily = Estedad, fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold, color = Color.White
-                            )
-                            Text(
-                                text = if (proActive) "◆" else "🔒",
-                                fontSize = 14.sp,
-                                color = if (proActive) Color(0xFFFACC15)
-                                else Color(0xFF94A3B8)
-                            )
+                            }
                         }
                     }
                 }
@@ -3217,6 +3256,12 @@ private fun RecordRow(
                 "contact" to "👤 کپی مخاطب"
             ).forEach { (featureId, label) ->
                 ProPlaceChip(label, proActive) { onProAction(featureId) }
+            }
+            // حذف انتخابی همین اسکرین‌شات از گالری؛ رکوردش در برنامه می‌ماند.
+            if (record.imageUri.isNotBlank()) {
+                ProPlaceChip("🧹 حذف از گالری", proActive) {
+                    onProAction("autodelete")
+                }
             }
             if (record.imageUri.isNotBlank()) {
                 Text(
