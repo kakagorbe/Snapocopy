@@ -3338,26 +3338,28 @@ private fun AutoDeleteTile(
     text: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
+    val shape = RoundedCornerShape(if (compact) 12.dp else 22.dp)
     Box(
         modifier = modifier
             .background(
                 if (selected) Color(0xFF052E16) else Color(0x14FFFFFF),
-                RoundedCornerShape(22.dp)
+                shape
             )
             .border(
                 if (selected) 2.dp else 1.5.dp,
                 if (selected) Color(0xFF22C55E) else Color(0xFF155E75),
-                RoundedCornerShape(22.dp)
+                shape
             )
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
             .clickable { onClick() }
-            .padding(horizontal = 4.dp, vertical = 15.dp),
+            .padding(horizontal = if (compact) 1.dp else 4.dp, vertical = if (compact) 7.dp else 15.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = text, fontFamily = Estedad, fontSize = 14.sp,
+            text = text, fontFamily = Estedad, fontSize = if (compact) 11.5.sp else 14.sp,
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
             color = Color.White, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
@@ -3440,14 +3442,15 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
     // ظاهر تأییدشدهٔ حذف خودکار: کارت تیرهٔ فیروزه‌ای، جاروی داخل دایرهٔ
     // خط‌چین، تیتر و وضعیت وسط‌چین، کاشی‌های ساعت و دکمهٔ سبز تمام‌عرض.
     BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth().animateContentSize(tween(300))
+        modifier = Modifier.fillMaxWidth().animateContentSize(tween(300)),
+        contentAlignment = Alignment.TopCenter
     ) {
         val density = LocalDensity.current
         val drawerWidthPx = with(density) { maxWidth.toPx() }
         // روی گوشی باریک فاصلهٔ داخلی کمتر می‌شود تا تقویم و کاشی‌ها بریده نشوند.
-        val drawerHorizontalPadding = if (maxWidth < 270.dp) 14.dp else 22.dp
+        val drawerHorizontalPadding = 10.dp
         Column(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.widthIn(max = 270.dp).fillMaxWidth()
                 .background(
                     Brush.radialGradient(
                         colorStops = arrayOf(
@@ -3458,15 +3461,15 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                         center = Offset(drawerWidthPx / 2f, -drawerWidthPx * 0.15f),
                         radius = drawerWidthPx * 1.05f
                     ),
-                    RoundedCornerShape(34.dp)
+                    RoundedCornerShape(20.dp)
                 )
-                .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(34.dp))
-                .clip(RoundedCornerShape(34.dp))
-                .padding(horizontal = drawerHorizontalPadding, vertical = 26.dp),
+                .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .padding(horizontal = drawerHorizontalPadding, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.size(74.dp),
+                modifier = Modifier.size(30.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -3481,24 +3484,24 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                         )
                     )
                 }
-                Text(text = "🧹", fontSize = 37.sp, textAlign = TextAlign.Center)
+                Text(text = "🧹", fontSize = 15.sp, textAlign = TextAlign.Center)
             }
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "حذف خودکار", fontFamily = Estedad, fontSize = 26.sp,
+                text = "حذف خودکار", fontFamily = Estedad, fontSize = 15.5.sp,
                 fontWeight = FontWeight.ExtraBold, color = Color.White,
                 textAlign = TextAlign.Center, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "اسکرین‌شات اصلی پاک می‌شه، رکورد می‌مونه",
-                fontFamily = Estedad, fontSize = 14.sp, color = Color(0xFFE2E8F0),
+                fontFamily = Estedad, fontSize = 11.sp, color = Color(0xFFCBD5E1),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = when {
                 !enabled -> "○ خاموشه"
@@ -3508,22 +3511,23 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                 else ->
                     "● روشنه · بعد از " + ProEngine.faDigits(hours.toString()) + " ساعت"
             },
-            fontFamily = Estedad, fontSize = 14.sp,
+            fontFamily = Estedad, fontSize = 11.sp,
             fontWeight = FontWeight.ExtraBold,
             color = if (enabled) Color(0xFF4ADE80) else Color(0xFF94A3B8),
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             listOf(1, 6, 24).forEach { value ->
                 AutoDeleteTile(
                     text = ProEngine.faDigits(value.toString()) + " ساعت",
                     selected = enabled && mode == "delay" && hours == value,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    compact = true
                 ) {
                     hours = value
                     mode = "delay"
@@ -3532,21 +3536,21 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                 }
             }
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Box(
             modifier = Modifier.fillMaxWidth()
                 .background(
                     if (enabled && mode == "at") Color(0xFF052E16)
                     else Color.Transparent,
-                    RoundedCornerShape(22.dp)
+                    RoundedCornerShape(12.dp)
                 )
                 .border(
                     if (enabled && mode == "at") 2.dp else 1.5.dp,
                     if (enabled && mode == "at") Color(0xFF22C55E)
                     else Color(0xFF22D3EE),
-                    RoundedCornerShape(22.dp)
+                    RoundedCornerShape(12.dp)
                 )
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable {
                     // اگر خاموش بوده یا حالت دیگری فعال بوده، تقویم باز می‌شود؛
                     // وگرنه همین دکمه کشوی تقویم را باز و بسته می‌کند.
@@ -3554,12 +3558,12 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                     mode = "at"
                     enabled = true
                 }
-                .padding(horizontal = 12.dp, vertical = 16.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "📅 تاریخ و ساعت دلخواه", fontFamily = Estedad,
-                fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 color = Color.White, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
             )
@@ -3570,11 +3574,11 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
             exit = shrinkVertically(tween(250)) + fadeOut(tween(200))
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 JalaliDateTimePicker(initialCustomMillis, "🧹 حذف در ") {
                     chosenMillis = it
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "اسکرین‌شات‌هایی که تا اون وقت گرفته بشن، همون وقت از گالری پاک می‌شن.",
                     fontFamily = Estedad, fontSize = 12.sp, color = Color(0xFF94A3B8),
@@ -3583,11 +3587,11 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                 )
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Box(
             modifier = Modifier.fillMaxWidth()
                 .shadow(
-                    14.dp, RoundedCornerShape(20.dp),
+                    8.dp, RoundedCornerShape(12.dp),
                     ambientColor = Color(0xFF22C55E),
                     spotColor = Color(0xFF22C55E)
                 )
@@ -3595,10 +3599,10 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                     Brush.horizontalGradient(
                         listOf(Color(0xFF16A34A), Color(0xFF22C55E))
                     ),
-                    RoundedCornerShape(20.dp)
+                    RoundedCornerShape(12.dp)
                 )
-                .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(20.dp))
-                .clip(RoundedCornerShape(20.dp))
+                .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable {
                     if (enabled && mode == "at") {
                         val atMillis = chosenMillis
@@ -3616,24 +3620,24 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                         save(chosenMillis ?: savedAt)
                     }
                 }
-                .padding(horizontal = 12.dp, vertical = 17.dp),
+                .padding(horizontal = 8.dp, vertical = 9.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "ثبت حذف خودکار", fontFamily = Estedad, fontSize = 16.sp,
+                text = "ثبت حذف خودکار", fontFamily = Estedad, fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold, color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "خاموش کردن", fontFamily = Estedad, fontSize = 13.sp,
+                text = "خاموش کردن", fontFamily = Estedad, fontSize = 11.sp,
                 fontWeight = if (!enabled) FontWeight.ExtraBold else FontWeight.Normal,
                 color = if (!enabled) Color(0xFFFCA5A5) else Color(0xFF94A3B8),
                 modifier = Modifier.clip(RoundedCornerShape(99.dp))
@@ -3641,18 +3645,18 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                         enabled = false
                         customOpen = false
                     }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
             )
             Text(
-                text = "·", fontFamily = Estedad, fontSize = 13.sp,
+                text = "·", fontFamily = Estedad, fontSize = 11.sp,
                 color = Color(0xFF94A3B8)
             )
             Text(
-                text = "انصراف", fontFamily = Estedad, fontSize = 13.sp,
+                text = "انصراف", fontFamily = Estedad, fontSize = 11.sp,
                 color = Color(0xFF94A3B8),
                 modifier = Modifier.clip(RoundedCornerShape(99.dp))
                     .clickable { onClose() }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
         }
