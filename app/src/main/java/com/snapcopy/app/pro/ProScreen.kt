@@ -79,6 +79,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -376,6 +377,200 @@ private fun ProFloatingChip(chip: ProChipInfo, index: Int, onClick: () -> Unit) 
 }
 
 /**
+ * کارت وضعیت اشتراک، دقیقاً نمونهٔ ۱۰ سایت «کارت فلزی مشکی»:
+ * گرادیان ۱۴۰ درجهٔ #3A3A3F به #101013 (۵۵٪) به #2A2A2E، متن #F5E7C1،
+ * حاشیهٔ #55534A، چیپ طلایی ۴۴×۳۲ با گرادیان #F6D365 به #B8860B و قاب
+ * داخلی تیره، قرص وضعیت طلایی، نوار طلایی و دکمهٔ طلایی با متن #231A00.
+ * اندازه‌ها عین سایت‌اند: پدینگ ۲۰، گوشه ۲۲، فاصله‌ها ۱۲، حداقل ارتفاع ۲۴۸.
+ */
+@Composable
+private fun ProMetalStatusCard(
+    lifetime: Boolean,
+    expiresAt: Long,
+    onManage: () -> Unit
+) {
+    val now = System.currentTimeMillis()
+    val daysLeft = if (lifetime || expiresAt <= 0L) 0 else
+        ((expiresAt - now + 24L * 3600_000L - 1) / (24L * 3600_000L))
+            .toInt().coerceAtLeast(0)
+    val expiring = !lifetime && daysLeft in 1..3
+    val status = if (expiring) "رو به پایان" else "فعال"
+    val plan = if (lifetime) "پرو مادام‌العمر" else "پرو ماهانه"
+    val sub = when {
+        lifetime -> "هر ۱۵ قابلیت پرو، برای همیشه"
+        expiring -> "تمدید کن تا پرو قطع نشه"
+        else -> "هر ۱۵ قابلیت پرو فعاله"
+    }
+    val daysText = when {
+        lifetime -> "برای همیشه مال توئه ∞"
+        expiring -> "فقط " + faDigits(daysLeft.toString()) + " روز مانده!"
+        else -> faDigits(daysLeft.toString()) + " روز از اشتراکت مانده"
+    }
+    val barFraction = if (lifetime) 1f else
+        (daysLeft.toFloat() / ProState.MONTHLY_DAYS).coerceIn(0f, 1f)
+    val expiryText = if (lifetime) "نداره؛ همیشگیه ∞"
+        else jalaliDateText(jalaliFromMillis(expiresAt))
+    val priceText = if (lifetime) "۱۹۹٬۰۰۰ تومان، یک‌بار"
+        else "۴۹٬۰۰۰ تومان / ماه"
+    val ctaText = if (lifetime) "همه قابلیت‌ها فعالن ◆" else "مدیریت اشتراک"
+
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 248.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to Color(0xFF3A3A3F),
+                        0.55f to Color(0xFF101013),
+                        1f to Color(0xFF2A2A2E)
+                    )
+                )
+            )
+            .drawBehind {
+                // خط نور داخلی بالای کارت، عین inset سایت.
+                drawLine(
+                    color = Color(0x40FFFFFF),
+                    start = Offset(22.dp.toPx(), 0.5.dp.toPx()),
+                    end = Offset(size.width - 22.dp.toPx(), 0.5.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            .border(1.dp, Color(0xFF55534A), RoundedCornerShape(22.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // چیپ طلایی کارت بانکی با قاب داخلی، عین سایت.
+            Box(
+                modifier = Modifier.width(44.dp).height(32.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFFF6D365), Color(0xFFB8860B))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 8.dp)
+                        .height(16.dp)
+                        .border(
+                            1.5.dp, Color(0x59000000),
+                            RoundedCornerShape(4.dp)
+                        )
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Color(0x26FBBF24), RoundedCornerShape(99.dp))
+                    .border(
+                        1.dp, Color(0x8CFBBF24), RoundedCornerShape(99.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "●", fontFamily = Estedad, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, color = Color(0xFFFBBF24)
+                )
+                Text(
+                    text = status, fontFamily = Estedad, fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold, color = Color(0xFFFBBF24)
+                )
+            }
+        }
+        Column {
+            Text(
+                text = plan, fontFamily = Estedad, fontSize = 21.sp,
+                fontWeight = FontWeight.Bold, color = Color.White,
+                letterSpacing = 0.2.sp, lineHeight = 29.sp
+            )
+            Text(
+                text = sub, fontFamily = Estedad, fontSize = 13.sp,
+                color = Color(0xC7F5E7C1), lineHeight = 25.sp
+            )
+        }
+        Column {
+            Text(
+                text = daysText, fontFamily = Estedad, fontSize = 15.sp,
+                fontWeight = FontWeight.Bold, color = Color(0xFFF5E7C1)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth().height(9.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Color(0x29FFFFFF))
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(barFraction).height(9.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(
+                            if (expiring) Brush.horizontalGradient(
+                                listOf(Color(0xFFD97706), Color(0xFFFBBF24))
+                            ) else Brush.horizontalGradient(
+                                listOf(Color(0xFFB8860B), Color(0xFFF6D365))
+                            )
+                        )
+                )
+            }
+        }
+        Column {
+            listOf(
+                "تاریخ پایان" to expiryText,
+                "مبلغ پرداختی" to priceText
+            ).forEach { (label, value) ->
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(1.dp)
+                        .background(Color(0x24FFFFFF))
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 2.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = label, fontFamily = Estedad, fontSize = 13.5.sp,
+                        color = Color(0xB8F5E7C1)
+                    )
+                    Text(
+                        text = value, fontFamily = Estedad, fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold, color = Color(0xFFF5E7C1),
+                        textAlign = TextAlign.End
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFFB8860B), Color(0xFFF6D365))
+                    )
+                )
+                .clickable { onManage() }
+                .padding(12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = ctaText, fontFamily = Estedad, fontSize = 15.sp,
+                fontWeight = FontWeight.Bold, color = Color(0xFF231A00)
+            )
+        }
+    }
+}
+
+/**
  * اشتراک پرو، دقیقاً نمونهٔ تأییدشدهٔ ترکیب ۳+۶ سایت:
  * هیروی تیره (سرمه‌ای و فیروزه‌ای، الماس، چیپ قابلیت‌ها، ردیف‌های شیشه‌ای)
  * به شکل شیت از پایین روی صفحهٔ اصلی، با اسکریم و دستگیره.
@@ -392,6 +587,18 @@ fun ProScreen(
     val context = LocalContext.current
     var pro by remember { mutableStateOf(ProState.isPro(context)) }
     var lifetime by remember { mutableStateOf(true) }
+    var planLifetime by remember { mutableStateOf(ProState.isLifetime(context)) }
+    var planExpiresAt by remember { mutableStateOf(ProState.expiresAt(context)) }
+    var showPlans by remember { mutableStateOf(!ProState.isPro(context)) }
+    fun activateSelectedPlan() {
+        // فعال‌سازی آزمایشی تا فاز هشتم و لایسنس واقعی؛ پلن و پایان ذخیره می‌شود.
+        ProState.activate(context, lifetime)
+        pro = true
+        planLifetime = lifetime
+        planExpiresAt = ProState.expiresAt(context)
+        showPlans = false
+        toast(context, "پرو فعال شد ◆")
+    }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     // چیپ‌ها ظاهرشان عوض نمی‌شود؛ زدن هر کدام پاپ‌آپ توضیح وسط صفحه می‌آورد.
@@ -564,61 +771,56 @@ fun ProScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
-                    ProPlanRow(
-                        name = "ماهانه",
-                        per = "انعطاف‌پذیر، لغو هر وقت",
-                        price = "۴۹٬۰۰۰",
-                        pricePer = "تومان / ماه",
-                        badge = null,
-                        selected = !lifetime
-                    ) { lifetime = false }
-                    Spacer(modifier = Modifier.height(11.dp))
-                    ProPlanRow(
-                        name = "مادام‌العمر ◆",
-                        per = "معادل ماهی فقط ۱۶٬۵۰۰ تومان تو سال اول",
-                        price = "۱۹۹٬۰۰۰",
-                        pricePer = "تومان، یک بار",
-                        badge = "به‌صرفه‌ترین",
-                        selected = lifetime
-                    ) { lifetime = true }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Box(
-                        modifier = Modifier.fillMaxWidth()
-                            .shadow(
-                                14.dp, RoundedCornerShape(20.dp),
-                                ambientColor = Color(0xFF22C55E),
-                                spotColor = Color(0xFF22C55E)
+                    if (pro && !showPlans) {
+                        ProMetalStatusCard(
+                            lifetime = planLifetime,
+                            expiresAt = planExpiresAt
+                        ) { showPlans = true }
+                    } else {
+                        ProPlanRow(
+                            name = "ماهانه",
+                            per = "انعطاف‌پذیر، لغو هر وقت",
+                            price = "۴۹٬۰۰۰",
+                            pricePer = "تومان / ماه",
+                            badge = null,
+                            selected = !lifetime
+                        ) { lifetime = false }
+                        Spacer(modifier = Modifier.height(11.dp))
+                        ProPlanRow(
+                            name = "مادام‌العمر ◆",
+                            per = "معادل ماهی فقط ۱۶٬۵۰۰ تومان تو سال اول",
+                            price = "۱۹۹٬۰۰۰",
+                            pricePer = "تومان، یک بار",
+                            badge = "به‌صرفه‌ترین",
+                            selected = lifetime
+                        ) { lifetime = true }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Box(
+                            modifier = Modifier.fillMaxWidth()
+                                .shadow(
+                                    14.dp, RoundedCornerShape(20.dp),
+                                    ambientColor = Color(0xFF22C55E),
+                                    spotColor = Color(0xFF22C55E)
+                                )
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF16A34A), Color(0xFF22C55E))
+                                    ),
+                                    RoundedCornerShape(20.dp)
+                                )
+                                .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable { activateSelectedPlan() }
+                                .padding(vertical = 15.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (lifetime) "مادام‌العمر رو فعال کن"
+                                    else "فعال‌سازی ماهانه",
+                                fontFamily = Estedad, fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold, color = Color.White
                             )
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF16A34A), Color(0xFF22C55E))
-                                ),
-                                RoundedCornerShape(20.dp)
-                            )
-                            .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(20.dp))
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable {
-                                if (pro) {
-                                    onClose()
-                                } else {
-                                    // فعال‌سازی آزمایشی تا فاز هشتم و لایسنس واقعی.
-                                    ProState.setPro(context, true)
-                                    pro = true
-                                    toast(context, "پرو فعال شد ◆")
-                                }
-                            }
-                            .padding(vertical = 15.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = when {
-                                pro -> "پرو فعاله ◆"
-                                lifetime -> "مادام‌العمر رو فعال کن"
-                                else -> "فعال‌سازی ماهانه"
-                            },
-                            fontFamily = Estedad, fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold, color = Color.White
-                        )
+                        }
                     }
                     Spacer(modifier = Modifier.height(9.dp))
                     Text(
@@ -701,11 +903,8 @@ fun ProScreen(
                                 )
                                 .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(18.dp))
                                 .clickable {
-                                    // فعال‌سازی آزمایشی تا فاز هشتم و لایسنس واقعی.
-                                    ProState.setPro(context, true)
-                                    pro = true
+                                    activateSelectedPlan()
                                     info = null
-                                    toast(context, "پرو فعال شد ◆")
                                 }
                                 .padding(vertical = 13.dp),
                             contentAlignment = Alignment.Center

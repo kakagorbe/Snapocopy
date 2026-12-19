@@ -28,6 +28,7 @@ import com.snapcopy.app.MainActivity
 import com.snapcopy.app.brain.TextBrain
 import com.snapcopy.app.debug.DebugLog
 import com.snapcopy.app.pro.ProEngine
+import com.snapcopy.app.pro.ProState
 import com.snapcopy.app.R
 
 // نگهبان اسکرین‌شات: در پس‌زمینه می‌ماند و هر اسکرین‌شات جدیدی را همان لحظه شکار می‌کند.
@@ -366,7 +367,7 @@ class ScreenshotService : Service() {
     // بی‌صدا نماند.
     private fun scheduleAutoDelete(image: LatestImage) {
         val prefs = getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("pro_enabled", false)) return
+        if (!ProState.isPro(this)) return
         if (!prefs.getBoolean("pro_autodelete", false)) return
         val now = System.currentTimeMillis()
         // دو حالت: بعد از چند ساعت از شکار، یا در تاریخ و ساعت دلخواه.

@@ -47,15 +47,54 @@ import javax.crypto.spec.GCMParameterSpec
 
 // فاز هفتم: موتور امکانات پرو. همه‌چیز روی خود گوشی انجام می‌شود.
 object ProState {
+    // اشتراک ماهانه دقیقاً ۳۰ روز است؛ مادام‌العمر تاریخ پایان ندارد.
+    const val MONTHLY_DAYS = 30
+
     fun prefs(context: Context) =
         context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
 
-    fun isPro(context: Context): Boolean =
-        prefs(context).getBoolean("pro_enabled", false)
+    fun isPro(context: Context): Boolean {
+        val prefs = prefs(context)
+        if (!prefs.getBoolean("pro_enabled", false)) return false
+        // ماهانه‌ای که وقتش گذشته دیگر فعال نیست؛ فعال‌سازی‌های قدیمی
+        // که پلن ذخیره‌شده ندارند مادام‌العمر حساب می‌شوند تا پرویشان نپرد.
+        if (prefs.getString("pro_plan", null) == "monthly") {
+            val expiresAt = prefs.getLong("pro_expires_at", 0L)
+            if (expiresAt in 1..System.currentTimeMillis()) return false
+        }
+        return true
+    }
 
     fun setPro(context: Context, value: Boolean) {
-        prefs(context).edit().putBoolean("pro_enabled", value).apply()
+        val editor = prefs(context).edit().putBoolean("pro_enabled", value)
+        if (!value) {
+            editor.remove("pro_plan")
+                .remove("pro_started_at")
+                .remove("pro_expires_at")
+        }
+        editor.apply()
     }
+
+    // فعال‌سازی آزمایشی تا فاز هشتم: پلن و تاریخ پایان ذخیره می‌شود تا
+    // کارت وضعیت اشتراک ماهانه/مادام‌العمر را درست نشان بدهد.
+    fun activate(context: Context, lifetime: Boolean) {
+        val now = System.currentTimeMillis()
+        prefs(context).edit()
+            .putBoolean("pro_enabled", true)
+            .putString("pro_plan", if (lifetime) "lifetime" else "monthly")
+            .putLong("pro_started_at", now)
+            .putLong(
+                "pro_expires_at",
+                if (lifetime) 0L else now + MONTHLY_DAYS * 24L * 3600_000L
+            )
+            .apply()
+    }
+
+    fun isLifetime(context: Context): Boolean =
+        prefs(context).getString("pro_plan", null) != "monthly"
+
+    fun expiresAt(context: Context): Long =
+        prefs(context).getLong("pro_expires_at", 0L)
 }
 
 // رمزنگاری خزانه با کلید داخل خود گوشی (AndroidKeyStore)؛ کلید از گوشی بیرون نمی‌رود.
@@ -919,7 +958,7 @@ object ProEngine {
 
     fun restoreGlobalAutoDeletes(context: Context) {
         val prefs = ProState.prefs(context)
-        if (!prefs.getBoolean("pro_enabled", false) ||
+        if (!ProState.isPro(context) ||
             !prefs.getBoolean("pro_autodelete", false)
         ) {
             cancelGlobalAutoDeletes(context)
@@ -933,7 +972,7 @@ object ProEngine {
     // نمی‌ماند و یک اعلان جمعی می‌آید تا داخل برنامه تأیید شود.
     fun processDueGlobalAutoDeletes(context: Context) {
         val prefs = ProState.prefs(context)
-        if (!prefs.getBoolean("pro_enabled", false) ||
+        if (!ProState.isPro(context) ||
             !prefs.getBoolean("pro_autodelete", false)
         ) {
             cancelGlobalAutoDeletes(context)
