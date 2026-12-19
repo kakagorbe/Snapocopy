@@ -45,16 +45,21 @@ jobs:
           SNAPCOPY_KEY_PASSWORD: ${{ secrets.SNAPCOPY_KEY_PASSWORD }}
         run: ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
 
+      - name: Rename outputs
+        run: |
+          mv app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/SnapCopy.apk
+          mv app/build/outputs/bundle/release/app-release.aab app/build/outputs/bundle/release/SnapCopy.aab
+
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
           name: SnapCopy-Release-APK
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/release/SnapCopy.apk
           if-no-files-found: error
 
       - name: Upload Release AAB
         uses: actions/upload-artifact@v4
         with:
           name: SnapCopy-Release-AAB
-          path: app/build/outputs/bundle/release/*.aab
+          path: app/build/outputs/bundle/release/SnapCopy.aab
           if-no-files-found: error
