@@ -1491,25 +1491,38 @@ fun ProScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp)
-                        .clip(RoundedCornerShape(28.dp))
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 390.dp)
+                        .shadow(
+                            24.dp, RoundedCornerShape(32.dp),
+                            ambientColor = Color.Black, spotColor = Color.Black
+                        )
+                        .clip(RoundedCornerShape(32.dp))
                         .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF155E75), Color(0xFF0C1524))
+                            Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    0f to Color(0xFF3A2A05),
+                                    0.58f to Color(0xFF0D0D10),
+                                    1f to Color(0xFF05070C)
+                                )
                             )
                         )
-                        .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(28.dp))
+                        .border(2.dp, Color(0xFFF6D365), RoundedCornerShape(32.dp))
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() }
                         ) { }
-                        .padding(20.dp),
+                        .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Canvas(modifier = Modifier.size(58.dp)) {
+                    Box(
+                        modifier = Modifier.size(66.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(Color(0x1AF6D365)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.size(66.dp)) {
                             drawCircle(
-                                color = Color(0xFF22D3EE),
+                                color = Color(0xFFF6D365),
                                 radius = size.minDimension / 2f - 2.dp.toPx(),
                                 style = Stroke(
                                     width = 2.dp.toPx(),
@@ -1519,53 +1532,53 @@ fun ProScreen(
                                 )
                             )
                         }
-                        Text(text = chip.icon, fontSize = 26.sp)
+                        Text(text = chip.icon, fontSize = 32.sp)
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(13.dp))
                     Text(
-                        text = chip.title, fontFamily = Estedad, fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold, color = Color.White,
+                        text = chip.title, fontFamily = Estedad, fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold, color = Color(0xFFF7D154),
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(7.dp))
+                    Spacer(modifier = Modifier.height(13.dp))
                     Text(
-                        text = chip.description, fontFamily = Estedad, fontSize = 13.5.sp,
-                        color = Color(0xFFE2E8F0), textAlign = TextAlign.Center,
-                        lineHeight = 24.sp
+                        text = chip.description, fontFamily = Estedad, fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White, textAlign = TextAlign.Center,
+                        lineHeight = 25.sp
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(13.dp))
                     Text(
-                        text = chip.usage, fontFamily = Estedad, fontSize = 12.5.sp,
-                        color = Color(0xFF67E8F9), textAlign = TextAlign.Center
+                        text = chip.usage, fontFamily = Estedad, fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFCBBD93), textAlign = TextAlign.Center,
+                        lineHeight = 23.sp
                     )
                     if (!pro) {
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(13.dp))
                         Box(
                             modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF16A34A), Color(0xFF22C55E))
-                                    )
-                                )
-                                .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(18.dp))
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(Color(0xFF101013))
+                                .border(1.5.dp, Color(0xFFF6D365), RoundedCornerShape(99.dp))
                                 .clickable {
                                     activateSelectedPlan()
                                     info = null
                                 }
-                                .padding(vertical = 13.dp),
+                                .padding(vertical = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "فعال‌سازی پرو", fontFamily = Estedad,
-                                fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                text = "◆ فعال‌سازی پرو", fontFamily = Estedad,
+                                fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFF7D154)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(11.dp))
+                    Spacer(modifier = Modifier.height(13.dp))
                     Text(
                         text = "بستن", fontFamily = Estedad, fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF94A3B8),
                         modifier = Modifier.clip(RoundedCornerShape(99.dp))
                             .clickable { info = null }
