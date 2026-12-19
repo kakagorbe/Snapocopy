@@ -2321,6 +2321,38 @@ private fun JalaliAutoDeleteDialog(
     }
 }
 
+@Composable
+private fun AutoDeleteTile(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .background(
+                if (selected) Color(0xFF052E16) else Color(0x14FFFFFF),
+                RoundedCornerShape(22.dp)
+            )
+            .border(
+                if (selected) 2.dp else 1.5.dp,
+                if (selected) Color(0xFF22C55E) else Color(0xFF155E75),
+                RoundedCornerShape(22.dp)
+            )
+            .clip(RoundedCornerShape(22.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 4.dp, vertical = 15.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text, fontFamily = Estedad, fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+            color = Color.White, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
+        )
+    }
+}
+
 // کشوی حذف خودکار: زیر ردیف خودش در تنظیمات باز می‌شود، نه پاپ‌آپ.
 // دو حالت دارد: بعد از چند ساعت از شکار، یا در تاریخ و ساعت شمسی دلخواه
 // (اسکرین‌شات‌هایی که تا آن وقت گرفته شوند همان وقت پاک می‌شوند).
@@ -2393,19 +2425,68 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
         onClose()
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth()
-            .animateContentSize(tween(300))
-            .background(Color(0xFF0C1524), RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0x4067E8F9), RoundedCornerShape(18.dp))
-            .clip(RoundedCornerShape(18.dp))
-            .padding(14.dp)
+    // ظاهر تأییدشدهٔ حذف خودکار: کارت تیرهٔ فیروزه‌ای، جاروی داخل دایرهٔ
+    // خط‌چین، تیتر و وضعیت وسط‌چین، کاشی‌های ساعت و دکمهٔ سبز تمام‌عرض.
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().animateContentSize(tween(300))
     ) {
-        Text(
-            text = "اسکرین‌شات اصلی بعد از شکار، خودکار از گالری پاک می‌شه تا گالری تمیز بمونه. رکوردش تو اسنپ‌کپی می‌مونه.",
-            fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFFCBD5E1)
-        )
-        Spacer(modifier = Modifier.height(10.dp))
+        val density = LocalDensity.current
+        val drawerWidthPx = with(density) { maxWidth.toPx() }
+        // روی گوشی باریک فاصلهٔ داخلی کمتر می‌شود تا تقویم و کاشی‌ها بریده نشوند.
+        val drawerHorizontalPadding = if (maxWidth < 270.dp) 14.dp else 22.dp
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .background(
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color(0xFF0E7490),
+                            0.64f to Color(0xFF0C1524),
+                            1f to Color(0xFF0C1524)
+                        ),
+                        center = Offset(drawerWidthPx / 2f, -drawerWidthPx * 0.15f),
+                        radius = drawerWidthPx * 1.05f
+                    ),
+                    RoundedCornerShape(34.dp)
+                )
+                .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(34.dp))
+                .clip(RoundedCornerShape(34.dp))
+                .padding(horizontal = drawerHorizontalPadding, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier.size(74.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = Color(0xFF22D3EE),
+                        radius = size.minDimension / 2f - 2.dp.toPx(),
+                        style = Stroke(
+                            width = 2.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(
+                                floatArrayOf(7.dp.toPx(), 5.dp.toPx())
+                            )
+                        )
+                    )
+                }
+                Text(text = "🧹", fontSize = 37.sp, textAlign = TextAlign.Center)
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "حذف خودکار", fontFamily = Estedad, fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold, color = Color.White,
+                textAlign = TextAlign.Center, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "اسکرین‌شات اصلی پاک می‌شه، رکورد می‌مونه",
+                fontFamily = Estedad, fontSize = 14.sp, color = Color(0xFFE2E8F0),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = when {
                 !enabled -> "○ خاموشه"
@@ -2415,50 +2496,61 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                 else ->
                     "● روشنه · بعد از " + ProEngine.faDigits(hours.toString()) + " ساعت"
             },
-            fontFamily = Estedad, fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+            fontFamily = Estedad, fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = if (enabled) Color(0xFF4ADE80) else Color(0xFF94A3B8),
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             listOf(1, 6, 24).forEach { value ->
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    ProChip(
-                        ProEngine.faDigits(value.toString()) + " ساعت",
-                        enabled && mode == "delay" && hours == value
-                    ) {
-                        hours = value
-                        mode = "delay"
-                        enabled = true
-                        customOpen = false
-                    }
+                AutoDeleteTile(
+                    text = ProEngine.faDigits(value.toString()) + " ساعت",
+                    selected = enabled && mode == "delay" && hours == value,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    hours = value
+                    mode = "delay"
+                    enabled = true
+                    customOpen = false
                 }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            ProChip(
-                "📅 تاریخ و ساعت دلخواه",
-                enabled && mode == "at"
-            ) {
-                // اگر خاموش بوده یا حالت دیگری فعال بوده، تقویم باز می‌شود؛
-                // وگرنه همین دکمه کشوی تقویم را باز و بسته می‌کند.
-                customOpen = if (!enabled || mode != "at") true else !customOpen
-                mode = "at"
-                enabled = true
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            ProChip("خاموش کردن", !enabled) {
-                enabled = false
-                customOpen = false
-            }
+        Spacer(modifier = Modifier.height(10.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .background(
+                    if (enabled && mode == "at") Color(0xFF052E16)
+                    else Color.Transparent,
+                    RoundedCornerShape(22.dp)
+                )
+                .border(
+                    if (enabled && mode == "at") 2.dp else 1.5.dp,
+                    if (enabled && mode == "at") Color(0xFF22C55E)
+                    else Color(0xFF22D3EE),
+                    RoundedCornerShape(22.dp)
+                )
+                .clip(RoundedCornerShape(22.dp))
+                .clickable {
+                    // اگر خاموش بوده یا حالت دیگری فعال بوده، تقویم باز می‌شود؛
+                    // وگرنه همین دکمه کشوی تقویم را باز و بسته می‌کند.
+                    customOpen = if (!enabled || mode != "at") true else !customOpen
+                    mode = "at"
+                    enabled = true
+                }
+                .padding(horizontal = 12.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "📅 تاریخ و ساعت دلخواه", fontFamily = Estedad,
+                fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                color = Color.White, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
+            )
         }
         AnimatedVisibility(
             visible = customOpen,
@@ -2479,29 +2571,78 @@ fun AutoDeleteDrawer(onClose: () -> Unit) {
                 )
             }
         }
-        Spacer(modifier = Modifier.height(14.dp))
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            ProButton("ثبت حذف خودکار") {
-                if (enabled && mode == "at") {
-                    val atMillis = chosenMillis
-                    if (atMillis == null) {
-                        toast(context, "ساعت رو درست بزن؛ ساعت ۰ تا ۲۳ و دقیقه ۰ تا ۵۹ ⏰")
-                    } else if (atMillis <= System.currentTimeMillis()) {
-                        toast(context, "این وقت گذشته؛ یه وقت آینده انتخاب کن ⏰")
+        Spacer(modifier = Modifier.height(16.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .shadow(
+                    14.dp, RoundedCornerShape(20.dp),
+                    ambientColor = Color(0xFF22C55E),
+                    spotColor = Color(0xFF22C55E)
+                )
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF16A34A), Color(0xFF22C55E))
+                    ),
+                    RoundedCornerShape(20.dp)
+                )
+                .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .clickable {
+                    if (enabled && mode == "at") {
+                        val atMillis = chosenMillis
+                        if (atMillis == null) {
+                            toast(
+                                context,
+                                "ساعت رو درست بزن؛ ساعت ۰ تا ۲۳ و دقیقه ۰ تا ۵۹ ⏰"
+                            )
+                        } else if (atMillis <= System.currentTimeMillis()) {
+                            toast(context, "این وقت گذشته؛ یه وقت آینده انتخاب کن ⏰")
+                        } else {
+                            save(atMillis)
+                        }
                     } else {
-                        save(atMillis)
+                        save(chosenMillis ?: savedAt)
                     }
-                } else {
-                    save(chosenMillis ?: savedAt)
                 }
-            }
-        }
-        TextButton(
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-                .padding(top = 4.dp)
+                .padding(horizontal = 12.dp, vertical = 17.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Text(text = "انصراف", fontFamily = Estedad, color = Color(0xFF94A3B8))
+            Text(
+                text = "ثبت حذف خودکار", fontFamily = Estedad, fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold, color = Color.White,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "خاموش کردن", fontFamily = Estedad, fontSize = 13.sp,
+                fontWeight = if (!enabled) FontWeight.ExtraBold else FontWeight.Normal,
+                color = if (!enabled) Color(0xFFFCA5A5) else Color(0xFF94A3B8),
+                modifier = Modifier.clip(RoundedCornerShape(99.dp))
+                    .clickable {
+                        enabled = false
+                        customOpen = false
+                    }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+            Text(
+                text = "·", fontFamily = Estedad, fontSize = 13.sp,
+                color = Color(0xFF94A3B8)
+            )
+            Text(
+                text = "انصراف", fontFamily = Estedad, fontSize = 13.sp,
+                color = Color(0xFF94A3B8),
+                modifier = Modifier.clip(RoundedCornerShape(99.dp))
+                    .clickable { onClose() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+        }
         }
     }
 }
