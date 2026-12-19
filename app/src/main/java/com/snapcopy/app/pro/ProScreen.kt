@@ -69,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -1244,48 +1245,146 @@ private fun JalaliReminderDialog(
     }
 }
 
+// ظاهر تأییدشدهٔ پنل یادآور: ساعت در دایرهٔ خط‌چین، عنوان و زیرمتن وسط،
+// دو دکمهٔ آماده کنار هم و دکمهٔ تاریخ دلخواه تمام‌عرض با گرادیان برنامه.
+@Composable
+private fun ReminderPresetButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .background(Color(0xFF12263F), RoundedCornerShape(99.dp))
+            .border(1.dp, Color(0xFF155E75), RoundedCornerShape(99.dp))
+            .clip(RoundedCornerShape(99.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 13.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text, fontFamily = Estedad, fontSize = 14.5.sp,
+            fontWeight = FontWeight.Bold, color = Color(0xFFE0F2FE),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
+        )
+    }
+}
+
 @Composable
 private fun ReminderPanel(records: List<RecordsDb.Record>, onChanged: () -> Unit, focusValue: String? = null) {
     val context = LocalContext.current
     var pickerRecord by remember { mutableStateOf<RecordsDb.Record?>(null) }
-    PanelTitle("◷ یادآور")
-    if (records.isEmpty()) {
-        Text(text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1))
-    }
-    records.filter { focusValue == null || it.value == focusValue }.take(8).forEach { record ->
-        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            RecordLine(record)
-            if (record.reminder > System.currentTimeMillis()) {
-                Text(
-                    text = "⏰ یادآور فعاله · " + reminderWhenText(record.reminder),
-                    fontFamily = Estedad, fontSize = 12.sp, color = Color(0xFF4ADE80)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier.size(62.dp).rotate(-6f),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color(0xFF22D3EE),
+                    radius = size.minDimension / 2f - 1.dp.toPx(),
+                    style = Stroke(
+                        width = 2.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx()))
+                    )
                 )
             }
+            Text(text = "⏰", fontSize = 30.sp)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "یادآور", fontFamily = Estedad, fontSize = 23.sp,
+            fontWeight = FontWeight.Bold, color = Color.White,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "سر وقت خبرت می‌کنم", fontFamily = Estedad, fontSize = 14.sp,
+            color = Color(0xFF94A3B8), textAlign = TextAlign.Center
+        )
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+    if (records.isEmpty()) {
+        Text(
+            text = "هنوز رکوردی نیست", fontFamily = Estedad, color = Color(0xFFCBD5E1),
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+        )
+    }
+    records.filter { focusValue == null || it.value == focusValue }.take(8).forEach { record ->
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = record.kind +
+                    if (record.detail.isNotBlank()) " · " + record.detail else "",
+                fontFamily = Estedad, fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = record.display, fontFamily = Estedad, fontSize = 12.5.sp,
+                color = Color(0xFFCBD5E1), maxLines = 1,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (record.reminder > System.currentTimeMillis()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "⏰ یادآور فعاله · " + reminderWhenText(record.reminder),
+                    fontFamily = Estedad, fontSize = 12.5.sp, color = Color(0xFF4ADE80),
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                ProChip("۱ ساعت دیگه", false) {
+                ReminderPresetButton("۱ ساعت دیگه", Modifier.weight(1f)) {
                     val at = System.currentTimeMillis() + 3600_000L
                     ProEngine.scheduleReminder(context, record, at)
                     toast(context, "یادآور گذاشته شد ⏰ " + reminderWhenText(at))
                     onChanged()
                 }
-                ProChip("فردا همین وقت", false) {
+                ReminderPresetButton("فردا همین وقت", Modifier.weight(1f)) {
                     val at = System.currentTimeMillis() + 24 * 3600_000L
                     ProEngine.scheduleReminder(context, record, at)
                     toast(context, "یادآور گذاشته شد ⏰ " + reminderWhenText(at))
                     onChanged()
                 }
-                ProChip("📅 تاریخ و ساعت دلخواه", false) {
-                    pickerRecord = record
-                }
-                if (record.reminder > 0) {
-                    ProChip("لغو", false) {
-                        ProEngine.cancelReminder(context, record)
-                        toast(context, "یادآور لغو شد")
-                        onChanged()
-                    }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF0891B2), Color(0xFF22C55E))
+                        ),
+                        RoundedCornerShape(99.dp)
+                    )
+                    .border(1.dp, Color(0xFF67E8F9), RoundedCornerShape(99.dp))
+                    .clip(RoundedCornerShape(99.dp))
+                    .clickable { pickerRecord = record }
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "📅 تاریخ و ساعت دلخواه", fontFamily = Estedad,
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+            if (record.reminder > 0) {
+                TextButton(onClick = {
+                    ProEngine.cancelReminder(context, record)
+                    toast(context, "یادآور لغو شد")
+                    onChanged()
+                }) {
+                    Text(
+                        text = "لغو یادآور", fontFamily = Estedad, fontSize = 13.sp,
+                        color = Color(0xFFFCA5A5)
+                    )
                 }
             }
         }
