@@ -116,6 +116,7 @@ import com.snapcopy.app.data.RecordsDb
 import com.snapcopy.app.ui.theme.Estedad
 import java.util.Calendar
 import java.util.GregorianCalendar
+import java.util.Locale
 import java.util.TimeZone
 
 private data class ProFeature(
@@ -387,32 +388,36 @@ private fun ProFloatingChip(chip: ProChipInfo, index: Int, onClick: () -> Unit) 
 private fun ProMetalStatusCard(
     lifetime: Boolean,
     expiresAt: Long,
-    onManage: () -> Unit
+    startedAt: Long,
+    expired: Boolean
 ) {
     val now = System.currentTimeMillis()
     val daysLeft = if (lifetime || expiresAt <= 0L) 0 else
         ((expiresAt - now + 24L * 3600_000L - 1) / (24L * 3600_000L))
             .toInt().coerceAtLeast(0)
-    val expiring = !lifetime && daysLeft in 1..3
-    val status = if (expiring) "رو به پایان" else "فعال"
-    val plan = if (lifetime) "پرو مادام‌العمر" else "پرو ماهانه"
-    val sub = when {
-        lifetime -> "هر ۱۵ قابلیت پرو، برای همیشه"
-        expiring -> "تمدید کن تا پرو قطع نشه"
-        else -> "هر ۱۵ قابلیت پرو فعاله"
+    val expiring = !lifetime && !expired && daysLeft in 1..3
+    val status = when {
+        expired -> "منقضی‌شده"
+        expiring -> "رو به پایان"
+        else -> "فعال"
     }
+    val statusColor = if (expired) Color(0xFFF87171) else Color(0xFFFBBF24)
+    val plan = if (lifetime) "پرو مادام‌العمر" else "پرو ماهانه"
     val daysText = when {
         lifetime -> "برای همیشه مال توئه ∞"
+        expired -> "اشتراکت تموم شده"
         expiring -> "فقط " + faDigits(daysLeft.toString()) + " روز مانده!"
         else -> faDigits(daysLeft.toString()) + " روز از اشتراکت مانده"
     }
-    val barFraction = if (lifetime) 1f else
-        (daysLeft.toFloat() / ProState.MONTHLY_DAYS).coerceIn(0f, 1f)
+    val barFraction = when {
+        lifetime -> 1f
+        expired -> 0f
+        else -> (daysLeft.toFloat() / ProState.MONTHLY_DAYS).coerceIn(0f, 1f)
+    }
     val expiryText = if (lifetime) "نداره؛ همیشگیه ∞"
         else jalaliDateText(jalaliFromMillis(expiresAt))
     val priceText = if (lifetime) "۱۹۹٬۰۰۰ تومان، یک‌بار"
         else "۴۹٬۰۰۰ تومان / ماه"
-    val ctaText = if (lifetime) "همه قابلیت‌ها فعالن ◆" else "مدیریت اشتراک"
 
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -470,9 +475,12 @@ private fun ProMetalStatusCard(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(99.dp))
-                    .background(Color(0x26FBBF24), RoundedCornerShape(99.dp))
+                    .background(
+                        statusColor.copy(alpha = 0.15f), RoundedCornerShape(99.dp)
+                    )
                     .border(
-                        1.dp, Color(0x8CFBBF24), RoundedCornerShape(99.dp)
+                        1.dp, statusColor.copy(alpha = 0.55f),
+                        RoundedCornerShape(99.dp)
                     )
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -480,11 +488,11 @@ private fun ProMetalStatusCard(
             ) {
                 Text(
                     text = "●", fontFamily = Estedad, fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold, color = Color(0xFFFBBF24)
+                    fontWeight = FontWeight.Bold, color = statusColor
                 )
                 Text(
                     text = status, fontFamily = Estedad, fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold, color = Color(0xFFFBBF24)
+                    fontWeight = FontWeight.Bold, color = statusColor
                 )
             }
         }
@@ -493,10 +501,6 @@ private fun ProMetalStatusCard(
                 text = plan, fontFamily = Estedad, fontSize = 21.sp,
                 fontWeight = FontWeight.Bold, color = Color.White,
                 letterSpacing = 0.2.sp, lineHeight = 29.sp
-            )
-            Text(
-                text = sub, fontFamily = Estedad, fontSize = 13.sp,
-                color = Color(0xC7F5E7C1), lineHeight = 25.sp
             )
         }
         Column {
@@ -524,10 +528,13 @@ private fun ProMetalStatusCard(
             }
         }
         Column {
-            listOf(
-                "تاریخ پایان" to expiryText,
-                "مبلغ پرداختی" to priceText
-            ).forEach { (label, value) ->
+            val rows = mutableListOf<Pair<String, String>>()
+            if (startedAt > 0L) {
+                rows.add("تاریخ شروع" to jalaliDateText(jalaliFromMillis(startedAt)))
+            }
+            rows.add("تاریخ پایان" to expiryText)
+            rows.add("مبلغ پرداختی" to priceText)
+            rows.forEach { (label, value) ->
                 Box(
                     modifier = Modifier.fillMaxWidth().height(1.dp)
                         .background(Color(0x24FFFFFF))
@@ -550,23 +557,482 @@ private fun ProMetalStatusCard(
                 }
             }
         }
-        Box(
-            modifier = Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFFB8860B), Color(0xFFF6D365))
-                    )
+
+    }
+}
+
+/**
+ * مدیریت اشتراک، دقیقاً ترکیب نمونهٔ ۱+۳ سایت جدا:
+ * کارت فلزی مشکی نمونهٔ ۱، دکمه‌های قرصی «تمدید» و «ارتقا به مادام‌العمر»
+ * و ردیف پلن و قیمت نمونهٔ ۳، لیست مدیریت زیرش (یادآوری قبل از پایان،
+ * تمدید خودکار، سابقهٔ پرداخت، بازیابی خرید، لغو تمدید خودکار).
+ * منقضی‌شده هر دو گزینه را دارد: فعال‌سازی ماهانه و خرید مادام‌العمر.
+ * مادام‌العمر فقط سابقه و بازیابی را می‌بیند.
+ */
+@Composable
+private fun ProPillButton(
+    text: String,
+    gold: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(99.dp))
+            .background(
+                if (gold) Brush.horizontalGradient(
+                    listOf(Color(0xFFB8860B), Color(0xFFF6D365))
+                ) else Brush.horizontalGradient(
+                    listOf(Color(0xFF16A34A), Color(0xFF22C55E))
                 )
-                .clickable { onManage() }
-                .padding(12.dp),
+            )
+            .border(
+                1.dp,
+                if (gold) Color(0xFFF6D365) else Color(0xFF86EFAC),
+                RoundedCornerShape(99.dp)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 13.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text, fontFamily = Estedad, fontSize = 14.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (gold) Color(0xFF231A00) else Color.White,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun ProToggle(on: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.width(48.dp).height(28.dp)
+            .clip(RoundedCornerShape(99.dp))
+            .background(
+                if (on) Color(0xFF22C55E) else Color(0xFF475569),
+                RoundedCornerShape(99.dp)
+            )
+            .clickable { onClick() }
+            .padding(3.dp),
+        contentAlignment = if (on) Alignment.CenterStart else Alignment.CenterEnd
+    ) {
+        Box(
+            modifier = Modifier.size(22.dp)
+                .background(Color.White, RoundedCornerShape(99.dp))
+        )
+    }
+}
+
+@Composable
+private fun ProManageRow(
+    icon: String,
+    title: String,
+    subtitle: String,
+    danger: Boolean = false,
+    trailing: @Composable () -> Unit,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Box(
+            modifier = Modifier.size(40.dp)
+                .background(
+                    if (danger) Color(0x26F87171) else Color(0x1F22D3EE),
+                    RoundedCornerShape(14.dp)
+                )
+                .border(
+                    1.dp,
+                    if (danger) Color(0x66F87171) else Color(0xFF155E75),
+                    RoundedCornerShape(14.dp)
+                ),
             contentAlignment = Alignment.Center
         ) {
+            Text(text = icon, fontSize = 18.sp)
+        }
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = ctaText, fontFamily = Estedad, fontSize = 15.sp,
-                fontWeight = FontWeight.Bold, color = Color(0xFF231A00)
+                text = title, fontFamily = Estedad, fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (danger) Color(0xFFFCA5A5) else Color(0xFFEAF2FB)
+            )
+            Text(
+                text = subtitle, fontFamily = Estedad, fontSize = 12.sp,
+                color = Color(0xFFA9C2DA), lineHeight = 20.sp
             )
         }
+        trailing()
+    }
+}
+
+@Composable
+private fun ProManageDialog(
+    title: String,
+    body: String,
+    confirmText: String?,
+    danger: Boolean = false,
+    onConfirm: () -> Unit,
+    onClose: () -> Unit,
+    content: @Composable () -> Unit = {}
+) {
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF155E75), Color(0xFF0C1524))
+                    )
+                )
+                .border(1.5.dp, Color(0xFF22D3EE), RoundedCornerShape(28.dp))
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = title, fontFamily = Estedad, fontSize = 19.sp,
+                fontWeight = FontWeight.Bold, color = Color.White,
+                textAlign = TextAlign.Center
+            )
+            if (body.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = body, fontFamily = Estedad, fontSize = 13.5.sp,
+                    color = Color(0xFFE2E8F0), textAlign = TextAlign.Center,
+                    lineHeight = 24.sp
+                )
+            }
+            content()
+            if (confirmText != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            if (danger) Brush.horizontalGradient(
+                                listOf(Color(0xFFDC2626), Color(0xFFEF4444))
+                            ) else Brush.horizontalGradient(
+                                listOf(Color(0xFF16A34A), Color(0xFF22C55E))
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            if (danger) Color(0xFFFCA5A5) else Color(0xFF86EFAC),
+                            RoundedCornerShape(18.dp)
+                        )
+                        .clickable { onConfirm() }
+                        .padding(vertical = 13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = confirmText, fontFamily = Estedad,
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(11.dp))
+            Text(
+                text = "بستن", fontFamily = Estedad, fontSize = 13.sp,
+                color = Color(0xFF94A3B8),
+                modifier = Modifier.clip(RoundedCornerShape(99.dp))
+                    .clickable { onClose() }
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubscriptionManagement(
+    lifetime: Boolean,
+    expired: Boolean,
+    expiresAt: Long,
+    startedAt: Long,
+    autoRenew: Boolean,
+    reminder: Boolean,
+    history: List<ProState.Payment>,
+    onRenew: () -> Unit,
+    onUpgrade: () -> Unit,
+    onToggleReminder: (Boolean) -> Unit,
+    onToggleAutoRenew: (Boolean) -> Unit,
+    onCancelAutoRenew: () -> Unit,
+    onRestore: () -> String
+) {
+    var dialog by remember { mutableStateOf<String?>(null) }
+    var restoreResult by remember { mutableStateOf("") }
+    val expiryText = if (expiresAt > 0L)
+        jalaliDateText(jalaliFromMillis(expiresAt)) else "—"
+    val renewedExpiry = jalaliDateText(
+        jalaliFromMillis(
+            (if (expiresAt > System.currentTimeMillis()) expiresAt
+            else System.currentTimeMillis()) +
+                ProState.MONTHLY_DAYS * 24L * 3600_000L
+        )
+    )
+
+    ProMetalStatusCard(
+        lifetime = lifetime,
+        expiresAt = expiresAt,
+        startedAt = startedAt,
+        expired = expired
+    )
+    Spacer(modifier = Modifier.height(14.dp))
+    if (!lifetime) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ProPillButton(
+                text = if (expired) "فعال‌سازی ماهانه" else "تمدید",
+                gold = false,
+                modifier = Modifier.weight(1f)
+            ) { dialog = "renew" }
+            ProPillButton(
+                text = if (expired) "خرید مادام‌العمر" else "ارتقا به مادام‌العمر",
+                gold = true,
+                modifier = Modifier.weight(1f)
+            ) { dialog = "upgrade" }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+    // ردیف پلن و قیمت نمونهٔ ۳.
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .background(Color(0x14FFFFFF), RoundedCornerShape(20.dp))
+            .border(1.5.dp, Color(0xFF155E75), RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(
+                text = "پلن", fontFamily = Estedad, fontSize = 12.sp,
+                color = Color(0xFFA9C2DA)
+            )
+            Text(
+                text = if (lifetime) "مادام‌العمر ◆" else "ماهانه",
+                fontFamily = Estedad, fontSize = 15.sp,
+                fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FB)
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = "قیمت", fontFamily = Estedad, fontSize = 12.sp,
+                color = Color(0xFFA9C2DA)
+            )
+            Text(
+                text = if (lifetime) "۱۹۹٬۰۰۰ تومان، یک‌بار"
+                    else "۴۹٬۰۰۰ تومان / ماه",
+                fontFamily = Estedad, fontSize = 15.sp,
+                fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FB)
+            )
+        }
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+    // لیست مدیریت زیر کارت.
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .background(Color(0x0FFFFFFF), RoundedCornerShape(24.dp))
+            .border(1.5.dp, Color(0xFF155E75), RoundedCornerShape(24.dp))
+            .padding(vertical = 6.dp)
+    ) {
+        if (!lifetime && !expired) {
+            ProManageRow(
+                icon = "⏰",
+                title = "یادآوری قبل از پایان",
+                subtitle = "سه روز مانده به پایان خبرت می‌کنیم",
+                trailing = {
+                    ProToggle(reminder) { onToggleReminder(!reminder) }
+                }
+            ) { onToggleReminder(!reminder) }
+            Box(
+                modifier = Modifier.fillMaxWidth().height(1.dp)
+                    .padding(horizontal = 14.dp)
+                    .background(Color(0x1FFFFFFF))
+            )
+            ProManageRow(
+                icon = "↻",
+                title = "تمدید خودکار",
+                subtitle = if (autoRenew) "سر وقت خودش تمدید می‌شه"
+                    else "خاموشه؛ دستی تمدید کن",
+                trailing = {
+                    ProToggle(autoRenew) { onToggleAutoRenew(!autoRenew) }
+                }
+            ) { onToggleAutoRenew(!autoRenew) }
+            Box(
+                modifier = Modifier.fillMaxWidth().height(1.dp)
+                    .padding(horizontal = 14.dp)
+                    .background(Color(0x1FFFFFFF))
+            )
+        }
+        ProManageRow(
+            icon = "🧾",
+            title = "سابقه پرداخت",
+            subtitle = "همه پرداخت‌های پرو اینجاست",
+            trailing = {
+                Text(
+                    text = "‹", fontFamily = Estedad, fontSize = 20.sp,
+                    color = Color(0xFF94A3B8)
+                )
+            }
+        ) { dialog = "history" }
+        Box(
+            modifier = Modifier.fillMaxWidth().height(1.dp)
+                .padding(horizontal = 14.dp)
+                .background(Color(0x1FFFFFFF))
+        )
+        ProManageRow(
+            icon = "♻️",
+            title = "بازیابی خرید",
+            subtitle = "گوشی عوض کردی؟ خریدت رو برگردون",
+            trailing = {
+                Text(
+                    text = "‹", fontFamily = Estedad, fontSize = 20.sp,
+                    color = Color(0xFF94A3B8)
+                )
+            }
+        ) {
+            restoreResult = onRestore()
+            dialog = "restore"
+        }
+        if (!lifetime && !expired) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(1.dp)
+                    .padding(horizontal = 14.dp)
+                    .background(Color(0x1FFFFFFF))
+            )
+            ProManageRow(
+                icon = "✕",
+                title = "لغو تمدید خودکار",
+                subtitle = if (autoRenew)
+                    "اشتراک تا پایانش فعال می‌مونه"
+                    else "تمدید خودکار از قبل خاموشه",
+                danger = true,
+                trailing = {
+                    Text(
+                        text = "‹", fontFamily = Estedad, fontSize = 20.sp,
+                        color = Color(0xFFFCA5A5)
+                    )
+                }
+            ) { dialog = "cancel" }
+        }
+    }
+
+    when (dialog) {
+        "renew" -> ProManageDialog(
+            title = if (expired) "فعال‌سازی ماهانه" else "تمدید ماهانه",
+            body = if (expired)
+                "۴۹٬۰۰۰ تومان؛ از امروز ۳۰ روز فعال می‌شه و تا " +
+                    renewedExpiry + " ادامه داره."
+            else
+                "۴۹٬۰۰۰ تومان؛ ۳۰ روز به اشتراکت اضافه می‌شه و تا " +
+                    renewedExpiry + " فعال می‌مونه.",
+            confirmText = if (expired) "فعالش کن" else "تمدید کن",
+            onConfirm = {
+                dialog = null
+                onRenew()
+            },
+            onClose = { dialog = null }
+        )
+        "upgrade" -> ProManageDialog(
+            title = if (expired) "خرید مادام‌العمر" else "ارتقا به مادام‌العمر",
+            body = "۱۹۹٬۰۰۰ تومان، یک‌بار؛ هر ۱۵ قابلیت پرو برای همیشه " +
+                "فعال می‌شن و دیگه تمدیدی در کار نیست.",
+            confirmText = if (expired) "خرید مادام‌العمر" else "ارتقا بده",
+            onConfirm = {
+                dialog = null
+                onUpgrade()
+            },
+            onClose = { dialog = null }
+        )
+        "cancel" -> ProManageDialog(
+            title = "لغو تمدید خودکار",
+            body = if (autoRenew)
+                "تمدید خودکار خاموش می‌شه؛ اشتراکت تا " + expiryText +
+                    " فعال می‌مونه و بعدش پرو قطع می‌شه."
+            else
+                "تمدید خودکار از قبل خاموشه؛ اشتراکت تا " + expiryText +
+                    " فعال می‌مونه.",
+            confirmText = if (autoRenew) "لغو کن" else null,
+            danger = true,
+            onConfirm = {
+                dialog = null
+                onCancelAutoRenew()
+            },
+            onClose = { dialog = null }
+        )
+        "history" -> ProManageDialog(
+            title = "سابقه پرداخت",
+            body = if (history.isEmpty()) "هنوز پرداختی ثبت نشده." else "",
+            confirmText = null,
+            onConfirm = { dialog = null },
+            onClose = { dialog = null }
+        ) {
+            if (history.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    history.forEach { payment ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = payment.title,
+                                    fontFamily = Estedad, fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = if (payment.at > 0L)
+                                        jalaliDateText(jalaliFromMillis(payment.at))
+                                    else "—",
+                                    fontFamily = Estedad, fontSize = 12.sp,
+                                    color = Color(0xFFA9C2DA)
+                                )
+                            }
+                            Text(
+                                text = faDigits(
+                                    String.format(Locale.US, "%,d", payment.amount)
+                                ).replace(",", "٬") + " تومان",
+                                fontFamily = Estedad, fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF5E7C1)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(1.dp)
+                                .background(Color(0x1FFFFFFF))
+                        )
+                    }
+                }
+            }
+        }
+        "restore" -> ProManageDialog(
+            title = "بازیابی خرید",
+            body = when (restoreResult) {
+                "active" -> "خریدت پیدا شد و پرو فعاله ◆"
+                "expired" -> "اشتراک ماهانه‌ت پیدا شد ولی تموم شده؛ " +
+                    "ماهانه دوباره بگیر یا مادام‌العمرش کن."
+                else -> "خریدی روی این گوشی پیدا نشد."
+            },
+            confirmText = null,
+            onConfirm = { dialog = null },
+            onClose = { dialog = null }
+        )
     }
 }
 
@@ -589,13 +1055,33 @@ fun ProScreen(
     var lifetime by remember { mutableStateOf(true) }
     var planLifetime by remember { mutableStateOf(ProState.isLifetime(context)) }
     var planExpiresAt by remember { mutableStateOf(ProState.expiresAt(context)) }
-    var showPlans by remember { mutableStateOf(!ProState.isPro(context)) }
+    var planStartedAt by remember { mutableStateOf(ProState.startedAt(context)) }
+    var planExpired by remember { mutableStateOf(ProState.isExpired(context)) }
+    var hasSubscription by remember {
+        mutableStateOf(ProState.hasSubscription(context))
+    }
+    var autoRenew by remember { mutableStateOf(ProState.autoRenew(context)) }
+    var expiryReminder by remember {
+        mutableStateOf(ProState.reminderEnabled(context))
+    }
+    var paymentHistory by remember { mutableStateOf(ProState.history(context)) }
+    // اشتراک‌دار (حتی منقضی‌شده) مدیریت اشتراک را می‌بیند، نه کاشی‌های خرید را.
+    var showPlans by remember { mutableStateOf(!ProState.hasSubscription(context)) }
+    fun refreshSubscription() {
+        pro = ProState.isPro(context)
+        planLifetime = ProState.isLifetime(context)
+        planExpiresAt = ProState.expiresAt(context)
+        planStartedAt = ProState.startedAt(context)
+        planExpired = ProState.isExpired(context)
+        hasSubscription = ProState.hasSubscription(context)
+        autoRenew = ProState.autoRenew(context)
+        expiryReminder = ProState.reminderEnabled(context)
+        paymentHistory = ProState.history(context)
+    }
     fun activateSelectedPlan() {
         // فعال‌سازی آزمایشی تا فاز هشتم و لایسنس واقعی؛ پلن و پایان ذخیره می‌شود.
         ProState.activate(context, lifetime)
-        pro = true
-        planLifetime = lifetime
-        planExpiresAt = ProState.expiresAt(context)
+        refreshSubscription()
         showPlans = false
         toast(context, "پرو فعال شد ◆")
     }
@@ -771,11 +1257,54 @@ fun ProScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
-                    if (pro && !showPlans) {
-                        ProMetalStatusCard(
+                    if (hasSubscription && !showPlans) {
+                        SubscriptionManagement(
                             lifetime = planLifetime,
-                            expiresAt = planExpiresAt
-                        ) { showPlans = true }
+                            expired = planExpired,
+                            expiresAt = planExpiresAt,
+                            startedAt = planStartedAt,
+                            autoRenew = autoRenew,
+                            reminder = expiryReminder,
+                            history = paymentHistory,
+                            onRenew = {
+                                ProState.renewMonthly(context)
+                                refreshSubscription()
+                                toast(context, "اشتراک ماهانه تمدید شد ◆")
+                            },
+                            onUpgrade = {
+                                ProState.upgradeLifetime(context)
+                                refreshSubscription()
+                                toast(context, "مادام‌العمر شد ◆")
+                            },
+                            onToggleReminder = { value ->
+                                ProState.setReminderEnabled(context, value)
+                                refreshSubscription()
+                                toast(
+                                    context,
+                                    if (value) "یادآوری قبل از پایان روشن شد"
+                                    else "یادآوری قبل از پایان خاموش شد"
+                                )
+                            },
+                            onToggleAutoRenew = { value ->
+                                ProState.setAutoRenew(context, value)
+                                refreshSubscription()
+                                toast(
+                                    context,
+                                    if (value) "تمدید خودکار روشن شد"
+                                    else "تمدید خودکار خاموش شد"
+                                )
+                            },
+                            onCancelAutoRenew = {
+                                ProState.cancelAutoRenew(context)
+                                refreshSubscription()
+                                toast(context, "تمدید خودکار لغو شد")
+                            },
+                            onRestore = {
+                                val result = ProState.restorePurchase(context)
+                                refreshSubscription()
+                                result
+                            }
+                        )
                     } else {
                         ProPlanRow(
                             name = "ماهانه",
@@ -822,13 +1351,15 @@ fun ProScreen(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(9.dp))
-                    Text(
-                        text = "بعداً هم از تنظیمات می‌تونی پرو بشی",
-                        fontFamily = Estedad, fontSize = 11.5.sp,
-                        color = Color(0xFF7E97B2), textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (!hasSubscription || showPlans) {
+                        Spacer(modifier = Modifier.height(9.dp))
+                        Text(
+                            text = "بعداً هم از تنظیمات می‌تونی پرو بشی",
+                            fontFamily = Estedad, fontSize = 11.5.sp,
+                            color = Color(0xFF7E97B2), textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }

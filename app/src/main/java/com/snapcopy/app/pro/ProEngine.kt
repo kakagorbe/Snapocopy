@@ -49,6 +49,16 @@ import javax.crypto.spec.GCMParameterSpec
 object ProState {
     // اشتراک ماهانه دقیقاً ۳۰ روز است؛ مادام‌العمر تاریخ پایان ندارد.
     const val MONTHLY_DAYS = 30
+    const val MONTHLY_PRICE = 49_000L
+    const val LIFETIME_PRICE = 199_000L
+
+    // یک ردیف سابقهٔ پرداخت؛ تا فاز هشتم فعال‌سازی آزمایشی است و
+    // پرداخت واقعی و مجوز سروری آنجا می‌آید.
+    data class Payment(
+        val at: Long,
+        val title: String,
+        val amount: Long
+    )
 
     fun prefs(context: Context) =
         context.getSharedPreferences("snapcopy", Context.MODE_PRIVATE)
@@ -65,14 +75,77 @@ object ProState {
         return true
     }
 
+    // اشتراکی هست یا نه؛ منقضی‌شده هم اشتراک حساب می‌شود تا صفحهٔ
+    // مدیریت با هر دو گزینهٔ ماهانه و مادام‌العمر نشانش بدهد.
+    fun hasSubscription(context: Context): Boolean =
+        prefs(context).getBoolean("pro_enabled", false)
+
+    fun isExpired(context: Context): Boolean {
+        val prefs = prefs(context)
+        if (!prefs.getBoolean("pro_enabled", false)) return false
+        if (prefs.getString("pro_plan", null) != "monthly") return false
+        val expiresAt = prefs.getLong("pro_expires_at", 0L)
+        return expiresAt in 1..System.currentTimeMillis()
+    }
+
     fun setPro(context: Context, value: Boolean) {
         val editor = prefs(context).edit().putBoolean("pro_enabled", value)
         if (!value) {
             editor.remove("pro_plan")
                 .remove("pro_started_at")
                 .remove("pro_expires_at")
+                .remove("pro_auto_renew")
         }
         editor.apply()
+        if (!value) ProEngine.cancelSubscriptionReminder(context)
+    }
+
+    private fun recordPayment(context: Context, title: String, amount: Long) {
+        val prefs = prefs(context)
+        val history = try {
+            JSONArray(prefs.getString("pro_history", "[]") ?: "[]")
+        } catch (e: Exception) {
+            JSONArray()
+        }
+        history.put(
+            JSONObject()
+                .put("at", System.currentTimeMillis())
+                .put("title", title)
+                .put("amount", amount)
+        )
+        prefs.edit().putString("pro_history", history.toString()).apply()
+    }
+
+    fun history(context: Context): List<Payment> {
+        val prefs = prefs(context)
+        val result = mutableListOf<Payment>()
+        try {
+            val history = JSONArray(prefs.getString("pro_history", "[]") ?: "[]")
+            for (i in 0 until history.length()) {
+                val item = history.optJSONObject(i) ?: continue
+                result.add(
+                    Payment(
+                        at = item.optLong("at"),
+                        title = item.optString("title"),
+                        amount = item.optLong("amount")
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            // سابقهٔ خراب نباید صفحهٔ مدیریت را ببندد.
+        }
+        if (result.isEmpty() && hasSubscription(context)) {
+            // فعال‌سازی قدیمی سابقه ندارد؛ همان را با تاریخ شروعش نشان بده.
+            val lifetime = isLifetime(context)
+            result.add(
+                Payment(
+                    at = startedAt(context),
+                    title = if (lifetime) "خرید مادام‌العمر" else "فعال‌سازی ماهانه",
+                    amount = if (lifetime) LIFETIME_PRICE else MONTHLY_PRICE
+                )
+            )
+        }
+        return result.sortedByDescending { it.at }
     }
 
     // فعال‌سازی آزمایشی تا فاز هشتم: پلن و تاریخ پایان ذخیره می‌شود تا
@@ -87,11 +160,81 @@ object ProState {
                 "pro_expires_at",
                 if (lifetime) 0L else now + MONTHLY_DAYS * 24L * 3600_000L
             )
+            .putBoolean("pro_auto_renew", !lifetime)
             .apply()
+        recordPayment(
+            context,
+            if (lifetime) "خرید مادام‌العمر" else "فعال‌سازی ماهانه",
+            if (lifetime) LIFETIME_PRICE else MONTHLY_PRICE
+        )
+        ProEngine.scheduleSubscriptionReminder(context)
+    }
+
+    // تمدید ماهانه: ۳۰ روز به پایان فعلی اضافه می‌شود؛ اگر منقضی شده
+    // باشد از امروز حساب می‌شود تا روزهای سوخته برنگردند.
+    fun renewMonthly(context: Context) {
+        val now = System.currentTimeMillis()
+        val current = expiresAt(context)
+        val base = if (current > now) current else now
+        val editor = prefs(context).edit()
+            .putBoolean("pro_enabled", true)
+            .putString("pro_plan", "monthly")
+            .putLong("pro_expires_at", base + MONTHLY_DAYS * 24L * 3600_000L)
+            .putBoolean("pro_auto_renew", true)
+        if (startedAt(context) <= 0L) editor.putLong("pro_started_at", now)
+        editor.apply()
+        recordPayment(context, "تمدید ماهانه", MONTHLY_PRICE)
+        ProEngine.scheduleSubscriptionReminder(context)
+    }
+
+    fun upgradeLifetime(context: Context) {
+        val now = System.currentTimeMillis()
+        val editor = prefs(context).edit()
+            .putBoolean("pro_enabled", true)
+            .putString("pro_plan", "lifetime")
+            .putLong("pro_expires_at", 0L)
+            .putBoolean("pro_auto_renew", false)
+        if (startedAt(context) <= 0L) editor.putLong("pro_started_at", now)
+        editor.apply()
+        recordPayment(context, "ارتقا به مادام‌العمر", LIFETIME_PRICE)
+        ProEngine.cancelSubscriptionReminder(context)
+    }
+
+    // لغو فقط تمدید خودکار را خاموش می‌کند؛ اشتراک تا تاریخ پایانش می‌ماند.
+    fun cancelAutoRenew(context: Context) {
+        prefs(context).edit().putBoolean("pro_auto_renew", false).apply()
+    }
+
+    fun autoRenew(context: Context): Boolean =
+        !isLifetime(context) && prefs(context).getBoolean("pro_auto_renew", false)
+
+    fun setAutoRenew(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("pro_auto_renew", value).apply()
+    }
+
+    fun reminderEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("pro_expiry_reminder", true)
+
+    fun setReminderEnabled(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("pro_expiry_reminder", value).apply()
+        if (value) ProEngine.scheduleSubscriptionReminder(context)
+        else ProEngine.cancelSubscriptionReminder(context)
+    }
+
+    // بازیابی خرید تا فاز هشتم از روی همین گوشی است؛ مجوز سروری آنجا می‌آید.
+    // خروجی: "active" فعال برگشت، "expired" اشتراک هست ولی تموم شده،
+    // "none" خریدی پیدا نشد.
+    fun restorePurchase(context: Context): String = when {
+        isPro(context) -> "active"
+        isExpired(context) -> "expired"
+        else -> "none"
     }
 
     fun isLifetime(context: Context): Boolean =
         prefs(context).getString("pro_plan", null) != "monthly"
+
+    fun startedAt(context: Context): Long =
+        prefs(context).getLong("pro_started_at", 0L)
 
     fun expiresAt(context: Context): Long =
         prefs(context).getLong("pro_expires_at", 0L)
@@ -854,6 +997,49 @@ object ProEngine {
         RecordsDb(context).setReminder(record.value, 0L)
     }
 
+
+    // یادآوری قبل از پایان اشتراک ماهانه: سه روز مانده به پایان خبر
+    // می‌دهد؛ اگر کمتر از سه روز مانده باشد همان لحظهٔ روشن‌کردن می‌آید.
+    private const val SUBSCRIPTION_REMINDER_ID = 987001
+
+    fun scheduleSubscriptionReminder(context: Context) {
+        cancelSubscriptionReminder(context)
+        if (!ProState.reminderEnabled(context)) return
+        if (ProState.isLifetime(context) || ProState.isExpired(context)) return
+        val expiresAt = ProState.expiresAt(context)
+        if (expiresAt <= System.currentTimeMillis()) return
+        var at = expiresAt - 3L * 24L * 3600_000L
+        if (at <= System.currentTimeMillis()) at = System.currentTimeMillis() + 5000L
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra("title", "اشتراک پرو رو به پایانه ◆")
+            putExtra(
+                "text",
+                "اشتراک ماهانه‌ت به‌زودی تموم می‌شه؛ تمدیدش کن یا مادام‌العمرش کن."
+            )
+            putExtra("id", SUBSCRIPTION_REMINDER_ID)
+        }
+        val pending = PendingIntent.getBroadcast(
+            context, SUBSCRIPTION_REMINDER_ID, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        try {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        } catch (e: Exception) {
+            alarm.set(AlarmManager.RTC_WAKEUP, at, pending)
+        }
+    }
+
+    fun cancelSubscriptionReminder(context: Context) {
+        val intent = Intent(context, ReminderReceiver::class.java)
+        val pending = PendingIntent.getBroadcast(
+            context, SUBSCRIPTION_REMINDER_ID, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarm.cancel(pending)
+        pending.cancel()
+    }
 
     // زنگ یادآورها با خاموش شدن گوشی از بین می‌رود؛ بعد از روشن شدن،
     // آینده‌ها دوباره گذاشته می‌شوند و عقب‌افتاده‌ها کمی بعد خبر می‌دهند

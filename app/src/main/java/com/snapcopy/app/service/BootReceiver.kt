@@ -30,6 +30,7 @@ class BootReceiver : BroadcastReceiver() {
             ProEngine.restoreRecordAutoDeletes(context)
             ProEngine.restoreGlobalAutoDeletes(context)
             ProEngine.restoreReminders(context)
+            ProEngine.scheduleSubscriptionReminder(context)
         } catch (e: Exception) {
             DebugLog.log(context, "برگرداندن یادآور و حذف‌ها خطا داد: ${e.message}")
         }
